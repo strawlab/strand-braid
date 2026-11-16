@@ -218,7 +218,7 @@ lstsq = "0.8"
 machine-vision-formats = { version = "0.1.7", default-features = false }
 memchr = "2.7.4"
 mime = "0.3.17"
-mp4 = { git = "https://github.com/strawlab/mp4-rust", rev = "9e413b9e32cc92908c2110f7b15ecc3c02d2b7ba" }
+mp4 = { git = "https://github.com/strawlab/mp4-rust", rev = "356c587c96046fb6950feda1af336104bf2e7962" }
 nalgebra = { version = "0.35", features = ["serde-serialize"] }
 nalgebra-mvn = "0.17"
 ncollide2d = { package = "ncollide2d-updated", version = "0.38" }
