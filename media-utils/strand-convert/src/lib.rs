@@ -142,8 +142,13 @@ pub struct Cli {
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug)]
 enum Encoder {
-    /// The less-avc uncompressed H264 encoder
+    /// The less-avc uncompressed H264 encoder. Lossless for mono8 input; color
+    /// input is stored as YCbCr 4:2:0.
     LessAvc,
+    /// The less-avc uncompressed H264 encoder, storing rgb8 input losslessly
+    /// as 4:4:4 RGB. ffmpeg decodes this, but openh264, web browsers and most
+    /// hardware decoders do not.
+    LessAvcLosslessRgb,
     /// The openh264 encoder
     OpenH264,
     /// The Nvidia NVENC encoder
@@ -471,9 +476,10 @@ pub fn run_cli(cli: Cli) -> Result<()> {
                 let fmf_video = fmf_source::from_path(&input_path)?;
                 tracing::debug!("  FMF video");
                 src = Box::new(fmf_video);
-                // TODO: this is lossless only for mono8 input. less-avc stores
-                // color as 4:2:0, and no encoder here offers a lossless MP4 for
-                // RGB or Bayer FMF input.
+                // This is lossless only for mono8 input: less-avc stores color
+                // as 4:2:0 by default. `--encoder less-avc-lossless-rgb` stores
+                // rgb8 losslessly, in a form fewer decoders read. No encoder
+                // here offers a lossless MP4 for Bayer input.
                 default_encoder = Encoder::LessAvc;
             }
             _ => {
@@ -666,6 +672,10 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             None,
         ),
         Encoder::LessAvc => (Some(strand_cam_remote_control::Mp4Codec::H264LessAvc), None),
+        Encoder::LessAvcLosslessRgb => (
+            Some(strand_cam_remote_control::Mp4Codec::H264LessAvcLosslessRgb),
+            None,
+        ),
         Encoder::OpenH264 => {
             let codec = strand_cam_remote_control::Mp4Codec::H264OpenH264({
                 let preset = if let Some(bitrate) = h264_bitrate {

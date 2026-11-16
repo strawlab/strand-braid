@@ -50,6 +50,12 @@
   must be installed, using the video codec given by `--ffmpeg-codec` (default
   `libx264`). The capture time of every frame is embedded as with the built-in
   encoders.
+* `strand-convert --encoder less-avc-lossless-rgb` stores RGB8 input (such as
+  an RGB8 `.fmf` file) losslessly in an MP4 file, as 4:4:4 RGB in the H.264
+  High 4:4:4 Predictive profile. ffmpeg decodes this bit-exactly; openh264,
+  web browsers and most hardware decoders cannot read it, which is why the
+  default `less-avc` encoder still stores color as 4:2:0. The MP4 writer offers
+  the same as `Mp4Codec::H264LessAvcLosslessRgb`.
 
 ### Changed
 

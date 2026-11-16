@@ -399,7 +399,8 @@ where
 
                 match &cfg.codec {
                     strand_cam_remote_control::Mp4Codec::H264RawStream => {}
-                    strand_cam_remote_control::Mp4Codec::H264LessAvc => {}
+                    strand_cam_remote_control::Mp4Codec::H264LessAvc
+                    | strand_cam_remote_control::Mp4Codec::H264LessAvcLosslessRgb => {}
                     strand_cam_remote_control::Mp4Codec::H264OpenH264(_) => {}
                     #[cfg(not(feature = "nv-encode"))]
                     strand_cam_remote_control::Mp4Codec::H264NvEnc(_) => {
@@ -517,9 +518,17 @@ where
                         // metadata,
                         h264_parser,
                     },
-                    strand_cam_remote_control::Mp4Codec::H264LessAvc => {
+                    strand_cam_remote_control::Mp4Codec::H264LessAvc
+                    | strand_cam_remote_control::Mp4Codec::H264LessAvcLosslessRgb => {
+                        let rgb_encoding = if cfg.codec
+                            == strand_cam_remote_control::Mp4Codec::H264LessAvcLosslessRgb
+                        {
+                            less_avc_wrapper::RgbEncoding::LosslessRgb444
+                        } else {
+                            less_avc_wrapper::RgbEncoding::YCbCr420
+                        };
                         MyEncoder::LessH264(LessEncoderWrapper {
-                            encoder: Default::default(),
+                            encoder: less_avc_wrapper::WrappedLessEncoder::new(rgb_encoding),
                             h264_parser,
                             first_timestamp: timestamp,
                         })
