@@ -217,7 +217,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             pending_csv = Some(pending);
             let april_config = if let Some(cam_name) = &cli.cam_name {
                 Some(apriltag_detection_writer::AprilConfig {
-                    created_at: chrono::Local::now(),
+                    created_at: jiff::ZonedDateTime::now(),
                     camera_name: cam_name.clone(),
                     camera_width_pixels: y4m_frame.width.try_into().unwrap(),
                     camera_height_pixels: y4m_frame.height.try_into().unwrap(),

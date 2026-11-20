@@ -22,14 +22,14 @@ pub struct SyncStart {
     /// Wall clock at the same moment. With fake sync, each camera's frame
     /// numbering is anchored to this common epoch via the frame timestamps,
     /// so that synchronization does not depend on packet arrival order.
-    pub wallclock: chrono::DateTime<chrono::Utc>,
+    pub wallclock: jiff::Timestamp,
 }
 
 impl SyncStart {
     pub fn now() -> Self {
         Self {
             instant: std::time::Instant::now(),
-            wallclock: chrono::Utc::now(),
+            wallclock: jiff::Timestamp::now(),
         }
     }
 }
@@ -155,7 +155,7 @@ impl ConnectedCamerasManager {
             0
         };
 
-        let launch_time = chrono::Utc::now();
+        let launch_time = jiff::Timestamp::now();
         let mut launch_time_ptp = PtpStamp::from_utc(&launch_time, utc_offset_secs).unwrap();
 
         if let Some(periodic_signal_period_usec) = periodic_signal_period_usec.as_ref() {
@@ -171,7 +171,7 @@ impl ConnectedCamerasManager {
         }
 
         let launch_time_ptp_utc = launch_time_ptp.to_utc(utc_offset_secs).unwrap();
-        let launch_time_ptp_local: chrono::DateTime<chrono::Local> = launch_time_ptp_utc.into();
+        let launch_time_ptp_local = strand_datetime_conversion::to_local(&launch_time_ptp_utc);
         tracing::debug!("launch_time_ptp_local: {launch_time_ptp_local}");
 
         Self {
@@ -647,8 +647,8 @@ impl ConnectedCamerasManager {
             );
 
             let device_timestamp_utc = device_timestamp.to_utc(ptpcfg.utc_offset_secs).unwrap();
-            let device_timestamp_local: chrono::DateTime<chrono::Local> =
-                device_timestamp_utc.into();
+            let device_timestamp_local =
+                strand_datetime_conversion::to_local(&device_timestamp_utc);
             tracing::trace!("{cam}: device_timestamp_local: {device_timestamp_local}");
 
             let elapsed_since_launch = if let Some(dur) =

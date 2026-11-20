@@ -27,4 +27,4 @@ strand-bui-backend-session-types.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
-chrono.workspace = true
+jiff.workspace = true

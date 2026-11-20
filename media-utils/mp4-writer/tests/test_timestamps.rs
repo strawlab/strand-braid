@@ -1,7 +1,7 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use chrono::{DateTime, Duration, Utc};
+use jiff::SignedDuration as Duration;
 use machine_vision_formats::pixel_format::RGB8;
 
 use frame_source::h264_source::SeekRead;
@@ -11,7 +11,7 @@ use strand_dynamic_frame::DynamicFrameOwned;
 
 #[test]
 fn test_h264_precision_timestamps() -> Result<()> {
-    let start: DateTime<Utc> = DateTime::from_timestamp(60 * 60, 0).unwrap();
+    let start: jiff::Timestamp = jiff::Timestamp::new(60 * 60, 0).unwrap();
 
     let dt_msec = 5;
 
@@ -43,9 +43,9 @@ fn test_h264_precision_timestamps() -> Result<()> {
         );
 
         for fno in 0..=1000 {
-            let pts = Duration::try_milliseconds(fno * dt_msec).unwrap();
+            let pts = Duration::from_millis(fno * dt_msec);
             let ts = start + pts;
-            ptss.push(pts.to_std().unwrap());
+            ptss.push(pts.try_into().unwrap());
             my_mp4_writer.write_dynamic(&frame.borrow(), ts).unwrap();
         }
         my_mp4_writer.finish().unwrap();
@@ -69,7 +69,7 @@ fn test_h264_precision_timestamps() -> Result<()> {
 
     assert_eq!(src.width(), W);
     assert_eq!(src.height(), H);
-    assert_eq!(src.frame0_time().unwrap(), start);
+    assert_eq!(src.frame0_time().unwrap().timestamp(), start);
 
     for (frame, expected_pts) in src.decode_order_iter().zip(ptss.iter()) {
         let frame = frame?;
@@ -111,7 +111,7 @@ fn test_h264_precision_timestamps() -> Result<()> {
 fn test_container_cadence_matches_capture_cadence() -> Result<()> {
     use frame_source::h264_source::Mp4SampleTiming;
 
-    let start: DateTime<Utc> = DateTime::from_timestamp(60 * 60, 0).unwrap();
+    let start: jiff::Timestamp = jiff::Timestamp::new(60 * 60, 0).unwrap();
     const N_FRAMES: i64 = 20;
     const INTERVAL_US: i64 = 40_000; // 25 fps
     /// Two terms, because the two legitimate error sources differ in character:
@@ -156,7 +156,7 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
             .unwrap(),
         );
         for fno in 0..N_FRAMES {
-            let ts = start + Duration::microseconds(fno * INTERVAL_US);
+            let ts = start + Duration::from_micros(fno * INTERVAL_US);
             wtr.write_dynamic(&frame.borrow(), ts).unwrap();
         }
         wtr.finish().unwrap();
@@ -183,20 +183,20 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
 
     // pts = dts + ctts, where dts is the running sum of the durations of the
     // samples *before* this one.
-    let mut dts = Duration::zero();
+    let mut dts = Duration::ZERO;
     let mut pts = Vec::with_capacity(timing.len());
     for t in timing.iter() {
         pts.push(dts + t.composition_offset);
-        dts += Duration::from_std(t.decode_duration).unwrap();
+        dts += Duration::try_from(t.decode_duration).unwrap();
     }
 
     assert_eq!(
-        pts[0].num_microseconds().unwrap(),
+        pts[0].as_micros() as i64,
         0,
         "the first frame must be presented at the start of the track"
     );
     for (i, [earlier, later]) in pts.array_windows().enumerate() {
-        let interval = (*later - *earlier).num_microseconds().unwrap();
+        let interval = (*later - *earlier).as_micros() as i64;
         assert!(
             (interval - INTERVAL_US).abs() <= TOLERANCE_US,
             "presentation interval {i} is {interval} us, expected {INTERVAL_US} us \
@@ -204,7 +204,7 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
         );
     }
 
-    let span = (*pts.last().unwrap() - pts[0]).num_microseconds().unwrap();
+    let span = (*pts.last().unwrap() - pts[0]).as_micros() as i64;
     let expected_span = (N_FRAMES - 1) * INTERVAL_US;
     assert!(
         (span - expected_span).abs() <= TOLERANCE_US,

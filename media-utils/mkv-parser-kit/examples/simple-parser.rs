@@ -5,7 +5,7 @@ use mkv_parser_kit::{BoxData, EbmlElement, Tag, ebml_parse};
 
 #[derive(Debug, Clone)]
 struct MyBlockData {
-    timestamp: chrono::DateTime<chrono::Utc>,
+    timestamp: jiff::Timestamp,
     start_idx: u64,
     size: usize,
 }
@@ -16,13 +16,13 @@ struct Accum {
     width: Option<u32>,
     height: Option<u32>,
     timestep_nanos: Option<u32>,
-    creation_time: Option<chrono::DateTime<chrono::Utc>>,
+    creation_time: Option<jiff::Timestamp>,
     title: Option<String>,
     gamma: Option<f32>,
     writing_app: Option<String>,
     block_data: Vec<MyBlockData>,
     /// The timestamp for the entire cluster.
-    segment_cluster_timestamp: Option<chrono::DateTime<chrono::Utc>>,
+    segment_cluster_timestamp: Option<jiff::Timestamp>,
     uncompressed_fourcc: Option<String>,
     codec: Option<String>,
 }
@@ -96,7 +96,7 @@ fn accumulate(element: &EbmlElement, depth: u8, accum: &mut Accum, tag_path: &[T
             let timestep_nanos: u64 = accum.timestep_nanos.unwrap().into();
             let pts_total_nanos = n_timesteps * timestep_nanos;
 
-            let pts = chrono::Duration::nanoseconds(pts_total_nanos.try_into().unwrap());
+            let pts = jiff::SignedDuration::from_nanos(pts_total_nanos.try_into().unwrap());
             let timestamp = accum.creation_time.unwrap() + pts;
             accum.segment_cluster_timestamp = Some(timestamp);
         }
@@ -107,7 +107,7 @@ fn accumulate(element: &EbmlElement, depth: u8, accum: &mut Accum, tag_path: &[T
                     let timestep_nanos: u64 = accum.timestep_nanos.unwrap().into();
                     let cluster_offset_nanos = n_timesteps * timestep_nanos;
                     let cluster_offset =
-                        chrono::Duration::nanoseconds(cluster_offset_nanos.try_into().unwrap());
+                        jiff::SignedDuration::from_nanos(cluster_offset_nanos.try_into().unwrap());
                     let timestamp = cluster_timestamp + cluster_offset;
                     MyBlockData {
                         timestamp,
@@ -220,8 +220,8 @@ fn main() -> anyhow::Result<()> {
     println!("{block_data_last:?}");
     let dur = block_data_last
         .timestamp
-        .signed_duration_since(block_data_0.timestamp);
-    let dur_secs = dur.to_std().unwrap().as_secs_f64();
+        .duration_since(block_data_0.timestamp);
+    let dur_secs = dur.as_secs_f64();
     let fps = (n_blocks - 1) as f64 / dur_secs;
     println!("{dur_secs:.1} secs, {fps:.2} fps");
 

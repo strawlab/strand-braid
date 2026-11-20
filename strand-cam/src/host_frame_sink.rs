@@ -26,7 +26,6 @@
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use strand_dynamic_frame::DynamicFrameOwned;
 
 use crate::TimestampSource;
@@ -49,7 +48,7 @@ pub struct HostFrame {
     /// The most acquisition-faithful timestamp available for this frame: the
     /// trigger timestamp when one exists, otherwise the host grab time. This is
     /// the same stamp Strand Camera records to disk for the frame.
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: jiff::Timestamp,
     /// Which of those two [`Self::timestamp`] actually is.
     pub timestamp_source: TimestampSource,
 }

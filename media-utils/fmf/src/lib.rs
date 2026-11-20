@@ -107,16 +107,12 @@ impl<F: Write + Seek> FMFWriter<F> {
     }
 
     /// Write a frame.
-    pub fn write<TZ, FMT>(
-        &mut self,
-        frame: &dyn ImageStride<FMT>,
-        dtl: chrono::DateTime<TZ>,
-    ) -> FMFResult<()>
+    pub fn write<TS, FMT>(&mut self, frame: &dyn ImageStride<FMT>, dtl: TS) -> FMFResult<()>
     where
-        TZ: chrono::TimeZone,
+        TS: Into<jiff::Timestamp>,
         FMT: PixelFormat,
     {
-        let timestamp = strand_datetime_conversion::datetime_to_f64(&dtl);
+        let timestamp = strand_datetime_conversion::datetime_to_f64(&dtl.into());
 
         // We need this dance with InconsistentState to prevent moving out of
         // borrowed struct. TODO: remove it.
@@ -299,7 +295,7 @@ mod tests {
 
         // write some frames
         let f1 = zeros(w, h);
-        let dt = chrono::DateTime::from_timestamp(61, 0).unwrap();
+        let dt = jiff::Timestamp::new(61, 0).unwrap();
 
         writer.write(&f1, dt).unwrap();
 

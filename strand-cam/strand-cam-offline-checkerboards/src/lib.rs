@@ -135,8 +135,8 @@ pub fn run_cal(cli: Cli) -> Result<CalibrationResult> {
             let cam_name = dirname.to_string();
 
             let format_str = format!("{}.%Y%m%d_%H%M%S.yaml", cam_name.as_str());
-            let local = chrono::Local::now();
-            let cam_info_file_stamped = local.format(&format_str).to_string();
+            let local = jiff::ZonedDateTime::now();
+            let cam_info_file_stamped = local.strftime(&format_str).to_string();
 
             let cam_info_file = format!("{cam_name}.yaml");
 

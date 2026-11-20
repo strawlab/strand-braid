@@ -6,7 +6,7 @@ pub enum BoxData {
     String(String),
     // uses unicode string for storage as convenience. data are ASCII.
     AsciiString(String),
-    DateTime(chrono::DateTime<chrono::Utc>),
+    DateTime(jiff::Timestamp),
     UnsignedInt(u32),
     Float(f32),
     Float64(f64),

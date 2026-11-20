@@ -5,8 +5,6 @@ use std::fmt::{Debug, Formatter};
 
 use crate::*;
 
-use chrono::Utc;
-
 /// Trait for timestamp sources.
 pub trait Source {}
 
@@ -30,31 +28,43 @@ pub struct FlydraFloatTimestampLocal<S> {
 
 impl<S> Debug for FlydraFloatTimestampLocal<S> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
-        let dt: chrono::DateTime<Utc> = self.into();
+        let dt: jiff::Timestamp = self.into();
         write!(f, "FlydraFloatTimestampLocal {{ {dt:?} }}")
     }
 }
 
-impl<S, TZ: chrono::TimeZone> From<&chrono::DateTime<TZ>> for FlydraFloatTimestampLocal<S> {
-    fn from(orig: &chrono::DateTime<TZ>) -> Self {
+impl<S> From<&jiff::Timestamp> for FlydraFloatTimestampLocal<S> {
+    fn from(orig: &jiff::Timestamp) -> Self {
         FlydraFloatTimestampLocal::from_dt(orig)
     }
 }
 
-impl<S, TZ: chrono::TimeZone> From<chrono::DateTime<TZ>> for FlydraFloatTimestampLocal<S> {
-    fn from(val: chrono::DateTime<TZ>) -> FlydraFloatTimestampLocal<S> {
+impl<S> From<jiff::Timestamp> for FlydraFloatTimestampLocal<S> {
+    fn from(val: jiff::Timestamp) -> FlydraFloatTimestampLocal<S> {
         FlydraFloatTimestampLocal::from_dt(&val)
     }
 }
 
-impl<'a, S> From<&'a FlydraFloatTimestampLocal<S>> for chrono::DateTime<Utc> {
-    fn from(orig: &'a FlydraFloatTimestampLocal<S>) -> chrono::DateTime<Utc> {
+impl<S> From<&jiff::ZonedDateTime> for FlydraFloatTimestampLocal<S> {
+    fn from(orig: &jiff::ZonedDateTime) -> Self {
+        FlydraFloatTimestampLocal::from_dt(orig)
+    }
+}
+
+impl<S> From<jiff::ZonedDateTime> for FlydraFloatTimestampLocal<S> {
+    fn from(val: jiff::ZonedDateTime) -> FlydraFloatTimestampLocal<S> {
+        FlydraFloatTimestampLocal::from_dt(&val)
+    }
+}
+
+impl<'a, S> From<&'a FlydraFloatTimestampLocal<S>> for jiff::Timestamp {
+    fn from(orig: &'a FlydraFloatTimestampLocal<S>) -> jiff::Timestamp {
         strand_datetime_conversion::f64_to_datetime(orig.value_f64.into_inner())
     }
 }
 
-impl<S> From<FlydraFloatTimestampLocal<S>> for chrono::DateTime<Utc> {
-    fn from(orig: FlydraFloatTimestampLocal<S>) -> chrono::DateTime<Utc> {
+impl<S> From<FlydraFloatTimestampLocal<S>> for jiff::Timestamp {
+    fn from(orig: FlydraFloatTimestampLocal<S>) -> jiff::Timestamp {
         From::from(&orig)
     }
 }
@@ -62,8 +72,11 @@ impl<S> From<FlydraFloatTimestampLocal<S>> for chrono::DateTime<Utc> {
 static_assertions::assert_impl_all!(FlydraFloatTimestampLocal<Triggerbox>: PartialEq);
 
 impl<S> FlydraFloatTimestampLocal<S> {
-    /// Create a timestamp from a chrono DateTime.
-    pub fn from_dt<TZ: chrono::TimeZone>(dt: &chrono::DateTime<TZ>) -> Self {
+    /// Create a timestamp from a [jiff::Timestamp] or [jiff::ZonedDateTime].
+    pub fn from_dt<T>(dt: &T) -> Self
+    where
+        T: strand_datetime_conversion::AsTimestamp + ?Sized,
+    {
         let value_f64 = strand_datetime_conversion::datetime_to_f64(dt);
         let value_f64 = value_f64.try_into().unwrap();
         let source = std::marker::PhantomData;
@@ -124,11 +137,10 @@ fn test_nan_handling() {
 /// fixed. This is important for backwards compatibility of saved data.
 #[test]
 fn ensure_conversion() {
-    use chrono::{DateTime, Utc};
-    let t1 = DateTime::<Utc>::from_timestamp(60, 123_456_789).unwrap();
+    let t1 = jiff::Timestamp::new(60, 123_456_789).unwrap();
     let t2 = FlydraFloatTimestampLocal::<HostClock>::from(t1);
     let t3 = t2.value_f64.into_inner();
     assert!((t3 - 60.123456789).abs() < 1e-10);
-    let t4: DateTime<Utc> = (&t2).into();
+    let t4: jiff::Timestamp = (&t2).into();
     assert_eq!(t1, t4);
 }

@@ -734,8 +734,12 @@ where
 
 #[derive(Debug, Serialize, Deserialize)]
 struct CommentParams {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    created_at: Option<chrono::DateTime<chrono::Local>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "strand_datetime_conversion::rfc3339::option"
+    )]
+    created_at: Option<jiff::ZonedDateTime>,
     #[serde(skip_serializing_if = "Option::is_none")]
     display_surface_model: Option<String>,
     display_width: usize,
@@ -749,15 +753,14 @@ struct CommentParams {
 /// original display surface model, which thus preserves the face indices.
 /// Therefore, to remove particular points, set them to NaN rather than removing
 /// them.
-pub fn export_to_csv<W, TZ>(
+pub fn export_to_csv<W>(
     mut wtr: &mut W,
     cam: &braid_mvg::Camera<f64>,
     geom: &TriMeshGeom,
-    created_at: Option<chrono::DateTime<TZ>>,
+    created_at: Option<jiff::ZonedDateTime>,
 ) -> Result<()>
 where
     W: std::io::Write,
-    TZ: chrono::TimeZone,
 {
     writeln!(
         &mut wtr,
@@ -771,7 +774,7 @@ where
     )?;
 
     let comment_params = CommentParams {
-        created_at: created_at.map(|dt| dt.with_timezone(&chrono::Local)),
+        created_at,
         display_surface_model: geom.original_fname().map(|x| x.to_string()),
         display_width: cam.width(),
         display_height: cam.height(),

@@ -131,7 +131,7 @@ pub async fn inject_and_track(
         .send(flydra2::SaveToDiskMsg::StartSavingCsv(
             flydra2::StartSavingCsvConfig {
                 out_dir: out_braid_dir.to_path_buf(),
-                local: Some(chrono::Local::now().fixed_offset()),
+                local: Some(strand_datetime_conversion::now_fixed_offset()),
                 git_rev: "braid-sim-inject".to_string(),
                 fps: Some(fps as f32),
                 per_cam_data: Default::default(),
@@ -153,12 +153,12 @@ pub async fn inject_and_track(
         let obs = &scenario.observation;
         // A fixed reference instant: per-frame host timestamps advance at the
         // true cadence (deterministic; no wall-clock dependence in the data).
-        let base = chrono::DateTime::<chrono::Utc>::UNIX_EPOCH;
+        let base = jiff::Timestamp::UNIX_EPOCH;
         for fno in 0..num_frames {
             let t = fno as f64 / fps;
             let states = world.state_at(t);
             let received: FlydraFloatTimestampLocal<HostClock> =
-                (base + chrono::Duration::nanoseconds((t * 1e9) as i64)).into();
+                (base + jiff::SignedDuration::from_nanos((t * 1e9) as i64)).into();
             let trigger = Some(FlydraFloatTimestampLocal::<Triggerbox>::from_f64(t));
             for k in 0..count {
                 let cam_name = RawCamName::new(Scenario::camera_name(k));

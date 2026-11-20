@@ -5,7 +5,6 @@ use std::{fs::File, io::Read, path::Path};
 
 use byteorder::{LittleEndian, ReadBytesExt};
 
-use chrono::{DateTime, Utc};
 use machine_vision_formats::PixFmt;
 use strand_dynamic_frame::DynamicFrameOwned;
 
@@ -119,7 +118,7 @@ impl FMFReader {
         self.n_frames
     }
 
-    fn next_frame(&mut self) -> FMFResult<(DynamicFrameOwned, DateTime<Utc>)> {
+    fn next_frame(&mut self) -> FMFResult<(DynamicFrameOwned, jiff::Timestamp)> {
         // Private function to actually read next frame.
         if self.count >= self.n_frames {
             return Err(FMFError::ReadingPastEnd);
@@ -154,7 +153,7 @@ impl FMFReader {
 }
 
 impl Iterator for FMFReader {
-    type Item = FMFResult<(DynamicFrameOwned, DateTime<Utc>)>;
+    type Item = FMFResult<(DynamicFrameOwned, jiff::Timestamp)>;
     fn next(&mut self) -> Option<Self::Item> {
         if self.did_error {
             // Encountered error. Do not read more.

@@ -44,7 +44,7 @@ pub enum DisplayTimezone {
     /// The timezone of the computer running `braidz-cli`.
     Local,
     Utc,
-    Fixed(chrono::FixedOffset),
+    Fixed(jiff::tz::Offset),
 }
 
 impl std::str::FromStr for DisplayTimezone {
@@ -54,13 +54,34 @@ impl std::str::FromStr for DisplayTimezone {
             "file" => Ok(Self::File),
             "local" => Ok(Self::Local),
             "utc" => Ok(Self::Utc),
-            _ => s.parse().map(Self::Fixed).map_err(|_| {
+            _ => parse_utc_offset(s).map(Self::Fixed).ok_or_else(|| {
                 format!(
                     "expected `file`, `local`, `utc` or a UTC offset such as `+02:00`, \
                     not `{s}`"
                 )
             }),
         }
+    }
+}
+
+/// Parse a UTC offset such as `+02:00`, `-0530` or `+01`.
+fn parse_utc_offset(s: &str) -> Option<jiff::tz::Offset> {
+    ["%:z", "%z"].into_iter().find_map(|fmt| {
+        jiff::fmt::strtime::BrokenDownTime::parse(fmt, s)
+            .ok()?
+            .offset()
+    })
+}
+
+/// Format a UTC offset as e.g. `+02:00`.
+fn display_utc_offset(offset: jiff::tz::Offset) -> String {
+    let secs = offset.seconds().unsigned_abs();
+    let sign = if offset.is_negative() { '-' } else { '+' };
+    let (h, m, s) = (secs / 3600, (secs / 60) % 60, secs % 60);
+    if s == 0 {
+        format!("{sign}{h:02}:{m:02}")
+    } else {
+        format!("{sign}{h:02}:{m:02}:{s:02}")
     }
 }
 
@@ -91,11 +112,14 @@ pub fn run<W: Write>(opt: &Opt, out: &mut W) -> anyhow::Result<()> {
         let file_offset = archive
             .metadata
             .original_recording_time
-            .map(|t| *t.offset());
+            .as_ref()
+            .map(|t| t.offset());
         match (opt.timezone, file_offset) {
             (DisplayTimezone::File, Some(offset)) | (DisplayTimezone::Fixed(offset), _) => {
-                writeln!(out, "Times of day are at UTC offset {offset}.")?;
-                frame_by_frame::write_frame_by_frame(&mut archive, &offset, out)?;
+                let offset_str = display_utc_offset(offset);
+                writeln!(out, "Times of day are at UTC offset {offset_str}.")?;
+                let tz = jiff::tz::TimeZone::fixed(offset);
+                frame_by_frame::write_frame_by_frame(&mut archive, &tz, out)?;
             }
             (DisplayTimezone::File, None) => {
                 tracing::warn!(
@@ -104,15 +128,23 @@ pub fn run<W: Write>(opt: &Opt, out: &mut W) -> anyhow::Result<()> {
                     opt.input.display()
                 );
                 writeln!(out, "Times of day are in this computer's timezone.")?;
-                frame_by_frame::write_frame_by_frame(&mut archive, &chrono::Local, out)?;
+                frame_by_frame::write_frame_by_frame(
+                    &mut archive,
+                    &jiff::tz::TimeZone::system(),
+                    out,
+                )?;
             }
             (DisplayTimezone::Local, _) => {
                 writeln!(out, "Times of day are in this computer's timezone.")?;
-                frame_by_frame::write_frame_by_frame(&mut archive, &chrono::Local, out)?;
+                frame_by_frame::write_frame_by_frame(
+                    &mut archive,
+                    &jiff::tz::TimeZone::system(),
+                    out,
+                )?;
             }
             (DisplayTimezone::Utc, _) => {
                 writeln!(out, "Times of day are in UTC.")?;
-                frame_by_frame::write_frame_by_frame(&mut archive, &chrono::Utc, out)?;
+                frame_by_frame::write_frame_by_frame(&mut archive, &jiff::tz::TimeZone::UTC, out)?;
             }
         }
     }
@@ -130,9 +162,12 @@ mod tests {
         assert_eq!(parse("file"), Ok(DisplayTimezone::File));
         assert_eq!(parse("local"), Ok(DisplayTimezone::Local));
         assert_eq!(parse("UTC"), Ok(DisplayTimezone::Utc));
-        let plus2 = chrono::FixedOffset::east_opt(2 * 3600).unwrap();
+        let plus2 = jiff::tz::Offset::from_seconds(2 * 3600).unwrap();
         assert_eq!(parse("+02:00"), Ok(DisplayTimezone::Fixed(plus2)));
-        let minus530 = chrono::FixedOffset::west_opt(5 * 3600 + 30 * 60).unwrap();
+        let minus530 = jiff::tz::Offset::from_seconds(-(5 * 3600 + 30 * 60)).unwrap();
+        assert_eq!(parse("-0530"), Ok(DisplayTimezone::Fixed(minus530)));
+        assert_eq!(super::display_utc_offset(minus530), "-05:30");
+        assert_eq!(super::display_utc_offset(plus2), "+02:00");
         assert_eq!(parse("-05:30"), Ok(DisplayTimezone::Fixed(minus530)));
         let err = parse("Europe/Berlin").unwrap_err();
         assert!(err.contains("`Europe/Berlin`"), "{err}");

@@ -15,7 +15,11 @@ pub struct BraidMetadata {
     pub git_revision: String,
     /// When the recording started, with the UTC offset of the recording
     /// computer at that time.
-    pub original_recording_time: Option<chrono::DateTime<chrono::FixedOffset>>,
+    ///
+    /// The time zone of this value is a fixed UTC offset. It is stored as an
+    /// RFC 3339 string, e.g. `2020-11-04T17:41:58.039288607+01:00`.
+    #[serde(default, with = "strand_datetime_conversion::rfc3339::option")]
+    pub original_recording_time: Option<jiff::ZonedDateTime>,
     pub save_empty_data2d: bool,
     /// The name of the saving program.
     ///
@@ -142,7 +146,7 @@ pub struct Data2dSummary {
     pub num_cameras_with_data: u16,
     pub num_rows: u64,
     pub frame_limits: [u64; 2],
-    pub time_limits: [chrono::DateTime<chrono::Utc>; 2],
+    pub time_limits: [jiff::Timestamp; 2],
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -205,9 +209,12 @@ original_recording_time: \"2020-11-04T17:41:58.039288607+01:00\"
 save_empty_data2d: true
 ";
         let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
-        let t = md.original_recording_time.unwrap();
-        assert_eq!(t.offset().local_minus_utc(), 3600);
-        assert_eq!(t.to_rfc3339(), "2020-11-04T17:41:58.039288607+01:00");
+        let t = md.original_recording_time.clone().unwrap();
+        assert_eq!(t.offset().seconds(), 3600);
+        assert_eq!(
+            strand_datetime_conversion::to_rfc3339(&t),
+            "2020-11-04T17:41:58.039288607+01:00"
+        );
 
         let written = serde_yaml::to_string(&md).unwrap();
         assert!(

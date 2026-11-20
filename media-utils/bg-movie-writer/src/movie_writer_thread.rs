@@ -12,7 +12,6 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use chrono::{DateTime, Local};
 use mp4_writer::Mp4Writer;
 use pending_file::PendingFile;
 use strand_cam_remote_control::FfmpegRecordingConfig;
@@ -96,11 +95,7 @@ impl MyFfmpegWriter {
         }
         Ok(())
     }
-    fn write_dynamic(
-        &mut self,
-        frame: &DynamicFrame,
-        timestamp: chrono::DateTime<chrono::Local>,
-    ) -> Result<()> {
+    fn write_dynamic(&mut self, frame: &DynamicFrame, timestamp: jiff::Timestamp) -> Result<()> {
         if let Some(fwtr) = self.inner.as_mut() {
             fwtr.write_dynamic_frame(frame, timestamp)?;
         } else {
@@ -167,8 +162,8 @@ fn create_writer<'a>(
 fn save_frame(
     raw: &mut RawWriter<'_, File>,
     frame: &DynamicFrame<'_>,
-    stamp: DateTime<Local>,
-    last_saved_stamp: &mut Option<DateTime<Local>>,
+    stamp: jiff::Timestamp,
+    last_saved_stamp: &mut Option<jiff::Timestamp>,
 ) -> Result<()> {
     match raw {
         RawWriter::Mp4Writer(r, _) => {
@@ -219,7 +214,7 @@ pub(crate) fn writer_thread_loop(
 
         let mut raw: Option<RawWriter<'_, File>> = None;
 
-        let mut last_saved_stamp: Option<chrono::DateTime<chrono::Local>> = None;
+        let mut last_saved_stamp: Option<jiff::Timestamp> = None;
 
         loop {
             match rx.recv() {
@@ -239,7 +234,8 @@ pub(crate) fn writer_thread_loop(
                         None => true,
                         Some(last_stamp) => {
                             let elapsed = stamp - last_stamp;
-                            elapsed >= chrono::Duration::from_std(max_framerate.interval()).unwrap()
+                            elapsed
+                                >= jiff::SignedDuration::try_from(max_framerate.interval()).unwrap()
                         }
                     };
                     if do_save {

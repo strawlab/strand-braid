@@ -18,7 +18,6 @@
 //! queue. A host that skips an update loses nothing but a stale mark, and a
 //! host that stops sending cannot back anything up.
 
-use chrono::{DateTime, Utc};
 use strand_http_video_streaming_types::Point;
 
 /// Points an embedding host detected in one frame.
@@ -32,5 +31,5 @@ pub struct HostAnnotation {
     /// from.
     pub frame_number: u64,
     /// That frame's [`crate::host_frame_sink::HostFrame::timestamp`].
-    pub timestamp: Option<DateTime<Utc>>,
+    pub timestamp: Option<jiff::Timestamp>,
 }

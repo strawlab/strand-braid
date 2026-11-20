@@ -145,7 +145,7 @@ impl WritingState {
                     BraidMetadata {
                         schema: BRAID_SCHEMA, // BraidMetadataSchemaTag
                         git_revision: git_revision.clone(),
-                        original_recording_time: local,
+                        original_recording_time: local.clone(),
                         save_empty_data2d,
                         saving_program_name: parts.saving_program_name,
                         ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
@@ -244,15 +244,13 @@ impl WritingState {
 
         // open textlog and write initial message
         let textlog_wtr = {
-            let local_datetime = chrono::Local::now();
+            let local_datetime = jiff::ZonedDateTime::now();
             let mainbrain_timestamp = strand_datetime_conversion::datetime_to_f64(&local_datetime);
             let (tzname_str, tzname) = match iana_time_zone::get_timezone() {
                 Ok(tzname) => ("time_tzname0", tzname),
                 Err(_err) => {
                     tracing::debug!("Could not get timezone, using UTC offset instead.");
-                    let offset = local_datetime.offset();
-                    use chrono::offset::Offset;
-                    let offset_secs = offset.fix().local_minus_utc();
+                    let offset_secs = local_datetime.offset().seconds();
                     ("UTC_offset_secs", format!("{offset_secs}"))
                 }
             };
@@ -356,7 +354,7 @@ impl WritingState {
         let writer_stats = if cfg.print_stats { Some((0, 0)) } else { None };
 
         let file_start_time = if let Some(local) = local {
-            local.into()
+            strand_datetime_conversion::to_system_time(&local)
         } else {
             std::time::SystemTime::now()
         };
@@ -631,17 +629,17 @@ pub(crate) fn writer_task_main(
                             // `trigger_timestamp` is when this frame was acquired.
                             // It may be None if it cannot be inferred while the
                             // triggerbox clock model is first initializing.
-                            use chrono::{DateTime, Utc};
-                            let then: DateTime<Utc> = trigger_timestamp.into();
-                            let elapsed = produced_at.signed_duration_since(then);
-                            let now_system: std::time::SystemTime = produced_at.into();
+                            let then: jiff::Timestamp = trigger_timestamp.into();
+                            let elapsed = produced_at.duration_since(then);
+                            let now_system =
+                                strand_datetime_conversion::to_system_time(&produced_at);
 
-                            if let Some(latency_usec) = elapsed.num_microseconds()
-                                && latency_usec >= 0
+                            let latency_usec = elapsed.as_micros();
+                            if latency_usec >= 0
                                 && let Some(reconstruction_latency_usec) =
                                     &mut ws.reconstruction_latency_usec
                             {
-                                // The latency should always be positive, but num_microseconds()
+                                // The latency should always be positive, but as_micros()
                                 // can return negative and we don't want to panic if time goes
                                 // backwards for some reason.
                                 match histogram_record(

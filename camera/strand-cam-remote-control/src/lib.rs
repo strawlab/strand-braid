@@ -266,7 +266,8 @@ pub struct H264Metadata {
     pub writing_app: String,
 
     /// Stream creation timestamp
-    pub creation_time: chrono::DateTime<chrono::FixedOffset>,
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    pub creation_time: jiff::ZonedDateTime,
 
     /// Optional camera name
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -278,7 +279,7 @@ pub struct H264Metadata {
 }
 
 impl H264Metadata {
-    pub fn new(writing_app: &str, creation_time: chrono::DateTime<chrono::FixedOffset>) -> Self {
+    pub fn new(writing_app: &str, creation_time: jiff::ZonedDateTime) -> Self {
         Self {
             version: H264_METADATA_VERSION.to_string(),
             writing_app: writing_app.to_string(),

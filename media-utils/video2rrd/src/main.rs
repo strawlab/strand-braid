@@ -34,16 +34,16 @@ struct Opt {
     output: Option<camino::Utf8PathBuf>,
 
     /// Start time of the video. By default, this will be read from the video itself.
-    #[arg(short, long)]
-    start_time: Option<chrono::DateTime<chrono::FixedOffset>>,
+    #[arg(short, long, value_parser = strand_datetime_conversion::parse_rfc3339)]
+    start_time: Option<jiff::ZonedDateTime>,
 
     /// Exclude frames before this time.
-    #[arg(long)]
-    exclude_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    #[arg(long, value_parser = strand_datetime_conversion::parse_rfc3339)]
+    exclude_before: Option<jiff::ZonedDateTime>,
 
     /// Exclude frames after this time.
-    #[arg(long)]
-    exclude_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    #[arg(long, value_parser = strand_datetime_conversion::parse_rfc3339)]
+    exclude_after: Option<jiff::ZonedDateTime>,
 
     /// Force the video to be interpreted as having this frame rate (in frames per second).
     ///
@@ -82,8 +82,8 @@ fn to_rr_image(
     ))
 }
 
-fn get_timestamp(ts: &chrono::DateTime<chrono::FixedOffset>) -> i64 {
-    ts.timestamp_nanos_opt().unwrap()
+fn get_timestamp(ts: &jiff::ZonedDateTime) -> i64 {
+    ts.timestamp().as_nanosecond().try_into().unwrap()
 }
 
 fn main() -> eyre::Result<()> {
@@ -133,7 +133,7 @@ fn main() -> eyre::Result<()> {
     tracing::info!("Frame size: {}x{}", src.width(), src.height());
 
     let start_time = if let Some(t) = opt.start_time.as_ref() {
-        *t
+        t.clone()
     } else {
         src.frame0_time().ok_or_else(|| {
             eyre::eyre!(
@@ -238,24 +238,24 @@ fn main() -> eyre::Result<()> {
             }
         };
 
-        let stamp_chrono = start_time + pts;
-        absolute_timestamps.push(stamp_chrono);
+        let stamp_dt = &start_time + pts;
+        absolute_timestamps.push(stamp_dt.clone());
 
-        if let Some(first_time) = opt.exclude_before
-            && stamp_chrono < first_time
+        if let Some(first_time) = opt.exclude_before.as_ref()
+            && &stamp_dt < first_time
         {
             continue;
         }
 
-        if let Some(last_time) = opt.exclude_after
-            && stamp_chrono > last_time
+        if let Some(last_time) = opt.exclude_after.as_ref()
+            && &stamp_dt > last_time
         {
             continue;
         }
 
         if let Some(undist_cache) = undist_cache.as_ref() {
             {
-                let time: std::time::SystemTime = stamp_chrono.into();
+                let time: std::time::SystemTime = stamp_dt.timestamp().try_into()?;
                 let time: re_sdk::TimeCell = time.try_into().map_err(|_| eyre::eyre!("ts fail"))?;
                 rec.set_time("wall_clock", time);
             }

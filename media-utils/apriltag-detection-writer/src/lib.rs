@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct AprilConfig {
-    pub created_at: chrono::DateTime<chrono::Local>,
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    pub created_at: jiff::ZonedDateTime,
     pub camera_name: String,
     pub camera_width_pixels: usize,
     pub camera_height_pixels: usize,

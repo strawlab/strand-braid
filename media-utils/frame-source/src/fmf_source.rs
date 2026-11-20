@@ -7,7 +7,7 @@ use std::path::Path;
 
 struct FmfSourceIter {
     rdr: FMFReader,
-    frame0_time_utc: chrono::DateTime<chrono::Utc>,
+    frame0_time_utc: jiff::Timestamp,
     idx: usize,
 }
 impl FmfSourceIter {
@@ -33,7 +33,7 @@ impl Iterator for FmfSourceIter {
                 let pos_end = self.rdr.file_pos();
                 let buf_len = pos_end - pos_start;
                 let timestamp = frame_time_utc - self.frame0_time_utc;
-                let timestamp = Timestamp::Duration(timestamp.to_std()?);
+                let timestamp = Timestamp::Duration(timestamp.try_into()?);
                 let idx = self.idx;
                 self.idx += 1;
                 Ok(FrameData {
@@ -59,8 +59,8 @@ pub struct FmfSource {
     filename: std::path::PathBuf,
     width: u32,
     height: u32,
-    frame0_time_utc: chrono::DateTime<chrono::Utc>,
-    frame0_time: chrono::DateTime<chrono::FixedOffset>,
+    frame0_time_utc: jiff::Timestamp,
+    frame0_time: jiff::ZonedDateTime,
     skip_frames: usize,
 }
 
@@ -71,8 +71,8 @@ impl FrameDataSource for FmfSource {
     fn height(&self) -> u32 {
         self.height
     }
-    fn frame0_time(&self) -> Option<chrono::DateTime<chrono::FixedOffset>> {
-        Some(self.frame0_time)
+    fn frame0_time(&self) -> Option<jiff::ZonedDateTime> {
+        Some(self.frame0_time.clone())
     }
     fn skip_n_frames(&mut self, n_frames: usize) -> Result<()> {
         if n_frames == 0 {
@@ -91,7 +91,7 @@ impl FrameDataSource for FmfSource {
 
         let (_frame, frame_time_utc) = frame_timestamp;
         let duration = frame_time_utc - self.frame0_time_utc;
-        let frame_time = self.frame0_time + duration;
+        let frame_time = &self.frame0_time + duration;
 
         self.skip_frames = n_frames;
         self.frame0_time = frame_time;

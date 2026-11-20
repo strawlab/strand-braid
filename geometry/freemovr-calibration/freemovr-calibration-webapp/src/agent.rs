@@ -95,16 +95,13 @@ impl yew_agent::worker::Worker for MyWorker {
                 let tz_offset_minutes = jsdate.get_timezone_offset();
 
                 // get correct UTC datetime
-                let created_at: Option<chrono::DateTime<chrono::Utc>> =
-                    chrono::DateTime::parse_from_rfc3339(&iso8601_dt_str)
-                        .ok()
-                        .map(|dt| dt.with_timezone(&chrono::Utc));
+                let created_at: Option<jiff::Timestamp> = iso8601_dt_str.parse().ok();
 
                 let offset =
-                    chrono::FixedOffset::west_opt((tz_offset_minutes * 60.0) as i32).unwrap();
-                let created_at = created_at.map(|dt| dt.with_timezone(&offset));
+                    jiff::tz::Offset::from_seconds(-(tz_offset_minutes * 60.0) as i32).unwrap();
+                let created_at =
+                    created_at.map(|dt| strand_datetime_conversion::with_offset(&dt, offset));
 
-                // TODO: why does chrono save this without the timezone offset information?
                 match freemovr_calibration::export_to_csv(&mut csv_buf, cam, trimesh, created_at) {
                     Ok(()) => {}
                     Err(e) => {

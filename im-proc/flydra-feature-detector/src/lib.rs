@@ -11,7 +11,6 @@ use tokio::sync::mpsc;
 
 use machine_vision_formats as formats;
 
-use chrono::{DateTime, Utc};
 use std::fs::File;
 
 use fastim_mod::{
@@ -112,7 +111,7 @@ impl TrackingState {
         mean_squared_im: FastImageData<f32>,
         cfg: &ImPtDetectCfg,
         pixel_format: formats::PixFmt,
-        complete_stamp: chrono::DateTime<chrono::Utc>,
+        complete_stamp: jiff::Timestamp,
         bg_update_mode: BackgroundUpdateMode,
     ) -> Result<Self>
     where
@@ -549,14 +548,14 @@ impl AcquisitionHistogram {
 #[derive(Debug, Clone)]
 pub struct TimingInfo {
     pub fno: usize,
-    pub timestamp_utc: DateTime<Utc>,
+    pub timestamp_utc: jiff::Timestamp,
     pub device_timestamp: Option<u64>,
     pub block_id: Option<u64>,
     pub braid_ts: Option<FlydraFloatTimestampLocal<braid_types::Triggerbox>>,
 }
 
 impl TimingInfo {
-    pub fn minimal(fno: usize, timestamp_utc: DateTime<Utc>) -> Self {
+    pub fn minimal(fno: usize, timestamp_utc: jiff::Timestamp) -> Self {
         Self {
             fno,
             timestamp_utc,

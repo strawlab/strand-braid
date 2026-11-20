@@ -8,7 +8,7 @@ description = "write video recordings in a background thread"
 
 [dependencies]
 tracing.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 thiserror.workspace = true
 
 mp4-writer = { workspace = true, features = ["openh264-encode", "nv-encode"] }

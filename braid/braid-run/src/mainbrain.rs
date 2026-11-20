@@ -1013,7 +1013,7 @@ pub(crate) async fn do_run_forever(
 
             let gain = 1.0 / framerate;
 
-            let now: chrono::DateTime<chrono::Utc> = chrono::Utc::now();
+            let now: jiff::Timestamp = jiff::Timestamp::now();
             let offset = strand_datetime_conversion::datetime_to_f64(&now);
 
             (on_new_clock_model)(Some(braid_triggerbox::ClockModel {
@@ -1394,8 +1394,8 @@ pub(crate) async fn toggle_saving_csv_tables(
 ) {
     if start_saving {
         let expected_framerate: Option<f32> = *expected_framerate_arc.read().unwrap();
-        let local: chrono::DateTime<chrono::Local> = chrono::Local::now();
-        let dirname = local.format("%Y%m%d_%H%M%S.braid").to_string();
+        let local: jiff::ZonedDateTime = jiff::ZonedDateTime::now();
+        let dirname = local.strftime("%Y%m%d_%H%M%S.braid").to_string();
         let mut my_dir = output_base_dirname.clone();
         my_dir.push(dirname);
         let per_cam_data = {
@@ -1405,7 +1405,7 @@ pub(crate) async fn toggle_saving_csv_tables(
         };
         let cfg = flydra2::StartSavingCsvConfig {
             out_dir: my_dir.clone(),
-            local: Some(local.fixed_offset()),
+            local: Some(strand_datetime_conversion::fixed_offset(&local)),
             git_rev: env!("GIT_HASH").to_string(),
             fps: expected_framerate,
             per_cam_data,

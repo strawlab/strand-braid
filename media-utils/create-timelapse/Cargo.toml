@@ -10,7 +10,7 @@ clap.workspace = true
 indicatif.workspace = true
 eyre.workspace = true
 h264-reader.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 
 strand-cam-remote-control.workspace = true
 mp4-writer = { workspace = true, features = ["nv-encode"] }

@@ -66,7 +66,7 @@ fn callback_rust(
     camera_handle: vmbc_sys::VmbHandle_t,
     frame: *mut vmbc_sys::VmbFrame_t,
 ) -> ci2::Result<()> {
-    let now = chrono::Utc::now(); // earliest possible timestamp
+    let now = jiff::Timestamp::now(); // earliest possible timestamp
     let frame_status = unsafe { (*frame).receiveStatus };
     if !IS_DONE.load(Ordering::Relaxed) {
         // Copy all data from Vimba.

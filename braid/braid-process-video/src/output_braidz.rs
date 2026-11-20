@@ -185,7 +185,7 @@ impl BraidStorage {
                 cam_num,
                 braid_types::SyncFno(out_fno.try_into().unwrap()),
                 trigger_timestamp,
-                cam_render_data.pts_chrono.into(),
+                (&cam_render_data.pts_dt).into(),
                 None,
                 None,
             );

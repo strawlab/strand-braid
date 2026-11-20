@@ -217,12 +217,9 @@ impl<'a, R: Read + Seek> Deserializer<'a, R> {
                         let buf: [u8; 8] = buf.try_into().unwrap();
                         let nsecs = u64::from_be_bytes(buf);
 
-                        use chrono::TimeZone;
-                        let millennium_exploded =
-                            chrono::Utc.with_ymd_and_hms(2001, 1, 1, 0, 0, 0).unwrap();
-                        // let elapsed = timestamp.signed_duration_since(millennium_exploded);
-                        // let nanoseconds = elapsed.num_nanoseconds().expect("nanosec overflow");
-                        let elapsed = chrono::Duration::nanoseconds(nsecs.try_into().unwrap());
+                        // 2001-01-01T00:00:00Z
+                        let millennium_exploded = jiff::Timestamp::constant(978_307_200, 0);
+                        let elapsed = jiff::SignedDuration::from_nanos(nsecs.try_into().unwrap());
                         let datetime = millennium_exploded + elapsed;
                         BoxData::DateTime(datetime)
                     }

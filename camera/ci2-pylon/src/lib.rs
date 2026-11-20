@@ -956,7 +956,7 @@ impl ci2::Camera for WrappedCamera {
         )
         .map_pylon_err()?;
 
-        let now = chrono::Utc::now(); // earliest possible timestamp
+        let now = jiff::Timestamp::now(); // earliest possible timestamp
 
         // Image grabbed successfully?
         if gr.grab_succeeded().map_pylon_err()? {

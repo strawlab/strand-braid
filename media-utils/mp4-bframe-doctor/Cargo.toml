@@ -8,7 +8,7 @@ description = "detect MP4 samples whose SEI timestamps are inconsistent with the
 [dependencies]
 clap.workspace = true
 eyre.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 camino.workspace = true
 h264-reader.workspace = true
 

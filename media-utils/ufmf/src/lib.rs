@@ -9,7 +9,6 @@ extern crate structure;
 use std::collections::BTreeMap;
 use std::io::{Seek, SeekFrom, Write};
 
-use chrono::{DateTime, Utc};
 use formats::{ImageStride, PixelFormat, pixel_format::PixFmt};
 use machine_vision_formats as formats;
 use strand_dynamic_frame::{DynamicFrame, match_all_dynamic_fmts};
@@ -201,7 +200,7 @@ where
         max_width: u16,
         max_height: u16,
         pixel_format: PixFmt,
-        frame_timestamp0: Option<(&DynamicFrame, DateTime<Utc>)>,
+        frame_timestamp0: Option<(&DynamicFrame, jiff::Timestamp)>,
     ) -> UFMFResult<Self> {
         if let Some((frame0, _timestamp0)) = frame_timestamp0.as_ref()
             && frame0.pixel_format() != pixel_format
@@ -251,7 +250,7 @@ where
     pub fn add_frame(
         &mut self,
         origframe: &DynamicFrame,
-        timestamp: DateTime<Utc>,
+        timestamp: jiff::Timestamp,
         point_data: &[RectFromCenter],
     ) -> UFMFResult<Vec<RectFromCorner>> {
         if origframe.pixel_format() != self.pixel_format {
@@ -323,7 +322,7 @@ where
         &mut self,
         keyframe_type: &[u8],
         frame: &FRAME,
-        timestamp_dt: DateTime<Utc>,
+        timestamp_dt: jiff::Timestamp,
     ) -> UFMFResult<()>
     where
         FRAME: ImageStride<FMT>,
@@ -428,7 +427,7 @@ mod tests {
     };
     use strand_dynamic_frame::DynamicFrameOwned;
 
-    fn arange(start: u8, timestamp: f64) -> (DynamicFrameOwned, DateTime<Utc>) {
+    fn arange(start: u8, timestamp: f64) -> (DynamicFrameOwned, jiff::Timestamp) {
         let w = 10;
         let h = 10;
         let mut image_data = Vec::new();
@@ -437,7 +436,7 @@ mod tests {
         }
 
         let dt = strand_datetime_conversion::f64_to_datetime(timestamp);
-        let host_timestamp = dt.with_timezone(&chrono::Utc);
+        let host_timestamp = dt;
 
         let roundtrip = strand_datetime_conversion::datetime_to_f64(&host_timestamp);
         assert_eq!(timestamp, roundtrip); // Although this is a float and thus
@@ -453,7 +452,7 @@ mod tests {
         )
     }
 
-    fn arange_float(start: f32, timestamp: f64) -> (DynamicFrameOwned, DateTime<Utc>) {
+    fn arange_float(start: f32, timestamp: f64) -> (DynamicFrameOwned, jiff::Timestamp) {
         let w = 10;
         let h = 10;
 

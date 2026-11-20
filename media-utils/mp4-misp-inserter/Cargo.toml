@@ -10,6 +10,7 @@ clap.workspace = true
 eyre.workspace = true
 camino.workspace = true
 tracing.workspace = true
+strand-datetime-conversion.workspace = true
 
 frame-source.workspace = true
 env-tracing-logger.workspace = true
@@ -17,7 +18,7 @@ mp4-writer = { workspace = true, features = ["nv-encode"] }
 strand-cam-remote-control.workspace = true
 
 [dev-dependencies]
-chrono.workspace = true
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

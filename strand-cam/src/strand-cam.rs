@@ -185,7 +185,7 @@ impl std::fmt::Debug for Msg {
 pub enum FrameProcessingErrorState {
     #[default]
     NotifyAll,
-    IgnoreUntil(chrono::DateTime<chrono::Utc>),
+    IgnoreUntil(jiff::Timestamp),
     IgnoreAll,
 }
 
@@ -374,7 +374,7 @@ where
 {
     writer: FMFWriter<T>,
     recording_framerate: RecordingFrameRate,
-    last_saved_stamp: Option<chrono::DateTime<chrono::Utc>>,
+    last_saved_stamp: Option<jiff::Timestamp>,
 }
 
 impl<T> FmfWriteInfo<T>
@@ -597,7 +597,7 @@ pub struct MomentCentroid {
     pub schema_version: u8,
     pub framenumber: u64,
     pub timestamp_source: TimestampSource,
-    pub timestamp: chrono::DateTime<chrono::Utc>,
+    pub timestamp: jiff::Timestamp,
     pub mu00: f32,
     pub mu01: f32,
     pub mu10: f32,
@@ -798,7 +798,7 @@ fn test_nvenc_save(frame: DynamicFrame) -> Result<bool> {
     };
 
     let mut mp4_writer = mp4_writer::Mp4Writer::new(&mut buf, nv_cfg_test, Some(nv_enc))?;
-    match mp4_writer.write_dynamic(&frame, chrono::Local::now()) {
+    match mp4_writer.write_dynamic(&frame, jiff::ZonedDateTime::now()) {
         Ok(()) => {}
         Err(e) => {
             debug!("nvidia NvEnc could not be initialized: {:?}", e);
@@ -1137,9 +1137,9 @@ where
     // include the camera name. We need to start logging as soon as possible
     // (before we necessarily know the camera name) because we may need to debug
     // connectivity problems to Braid or problems starting the camera.
-    let log_file_time = chrono::Local::now();
+    let log_file_time = jiff::ZonedDateTime::now();
     let initial_log_file_name = log_file_time
-        .format(".strand-cam-%Y%m%d_%H%M%S.%f")
+        .strftime(".strand-cam-%Y%m%d_%H%M%S.%9f")
         .to_string()
         + &format!("-{}.log", std::process::id());
     let initial_log_file_name = log_dir.join(&initial_log_file_name);
@@ -1405,7 +1405,7 @@ struct LogFileInfo {
     log_dir: PathBuf,
     /// where movies are saved
     data_dir: PathBuf,
-    log_file_time: chrono::DateTime<chrono::Local>,
+    log_file_time: jiff::ZonedDateTime,
 }
 
 /// Lifecycle resources supplied by either the standalone wrapper or an
@@ -1513,7 +1513,7 @@ where
         // not have a Strand Camera-specific file to rename.
         let new_log_file_name = log_file_info
             .log_file_time
-            .format(".strand-cam-%Y%m%d_%H%M%S.%f")
+            .strftime(".strand-cam-%Y%m%d_%H%M%S.%9f")
             .to_string()
             + &format!("-{}.log", use_camera_name);
         let new_log_file_name = log_file_info.log_dir.join(&new_log_file_name);
@@ -1992,7 +1992,7 @@ where
         for i in 0..n_pts {
             let (local, cam_time) = measure_times(&cam)?;
             tmp_debug_device_timestamp.get_or_insert(cam_time);
-            let local_time_nanos: u64 = local.timestamp_nanos_opt().unwrap().try_into().unwrap();
+            let local_time_nanos: u64 = local.as_nanosecond().try_into().unwrap();
             local_time0.get_or_insert(local_time_nanos);
             let cam_time_ts: u64 = cam_time.try_into().unwrap();
             cam_time0.get_or_insert(cam_time_ts);
@@ -2794,14 +2794,14 @@ where
     Ok(mymod)
 }
 
-fn measure_times<C>(cam: &C) -> Result<(chrono::DateTime<chrono::Utc>, i64)>
+fn measure_times<C>(cam: &C) -> Result<(jiff::Timestamp, i64)>
 where
     C: ci2::Camera,
 {
-    let start = chrono::Utc::now();
+    let start = jiff::Timestamp::now();
     cam.command_execute("TimestampLatch", true)?;
     let remote = cam.feature_int("TimestampLatchValue")?;
-    let stop = chrono::Utc::now();
+    let stop = jiff::Timestamp::now();
     let max_err = stop - start;
     // assume symmetric delay
     let remote_offset_symmetric = max_err / 2;
@@ -2841,7 +2841,7 @@ where
             .map_err(|_| eyre!("camera reports negative PTP time {cam_ptp_nanos}"))?,
     );
     let cam_ptp_as_utc = cam_ptp.to_utc(0).map_err(|e| eyre!(e))?;
-    let measured_offset_secs = (cam_ptp_as_utc - host_utc).as_seconds_f64();
+    let measured_offset_secs = (cam_ptp_as_utc - host_utc).as_secs_f64();
     tracing::debug!(
         "PTP time is {measured_offset_secs:.3} seconds ahead of the host clock \
         (configured utc_offset_secs: {utc_offset_secs})."
@@ -2926,7 +2926,7 @@ struct FinalMp4RecordingConfig {
 }
 
 impl FinalMp4RecordingConfig {
-    fn new(shared: &StoreType, creation_time: chrono::DateTime<chrono::Local>) -> Self {
+    fn new(shared: &StoreType, creation_time: jiff::ZonedDateTime) -> Self {
         let mp4_codec = match shared.mp4_codec {
             CodecSelection::H264Nvenc => {
                 let cuda_device = shared
@@ -2957,8 +2957,10 @@ impl FinalMp4RecordingConfig {
             _ => None,
         };
         let h264_metadata = {
-            let mut h264_metadata =
-                strand_cam_remote_control::H264Metadata::new("strand-cam", creation_time.into());
+            let mut h264_metadata = strand_cam_remote_control::H264Metadata::new(
+                "strand-cam",
+                strand_datetime_conversion::fixed_offset(&creation_time),
+            );
             h264_metadata.camera_name = Some(shared.camera_name.clone());
             h264_metadata.gamma = shared.camera_gamma;
             Some(h264_metadata)

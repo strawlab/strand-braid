@@ -18,7 +18,7 @@ parry2d-f64 = { workspace = true, features = ["default"] }
 fastfreeimage.workspace = true
 braid-types.workspace = true
 ufmf.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 flydra-feature-detector-types.workspace = true
 strand-http-video-streaming-types.workspace = true
 

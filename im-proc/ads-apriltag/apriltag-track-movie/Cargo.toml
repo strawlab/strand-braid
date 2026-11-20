@@ -12,7 +12,7 @@ clap.workspace = true
 serde.workspace = true
 csv.workspace = true
 y4m.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 camino.workspace = true
 
 ads-apriltag.workspace = true

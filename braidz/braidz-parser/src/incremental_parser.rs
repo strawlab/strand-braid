@@ -177,12 +177,13 @@ impl<R: Read + Seek> IncrementalParser<R, ArchiveOpened> {
                                     row.mainbrain_timestamp,
                                 );
 
-                                let local: chrono::DateTime<chrono::Local> =
-                                    timestamp.with_timezone(&chrono::Local);
+                                let local = strand_datetime_conversion::to_local(&timestamp);
 
                                 metadata = Some(BraidMetadata {
                                     git_revision,
-                                    original_recording_time: Some(local.fixed_offset()),
+                                    original_recording_time: Some(
+                                        strand_datetime_conversion::fixed_offset(&local),
+                                    ),
                                     saving_program_name: "flydra".to_string(),
                                     schema: braid_types::BRAID_SCHEMA,
                                     save_empty_data2d: false,

@@ -464,7 +464,7 @@ pub struct KalmanEstimateRecord {
     /// the histogram measures tracking latency rather than the delay until
     /// the disk writer dequeues the row. `None` for backlog rows of earlier
     /// frames saved after the fact, which are excluded from the histogram.
-    pub production_timestamp: Option<chrono::DateTime<chrono::Utc>>,
+    pub production_timestamp: Option<jiff::Timestamp>,
 }
 
 #[derive(Debug)]
@@ -690,7 +690,7 @@ pub enum IfSavingInterrupted {
 #[derive(Debug)]
 pub struct StartSavingCsvConfig {
     pub out_dir: std::path::PathBuf,
-    pub local: Option<chrono::DateTime<chrono::FixedOffset>>,
+    pub local: Option<jiff::ZonedDateTime>,
     pub git_rev: String,
     pub fps: Option<f32>,
     pub per_cam_data: BTreeMap<RawCamName, braid_types::PerCamSaveData>,
@@ -1098,7 +1098,7 @@ fn test_csv_nan() {
         camn: CamNum(1),
         frame: 2,
         timestamp: None,
-        cam_received_timestamp: FlydraFloatTimestampLocal::from_dt(&chrono::Local::now()),
+        cam_received_timestamp: FlydraFloatTimestampLocal::from_dt(&jiff::ZonedDateTime::now()),
         device_timestamp: None,
         block_id: None,
         x: f32::NAN,

@@ -11,7 +11,7 @@ vimba.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
 machine-vision-formats.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 tempfile.workspace = true
 
 vmbc-sys = "0.1"

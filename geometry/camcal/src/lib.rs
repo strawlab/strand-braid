@@ -51,7 +51,7 @@ impl PixelSize {
 pub fn save_yaml<P: AsRef<std::path::Path>>(
     cam_info_file_stamped: P,
     pkg_name: &str,
-    local: chrono::DateTime<chrono::Local>,
+    local: jiff::ZonedDateTime,
     raw_opencv_cal: &CalibrationResult,
     raw_cam_name: &str,
 ) -> eyre::Result<()> {
@@ -72,7 +72,9 @@ pub fn save_yaml<P: AsRef<std::path::Path>>(
         format!(
             "# Saved by {} at {}\n\
                         # Mean reprojection distance: {:.2}\n",
-            pkg_name, local, raw_opencv_cal.mean_reprojection_distance_pixels
+            pkg_name,
+            strand_datetime_conversion::display_compat(&local),
+            raw_opencv_cal.mean_reprojection_distance_pixels
         )
         .as_bytes(),
     )?;

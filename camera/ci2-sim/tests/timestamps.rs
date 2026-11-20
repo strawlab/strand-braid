@@ -80,10 +80,8 @@ fn hardware_timestamp_is_true_cadence_while_host_clock_is_bunched() {
     let host_dt_s = last
         .host_timing
         .datetime
-        .signed_duration_since(f0.host_timing.datetime)
-        .num_nanoseconds()
-        .unwrap() as f64
-        / 1e9;
+        .duration_since(f0.host_timing.datetime)
+        .as_secs_f64();
     let host_fps = d_frames / host_dt_s;
     assert!(
         (host_fps - 600.0).abs() < 5.0,

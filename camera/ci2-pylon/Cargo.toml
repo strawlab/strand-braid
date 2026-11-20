@@ -10,7 +10,7 @@ description = "ci2 camera backend using the Basler Pylon SDK"
 tracing.workspace = true
 thiserror.workspace = true
 anyhow.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 
 ci2 = { path = "../ci2" }
 pylon-shimload.workspace = true

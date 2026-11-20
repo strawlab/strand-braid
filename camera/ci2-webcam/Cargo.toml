@@ -9,7 +9,7 @@ description = "ci2 camera backend for consumer webcams (UVC etc.), intended for 
 [dependencies]
 tracing.workspace = true
 anyhow.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 machine-vision-formats.workspace = true
 # `decoding` enables MJPEG decode (webcams commonly stream MJPEG).
 # `camera-sync-impl` provides `unsafe impl Send for Camera`, required because

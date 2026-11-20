@@ -69,9 +69,23 @@
   API) now has a default, so a configuration need only list the parameters it
   actually changes. Previously all fourteen fields were required as soon as the
   section was present. Misspelled parameters are still rejected.
+* Dates and times are handled with the `jiff` crate instead of `chrono`. File
+  formats and filenames are unchanged, with one visible difference: a time
+  written as text (in `braid_metadata.yml`, CSV and YAML headers, `.srt`
+  sidecar files and H.264 metadata) no longer has its fractional seconds
+  padded with trailing zeros, e.g. `17:41:58.5+01:00` rather than
+  `17:41:58.500+01:00`. Both are valid RFC 3339 and old files are read as
+  before. In filename templates `%f` remains nanoseconds as nine digits. For
+  users of the crates: a UTC instant is a `jiff::Timestamp`, a time with a
+  fixed UTC offset is a `jiff::ZonedDateTime`, and a duration is a
+  `jiff::SignedDuration`. `strand-datetime-conversion` gained helpers for
+  reading and writing RFC 3339 times with a UTC offset.
 
 ### Fixed
 
+* Times after 2038-01-19 are converted to the floating point representation
+  used in `.braidz` and `.fmf` files correctly. Previously the seconds were
+  truncated to 32 bits.
 * A `Polygon` `valid_region` now masks as drawn rather than as the convex hull
   of its vertices, so concave outlines are honored. The vertices are read as a
   ring in the order given, in either winding direction. A ring that crosses

@@ -53,7 +53,7 @@ pub struct RecordingPath {
     /// The filesystem path to the recording file
     path: String,
     /// UTC timestamp when recording started
-    start_time: chrono::DateTime<chrono::Utc>,
+    start_time: jiff::Timestamp,
     /// Current size of the recording file in bytes (if known)
     current_size_bytes: Option<usize>,
 }
@@ -78,7 +78,7 @@ impl RecordingPath {
     /// let recording = RecordingPath::new("/path/to/video.mp4".to_string());
     /// ```
     pub fn new(path: String) -> Self {
-        let start_time = chrono::Utc::now();
+        let start_time = jiff::Timestamp::now();
         RecordingPath::from_path_and_time(path, start_time)
     }
 
@@ -100,15 +100,14 @@ impl RecordingPath {
     ///
     /// ```rust
     /// use strand_cam_bui_types::RecordingPath;
-    /// use chrono::{DateTime, Utc};
     ///
-    /// let start_time = Utc::now();
+    /// let start_time = jiff::Timestamp::now();
     /// let recording = RecordingPath::from_path_and_time(
     ///     "/path/to/video.mp4".to_string(),
     ///     start_time
     /// );
     /// ```
-    pub fn from_path_and_time(path: String, start_time: chrono::DateTime<chrono::Utc>) -> Self {
+    pub fn from_path_and_time(path: String, start_time: jiff::Timestamp) -> Self {
         Self {
             path,
             start_time,
@@ -148,7 +147,7 @@ impl RecordingPath {
     /// let recording = RecordingPath::new("/path/to/video.mp4".to_string());
     /// println!("Recording started at: {}", recording.start_time());
     /// ```
-    pub fn start_time(&self) -> chrono::DateTime<chrono::Utc> {
+    pub fn start_time(&self) -> jiff::Timestamp {
         self.start_time
     }
 

@@ -113,7 +113,8 @@ fn insert_misp(
 
     let frame0_time = frame_src
         .frame0_time()
-        .ok_or_else(|| eyre::eyre!("\"{input}\": source has no frame0 time"))?;
+        .ok_or_else(|| eyre::eyre!("\"{input}\": source has no frame0 time"))?
+        .timestamp();
 
     let width = frame_src.width();
     let height = frame_src.height();
@@ -291,7 +292,6 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod test {
     use super::*;
-    use chrono::{DateTime, Local};
     use ffmpeg_writer::{FfmpegCodecArgs, FfmpegWriter};
     use frame_source::h264_source::Mp4SampleTiming;
     use machine_vision_formats::{owned::OImage, pixel_format::RGB8};
@@ -299,7 +299,9 @@ mod test {
 
     #[derive(Serialize)]
     struct SrtMsg {
-        timestamp: DateTime<Local>,
+        /// The time in the timezone of this computer, as RFC 3339.
+        #[serde(with = "strand_datetime_conversion::rfc3339")]
+        timestamp: jiff::ZonedDateTime,
     }
 
     /// `<dir>/in.mp4`, `<dir>/in.srt`, `<dir>/in.out.mp4` for a test.
@@ -320,7 +322,7 @@ mod test {
         ffmpeg_codec_args: FfmpegCodecArgs,
         w: u32,
         h: u32,
-        timestamps: &[DateTime<Local>],
+        timestamps: &[jiff::Timestamp],
     ) -> Result<()> {
         let mut ffmpeg_wtr = FfmpegWriter::new(mp4_path.as_str(), ffmpeg_codec_args, None)?;
         let srt_fd = std::fs::File::create(srt_path)?;
@@ -338,7 +340,10 @@ mod test {
             let frame: OImage<RGB8> = OImage::new(w, h, w as usize * 3, data).unwrap();
             let frame = strand_dynamic_frame::DynamicFrameOwned::from_static(frame);
             let pts = ffmpeg_wtr.write_dynamic_frame(&frame.borrow())?;
-            let msg = serde_json::to_string(&SrtMsg { timestamp: *ts }).unwrap();
+            let msg = serde_json::to_string(&SrtMsg {
+                timestamp: strand_datetime_conversion::to_local(ts),
+            })
+            .unwrap();
             srt_wtr.add_frame(pts, msg)?;
             srt_wtr.flush()?;
         }
@@ -347,14 +352,15 @@ mod test {
         Ok(())
     }
 
-    fn test_timestamps(n: usize) -> Vec<DateTime<Local>> {
+    fn test_timestamps(n: usize) -> Vec<jiff::Timestamp> {
         let timestamp_micros: i64 = 1_662_921_288_000_000; // Sun, 11 Sep 2022 18:34:48 UTC
         let frame_interval_micros = 40_000i64; // 25 fps
         (0..n)
             .map(|i| {
-                DateTime::from_timestamp_micros(timestamp_micros + i as i64 * frame_interval_micros)
-                    .unwrap()
-                    .with_timezone(&Local)
+                jiff::Timestamp::from_microsecond(
+                    timestamp_micros + i as i64 * frame_interval_micros,
+                )
+                .unwrap()
             })
             .collect()
     }
@@ -393,7 +399,7 @@ mod test {
             .do_decode_h264(false)
             .timestamp_source(frame_source::TimestampSource::MispMicrosectime)
             .build_source()?;
-        let frame0_time = frame_src.frame0_time().unwrap();
+        let frame0_time = frame_src.frame0_time().unwrap().timestamp();
         assert_eq!(frame0_time, timestamps[0]);
 
         // Frames are read back in decode order, which need not match
@@ -466,7 +472,7 @@ mod test {
             .timestamp_source(frame_source::TimestampSource::MispMicrosectime)
             .build_h264_in_mp4_source()?;
 
-        let frame0_time = frame_src.frame0_time().unwrap();
+        let frame0_time = frame_src.frame0_time().unwrap().timestamp();
         assert_eq!(frame0_time, timestamps[0]);
 
         // Snapshot per-sample timing (stts + ctts) before iterating (which
@@ -481,7 +487,7 @@ mod test {
         // actually produced B-frames (non-zero composition offsets).
         let has_reordering = sample_timing
             .iter()
-            .any(|t| t.composition_offset != chrono::Duration::zero());
+            .any(|t| t.composition_offset != jiff::SignedDuration::ZERO);
         assert!(
             has_reordering,
             "expected libx264 to emit B-frames (non-zero ctts); test would be vacuous otherwise"
@@ -497,15 +503,15 @@ mod test {
         // Reconstruct each sample's presentation time: presentation = decode +
         // composition_offset, where the decode time is the running sum of the
         // per-sample decode durations (stts), all in decode order.
-        let mut decode_time = chrono::Duration::zero();
+        let mut decode_time = jiff::SignedDuration::ZERO;
         let mut presentation = Vec::with_capacity(n_frames);
         for (i, timing) in sample_timing.iter().enumerate() {
             let pts = decode_time
-                + chrono::Duration::from_std(timing.decode_duration).unwrap()
+                + jiff::SignedDuration::try_from(timing.decode_duration).unwrap()
                 + timing.composition_offset;
             let sei = sei_times[i].expect("every sample must carry a SEI timestamp");
             presentation.push((pts, sei));
-            decode_time += chrono::Duration::from_std(timing.decode_duration).unwrap();
+            decode_time += jiff::SignedDuration::try_from(timing.decode_duration).unwrap();
         }
 
         // Walk samples in presentation order and assert the SEI capture times
@@ -656,9 +662,7 @@ mod test {
                 w.decode_duration,
                 g.decode_duration
             );
-            let c_us = (g.composition_offset - w.composition_offset)
-                .num_microseconds()
-                .unwrap();
+            let c_us = (g.composition_offset - w.composition_offset).as_micros() as i64;
             assert!(
                 c_us.abs() <= TOLERANCE_US,
                 "sample {i}: ctts offset changed from {:?} to {:?} ({c_us} us)",
@@ -724,7 +728,7 @@ mod test {
         assert!(
             before
                 .iter()
-                .any(|t| t.composition_offset != chrono::Duration::zero()),
+                .any(|t| t.composition_offset != jiff::SignedDuration::ZERO),
             "expected libx264 to emit B-frames (non-zero ctts); test would be vacuous otherwise"
         );
 

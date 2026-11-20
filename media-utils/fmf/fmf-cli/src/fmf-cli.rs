@@ -273,7 +273,7 @@ fn import_images(pattern: &str, output_fname: PathBuf) -> Result<()> {
     for path in paths {
         let piston_image = image::open(&path?)?;
         let converted_frame = convert_image::image_to_rgb8(piston_image)?;
-        writer.write(&converted_frame, chrono::Utc::now())?;
+        writer.write(&converted_frame, jiff::Timestamp::now())?;
     }
     writer.close()?;
     pending.commit()?;
@@ -418,7 +418,7 @@ fn write_test_fmf(path: &Path) -> anyhow::Result<()> {
         let frame =
             machine_vision_formats::owned::OImage::<Mono8>::new(32, 16, 32, vec![i * 60; 32 * 16])
                 .unwrap();
-        let stamp = chrono::DateTime::from_timestamp(61 + i64::from(i), 0).unwrap();
+        let stamp = jiff::Timestamp::new(61 + i64::from(i), 0).unwrap();
         writer.write(&frame, stamp)?;
     }
     writer.close()?;
@@ -484,7 +484,7 @@ fn failed_export_leaves_no_output() -> anyhow::Result<()> {
 fn test_y4m() -> anyhow::Result<()> {
     use machine_vision_formats::pixel_format::{Mono8, RGB8};
 
-    let start = chrono::DateTime::from_timestamp(61, 0).unwrap();
+    let start = jiff::Timestamp::new(61, 0).unwrap();
     for output_colorspace in [Colorspace::Cmono, Colorspace::C420paldv] {
         for input_colorspace in [PixFmt::Mono8, PixFmt::RGB8] {
             let tmpdir = tempfile::tempdir()?;

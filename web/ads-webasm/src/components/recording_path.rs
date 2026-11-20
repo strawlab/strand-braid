@@ -62,8 +62,10 @@ impl Component for RecordingPathWidget {
                 if (mins_from_utc_f64 - mins_from_utc as f64).abs() > 1e-16 {
                     panic!("Assumption about results of js Date is wrong.");
                 }
-                let offset = chrono::offset::FixedOffset::west_opt(mins_from_utc * 60).unwrap();
-                let timeval = timeval_utc.with_timezone(&offset);
+                let offset = jiff::tz::Offset::from_seconds(-mins_from_utc * 60).unwrap();
+                let timeval = strand_datetime_conversion::display_compat(
+                    &strand_datetime_conversion::with_offset(&timeval_utc, offset),
+                );
                 html! {
                     <span>
                         { format!("Saving to \"{}\", started recording at {}", rp.path(), timeval) }

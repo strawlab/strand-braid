@@ -6,7 +6,6 @@
 //! location `braid-sim` projects it to — i.e. the blob->detector contract holds
 //! end-to-end through the sim camera.
 
-use chrono::{DateTime, TimeDelta, Utc};
 use ci2::{Camera, CameraModule};
 use flydra_feature_detector::{BackgroundUpdateMode, FlydraFeatureDetector, TimingInfo, UfmfState};
 
@@ -87,14 +86,14 @@ fn sim_camera_frames_are_detected_at_projected_location() -> eyre::Result<()> {
         BackgroundUpdateMode::Synchronous,
     )?;
 
-    let base: DateTime<Utc> = DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+    let base: jiff::Timestamp = jiff::Timestamp::new(1_700_000_000, 0).unwrap();
     let n_insect_frames = 30usize;
     let mut detected_frames = 0usize;
     let mut checked_frames = 0usize;
 
     for fno in 0..(warmup + n_insect_frames) {
         let frame = cam.next_frame()?;
-        let ts = base + TimeDelta::milliseconds((fno as f64 * dt * 1000.0) as i64);
+        let ts = base + jiff::SignedDuration::from_millis((fno as f64 * dt * 1000.0) as i64);
         let pts = ft
             .process_new_frame(
                 &frame.image.borrow(),

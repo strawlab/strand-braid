@@ -319,7 +319,7 @@ fn perform_calibration(cli: Cli) -> eyre::Result<()> {
     lines.push(format!(
         "Results from \"{}\", run at {}.",
         env!["CARGO_PKG_NAME"],
-        chrono::Local::now()
+        jiff::ZonedDateTime::now()
     ));
 
     if !seen_ids_without_3d.is_empty() {

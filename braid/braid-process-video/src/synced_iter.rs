@@ -1,7 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use chrono::{DateTime, FixedOffset};
 use eyre::{self as anyhow, Result};
 
 use crate::SyncedPictures;
@@ -12,20 +11,20 @@ use crate::SyncedPictures;
 pub(crate) struct SyncedIter {
     frame_readers: Vec<crate::FrameReader>,
     /// The shortest value to consider frames synchronized.
-    sync_threshold: chrono::Duration,
+    sync_threshold: jiff::SignedDuration,
     /// The expected interval between frames.
-    frame_duration: chrono::Duration,
-    previous_min: DateTime<FixedOffset>,
-    previous_max: DateTime<FixedOffset>,
-    frame0_times: Vec<DateTime<FixedOffset>>,
+    frame_duration: jiff::SignedDuration,
+    previous_min: jiff::ZonedDateTime,
+    previous_max: jiff::ZonedDateTime,
+    frame0_times: Vec<jiff::ZonedDateTime>,
 }
 
 impl SyncedIter {
     pub(crate) fn new(
         frame_readers: Vec<crate::FrameReader>,
-        sync_threshold: chrono::Duration,
-        frame_duration: chrono::Duration,
-        frame0_times: Vec<DateTime<FixedOffset>>,
+        sync_threshold: jiff::SignedDuration,
+        frame_duration: jiff::SignedDuration,
+        frame0_times: Vec<jiff::ZonedDateTime>,
     ) -> Result<Self> {
         if sync_threshold * 2 > frame_duration {
             anyhow::bail!(
@@ -35,9 +34,9 @@ impl SyncedIter {
                 frame_duration
             );
         }
-        let mut previous_min = *frame0_times.iter().min().unwrap();
-        let mut previous_max = *frame0_times.iter().max().unwrap();
-        if (previous_max - previous_min) > sync_threshold {
+        let mut previous_min = frame0_times.iter().min().unwrap().clone();
+        let mut previous_max = frame0_times.iter().max().unwrap().clone();
+        if previous_max.duration_since(&previous_min) > sync_threshold {
             anyhow::bail!("range of timestamps in initial frame exceeds sync_threshold");
         }
 
@@ -59,8 +58,8 @@ impl SyncedIter {
 impl Iterator for SyncedIter {
     type Item = Result<crate::SyncedPictures>;
     fn next(&mut self) -> std::option::Option<Self::Item> {
-        let min_threshold = self.previous_min + self.frame_duration - self.sync_threshold;
-        let max_threshold = self.previous_max + self.frame_duration + self.sync_threshold;
+        let min_threshold = &self.previous_min + self.frame_duration - self.sync_threshold;
+        let max_threshold = &self.previous_max + self.frame_duration + self.sync_threshold;
 
         let mut have_more_data = false;
 
@@ -69,9 +68,10 @@ impl Iterator for SyncedIter {
             .iter_mut()
             .zip( self.frame0_times.iter())
             .filter_map(|(frame_reader, f0_time)| {
-                let timestamp1 = frame_reader.peek1().map(|x| *f0_time+chrono::TimeDelta::from_std(x.as_ref().unwrap().timestamp().unwrap_duration()).unwrap());
+                let timestamp1 = frame_reader.peek1().map(|x| f0_time+jiff::SignedDuration::try_from(x.as_ref().unwrap().timestamp().unwrap_duration()).unwrap());
 
-                let mp4_frame = if let Some(timestamp1) = timestamp1 {
+                let mp4_frame = if let Some(timestamp1) = timestamp1.as_ref() {
+                    let (min_threshold, max_threshold) = (&min_threshold, &max_threshold);
                     have_more_data = true;
                     if min_threshold <= timestamp1 && timestamp1 <= max_threshold {
                         frame_reader.next()
@@ -125,21 +125,23 @@ impl Iterator for SyncedIter {
                 }
             };
 
-            let stamps: Vec<DateTime<FixedOffset>> =
-                camera_pictures.iter().map(|x| x.timestamp).collect();
+            let stamps: Vec<jiff::ZonedDateTime> = camera_pictures
+                .iter()
+                .map(|x| x.timestamp.clone())
+                .collect();
 
             self.previous_min = stamps
                 .iter()
                 .min()
-                .copied()
-                .unwrap_or_else(|| self.previous_min + self.frame_duration);
+                .cloned()
+                .unwrap_or_else(|| &self.previous_min + self.frame_duration);
             self.previous_max = stamps
                 .iter()
                 .max()
-                .copied()
-                .unwrap_or_else(|| self.previous_max + self.frame_duration);
+                .cloned()
+                .unwrap_or_else(|| &self.previous_max + self.frame_duration);
 
-            let timestamp = stamps[0];
+            let timestamp = stamps[0].clone();
 
             Some(Ok(SyncedPictures {
                 timestamp,

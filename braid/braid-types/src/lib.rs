@@ -320,14 +320,15 @@ impl PtpStamp {
 
     /// The PTP time at the instant `dt`, on a timescale `utc_offset_secs`
     /// seconds ahead of UTC.
-    pub fn from_utc<TZ: chrono::TimeZone>(
-        dt: &chrono::DateTime<TZ>,
-        utc_offset_secs: i32,
-    ) -> Result<Self, &'static str> {
-        let utc_nanos = dt
-            .to_utc()
-            .timestamp_nanos_opt()
-            .ok_or("could not convert DateTime to i64 nanosec")?;
+    pub fn from_utc<T>(dt: &T, utc_offset_secs: i32) -> Result<Self, &'static str>
+    where
+        T: strand_datetime_conversion::AsTimestamp + ?Sized,
+    {
+        let utc_nanos: i64 = dt
+            .as_timestamp()
+            .as_nanosecond()
+            .try_into()
+            .map_err(|_| "could not convert DateTime to i64 nanosec")?;
         let nanos = utc_nanos
             .checked_add(i64::from(utc_offset_secs) * 1_000_000_000)
             .ok_or("PTP time out of range")?;
@@ -340,10 +341,7 @@ impl PtpStamp {
 
     /// The UTC instant of this PTP time, on a timescale `utc_offset_secs`
     /// seconds ahead of UTC.
-    pub fn to_utc(
-        &self,
-        utc_offset_secs: i32,
-    ) -> Result<chrono::DateTime<chrono::Utc>, &'static str> {
+    pub fn to_utc(&self, utc_offset_secs: i32) -> Result<jiff::Timestamp, &'static str> {
         let nanos: i64 = self
             .0
             .try_into()
@@ -351,7 +349,7 @@ impl PtpStamp {
         let utc_nanos = nanos
             .checked_sub(i64::from(utc_offset_secs) * 1_000_000_000)
             .ok_or("PTP time out of range")?;
-        Ok(chrono::DateTime::from_timestamp_nanos(utc_nanos))
+        jiff::Timestamp::from_nanosecond(utc_nanos.into()).map_err(|_| "PTP time out of range")
     }
 }
 
@@ -368,7 +366,7 @@ impl PtpStampDuration {
 
 #[test]
 fn test_ptp_stamp_utc_round_trip() {
-    let utc = chrono::DateTime::from_timestamp(1_790_228_793, 616_451_455).unwrap();
+    let utc = jiff::Timestamp::new(1_790_228_793, 616_451_455).unwrap();
     for utc_offset_secs in [0, 37] {
         let stamp = PtpStamp::from_utc(&utc, utc_offset_secs).unwrap();
         assert_eq!(
@@ -773,7 +771,7 @@ pub const ACCESS_TOKEN_TTL: std::time::Duration = std::time::Duration::from_mins
 /// 2020-01-01 .. 2100-01-01: random bytes that happen to start with a valid
 /// version byte would otherwise be reported as a year-9999 date. Never panics.
 #[cfg(feature = "start-listener")]
-pub fn extract_token_expiry(url: &str) -> Option<chrono::DateTime<chrono::Local>> {
+pub fn extract_token_expiry(url: &str) -> Option<jiff::ZonedDateTime> {
     let query = url.split('?').nth(1)?;
     let token = query
         .split('&')
@@ -784,8 +782,8 @@ pub fn extract_token_expiry(url: &str) -> Option<chrono::DateTime<chrono::Local>
         return None;
     }
 
-    let utc = chrono::DateTime::<chrono::Utc>::from_timestamp(expiry_secs, 0)?;
-    Some(utc.into())
+    let utc = jiff::Timestamp::from_second(expiry_secs).ok()?;
+    Some(utc.to_zoned_datetime(jiff::tz::TimeZone::system()))
 }
 
 /// Whether a client that reaches this server at `url` will be authorized
@@ -880,7 +878,7 @@ pub fn token_expiry_note(url: &str) -> String {
         // Local time with the date: the process may have started yesterday.
         Some(expiry) => format!(
             " (link valid until {})",
-            expiry.format("%Y-%m-%d %H:%M:%S %:z")
+            expiry.strftime("%Y-%m-%d %H:%M:%S %:z")
         ),
         None => String::new(),
     }
@@ -1806,10 +1804,10 @@ mod tests_token_expiry {
         let token = axum_token_auth::generate_token(&key, ACCESS_TOKEN_TTL);
         let url = format!("http://example.com/path?token={token}");
 
-        let expected = chrono::Utc::now() + ACCESS_TOKEN_TTL;
+        let expected = jiff::Timestamp::now() + ACCESS_TOKEN_TTL;
         let dt = extract_token_expiry(&url).expect("a freshly minted token has a readable expiry");
         assert!(
-            (dt.timestamp() - expected.timestamp()).abs() <= 5,
+            (dt.timestamp().as_second() - expected.as_second()).abs() <= 5,
             "expected ~{expected}, got {dt}"
         );
     }
@@ -1947,10 +1945,10 @@ mod tests_token_expiry {
 
         let expiry =
             extract_token_expiry(&url).expect("freshly minted token has a readable expiry");
-        let ttl = expiry.signed_duration_since(chrono::Local::now());
-        let expected = chrono::Duration::from_std(ACCESS_TOKEN_TTL).unwrap();
+        let ttl = expiry.duration_since(&jiff::ZonedDateTime::now());
+        let expected = jiff::SignedDuration::try_from(ACCESS_TOKEN_TTL).unwrap();
         assert!(
-            (expected - ttl).num_seconds().abs() < 60,
+            (expected - ttl).as_secs().abs() < 60,
             "expected ~{expected} from now, got {ttl}"
         );
         assert!(token_expiry_note(&url).starts_with(" (link valid until 20"));

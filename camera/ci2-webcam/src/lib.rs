@@ -396,7 +396,7 @@ impl ci2::Camera for WrappedCamera {
     fn next_frame(&mut self) -> ci2::Result<DynamicFrameWithInfo> {
         // `nokhwa`'s `frame` call blocks until the next frame is available.
         let buffer = self.cam.frame().map_err(nokhwa_err)?;
-        let datetime = chrono::Utc::now();
+        let datetime = jiff::Timestamp::now();
 
         let image = match self.pixel_format {
             PixFmt::Mono8 => {

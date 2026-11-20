@@ -139,7 +139,7 @@ pub struct HostTimingInfo {
     /// This will be at least slightly delayed from the "real" frame timestamp
     /// by transmission delays. Furthermore, if the computer was busy during
     /// acquisition there may be additional, highly variable, delays.
-    pub datetime: chrono::DateTime<chrono::Utc>,
+    pub datetime: jiff::Timestamp,
 }
 
 // ---------------------------

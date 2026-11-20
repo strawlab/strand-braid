@@ -277,7 +277,7 @@ where
 
     let (local, metadata_fps, recon) = {
         let cam_ids: Vec<String> = camid2camn.keys().map(Clone::clone).collect();
-        let local = src_info.metadata.original_recording_time;
+        let local = src_info.metadata.original_recording_time.clone();
 
         let recon = match (&src_info.calibration_info, new_calibration) {
             (_, Some(recon)) => recon,

@@ -1,7 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use chrono::DateTime;
 use flydra_feature_detector::{BackgroundUpdateMode, FlydraFeatureDetector, TimingInfo, UfmfState};
 use strand_dynamic_frame::DynamicFrame;
 
@@ -37,7 +36,7 @@ async fn track_small() -> eyre::Result<()> {
     let frame = DynamicFrame::from_buf(W, H, stride, buf, pixel_format).unwrap();
     let ufmf_state = UfmfState::Stopped;
     let fno = 0;
-    let timestamp = DateTime::from_timestamp(1431648000, 0).unwrap();
+    let timestamp = jiff::Timestamp::new(1431648000, 0).unwrap();
     let maybe_found =
         ft.process_new_frame(&frame, ufmf_state, TimingInfo::minimal(fno, timestamp))?;
     println!("maybe_found: {:?}", maybe_found);
@@ -78,8 +77,7 @@ async fn track_moving_stride() -> eyre::Result<()> {
         let pixel_format = machine_vision_formats::PixFmt::Mono8;
         let frame = DynamicFrame::from_buf(W, H, STRIDE, buf, pixel_format).unwrap();
         let ufmf_state = UfmfState::Stopped;
-        let timing_info =
-            TimingInfo::minimal(fno, DateTime::from_timestamp(1431648000, 0).unwrap());
+        let timing_info = TimingInfo::minimal(fno, jiff::Timestamp::new(1431648000, 0).unwrap());
         let found_points = ft
             .process_new_frame(&frame, ufmf_state, timing_info)?
             .0
