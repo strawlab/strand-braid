@@ -213,3 +213,86 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
 
     Ok(())
 }
+
+/// The H.264 metadata is written with the time of the first frame as its
+/// `creation_time`, and that keeps the UTC offset the metadata was given.
+///
+/// The offset is that of the computer which made the original recording. The
+/// file may be written later and elsewhere, e.g. when that recording is
+/// converted or repaired, and the time zone of the computer doing that says
+/// nothing about the original recording.
+/// The time zone name beside it, which is for that offset, is kept too.
+#[test]
+fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
+    // UTC-03:00 all year. Neither the time zone of a developer's computer nor
+    // UTC as on a CI runner, to tell it from that of the computer running the
+    // test.
+    let creation_time =
+        strand_datetime_conversion::parse_rfc3339("2026-06-25T12:16:03-03:00").unwrap();
+    let first_frame = creation_time.timestamp() + Duration::from_millis(250);
+
+    let mut h264_metadata = strand_cam_remote_control::H264Metadata::new("test", creation_time);
+    h264_metadata.creation_time_zone = Some("America/Sao_Paulo".to_string());
+    let cfg = Mp4RecordingConfig {
+        codec: strand_cam_remote_control::Mp4Codec::H264LessAvc,
+        max_framerate: Default::default(),
+        h264_metadata: Some(h264_metadata),
+    };
+
+    const W: u32 = 32;
+    const H: u32 = 16;
+    const STRIDE: usize = W as usize * 3;
+
+    let mut mp4_buf = Vec::new();
+    {
+        let mut wtr = mp4_writer::Mp4Writer::new(
+            std::io::Cursor::new(&mut mp4_buf),
+            cfg,
+            #[cfg(feature = "nv-encode")]
+            None,
+        )
+        .unwrap();
+        let frame = DynamicFrameOwned::from_static(
+            machine_vision_formats::owned::OImage::<RGB8>::new(
+                W,
+                H,
+                STRIDE,
+                vec![0u8; STRIDE * H as usize],
+            )
+            .unwrap(),
+        );
+        for fno in 0..3 {
+            let ts = first_frame + Duration::from_millis(fno * 40);
+            wtr.write_dynamic(&frame.borrow(), ts).unwrap();
+        }
+        wtr.finish().unwrap();
+    }
+
+    let size = mp4_buf.len() as u64;
+    let buf_reader: Box<dyn SeekRead + Send> =
+        Box::new(std::io::BufReader::new(std::io::Cursor::new(mp4_buf)));
+    let mp4_reader = mp4::Mp4Reader::read_header(buf_reader, size)?;
+    let src = frame_source::mp4_source::from_reader_with_timestamp_source(
+        mp4_reader,
+        false,
+        frame_source::TimestampSource::BestGuess,
+        None,
+        false,
+        None,
+    )?;
+
+    let written = src.h264_metadata.as_ref().expect("H.264 metadata");
+    assert_eq!(written.creation_time.timestamp(), first_frame);
+    assert_eq!(
+        strand_datetime_conversion::to_rfc3339(&written.creation_time),
+        "2026-06-25T12:16:03.25-03:00"
+    );
+    // The time zone name is written beside it, and the two agree.
+    let time_zone = written.creation_time_zone.as_deref().unwrap();
+    assert_eq!(time_zone, "America/Sao_Paulo");
+    assert!(strand_datetime_conversion::time_zone_matches_offset(
+        time_zone,
+        &written.creation_time
+    ));
+    Ok(())
+}

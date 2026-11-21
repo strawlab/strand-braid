@@ -2961,6 +2961,8 @@ impl FinalMp4RecordingConfig {
                 "strand-cam",
                 strand_datetime_conversion::fixed_offset(&creation_time),
             );
+            h264_metadata.creation_time_zone =
+                strand_datetime_conversion::iana_time_zone_name(&creation_time);
             h264_metadata.camera_name = Some(shared.camera_name.clone());
             h264_metadata.gamma = shared.camera_gamma;
             Some(h264_metadata)

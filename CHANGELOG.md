@@ -25,6 +25,9 @@
   are unchanged: RFC 3339 with the UTC offset, which older versions and other
   software read as before. The name is left out if the computer cannot name
   its time zone.
+* The H.264 metadata in MP4 files recorded by Strand Camera has the time zone
+  name as well, as `creation_time_zone` beside `creation_time`.
+  `strand-convert` carries it from an MP4 source to its output.
 * For a `.braidz` file from before this, the time zone name is taken from
   the first line of `textlog.csv`, where Braid has long written it, and
   reported as `original_recording_time_zone`. This is done only if the
@@ -108,6 +111,13 @@
 
 ### Fixed
 
+* The `creation_time` in the H.264 metadata of an MP4 file keeps the UTC
+  offset it was given. It was rewritten with the offset of the computer
+  writing the file. That was the same thing for a recording, but not for
+  `strand-convert`, which saved a `--creation-time` given with one offset, or
+  the start time of a source recorded in one time zone, with the offset of the
+  computer doing the conversion (the time itself was right). The same applied
+  to finishing an interrupted ffmpeg recording on another computer.
 * Times after 2038-01-19 are converted to the floating point representation
   used in `.braidz` and `.fmf` files correctly. Previously the seconds were
   truncated to 32 bits.

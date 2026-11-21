@@ -1222,10 +1222,15 @@ impl H264Parser {
 
             if let Some(h264_metadata) = &self.h264_metadata {
                 // Update the `creation_time` field of the metadata with the
-                // timestamp of the first frame.
+                // timestamp of the first frame. This keeps the UTC offset
+                // (and so agrees with the time zone name) which the metadata
+                // was given: that of the original recording. This file may
+                // be written from that later and elsewhere, when converting
+                // or repairing, and this computer's time zone is not it.
                 let h264_metadata_updated = if let Some(ts) = precision_timestamp {
-                    let creation_time = strand_datetime_conversion::fixed_offset(
-                        &strand_datetime_conversion::to_local(&ts),
+                    let creation_time = strand_datetime_conversion::with_offset(
+                        &ts,
+                        h264_metadata.creation_time.offset(),
                     );
                     H264Metadata {
                         creation_time,
