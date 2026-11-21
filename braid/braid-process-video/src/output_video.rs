@@ -1,7 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use chrono::{DateTime, FixedOffset};
 use eyre::{self as anyhow, Result};
 use std::io::Write;
 
@@ -17,7 +16,7 @@ pub(crate) struct VideoStorage<'lib, 'fonts> {
     /// beside it, so a failed run leaves no truncated movie there.
     pending: pending_file::PendingFile,
     /// timestamp of first frame
-    pub(crate) first_timestamp: Option<DateTime<FixedOffset>>,
+    pub(crate) first_timestamp: Option<jiff::ZonedDateTime>,
     pub(crate) composite_margin_pixels: usize,
     pub(crate) feature_radius: String,
     pub(crate) reprojected_radius: String,
@@ -152,18 +151,17 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 
         let save_ts = if let Some(time_dilation_factor) = self.video_options.time_dilation_factor {
             if self.first_timestamp.is_none() {
-                self.first_timestamp = Some(*ts);
+                self.first_timestamp = Some(ts.clone());
             }
 
-            let actual_time_delta =
-                ts.signed_duration_since(*self.first_timestamp.as_ref().unwrap());
-            let actual_time_delta_micros = actual_time_delta.num_microseconds().unwrap();
+            let actual_time_delta = ts.duration_since(self.first_timestamp.as_ref().unwrap());
+            let actual_time_delta_micros = actual_time_delta.as_micros() as i64;
             let saved_time_delta =
                 (actual_time_delta_micros as f64 * time_dilation_factor as f64).round() as i64;
-            let saved_time_delta = chrono::Duration::microseconds(saved_time_delta);
-            *ts + saved_time_delta
+            let saved_time_delta = jiff::SignedDuration::from_micros(saved_time_delta);
+            ts + saved_time_delta
         } else {
-            *ts
+            ts.clone()
         };
 
         // Draw SVG
@@ -267,7 +265,8 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                         {
                             let cam_text = format!(
                                 "{} {}",
-                                cam_render_data.p.best_name, cam_render_data.pts_chrono
+                                cam_render_data.p.best_name,
+                                strand_datetime_conversion::display_compat(&cam_render_data.pts_dt)
                             );
                             w.elem("text", |d| {
                                 d.attr("x", format!("{}", 10))?;

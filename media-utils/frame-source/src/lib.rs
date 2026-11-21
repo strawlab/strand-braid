@@ -91,9 +91,7 @@ pub enum Error {
     #[error("{0}")]
     GlobError(#[from] glob::GlobError),
     #[error("{0}")]
-    OutOfRangeError(#[from] chrono::OutOfRangeError),
-    #[error("{0}")]
-    ChronoParseError(#[from] chrono::ParseError),
+    JiffError(#[from] jiff::Error),
     #[error("{0}")]
     TiffError(#[from] tiff::TiffError),
     #[error("{0}")]
@@ -158,7 +156,7 @@ pub trait FrameDataSource {
     /// Note that (in case they can differ), this is the time
     /// of the first frame rather than the creation time
     /// in the metadata.
-    fn frame0_time(&self) -> Option<chrono::DateTime<chrono::FixedOffset>>;
+    fn frame0_time(&self) -> Option<jiff::ZonedDateTime>;
     /// Get the average framerate
     ///
     /// Value in frames per second.

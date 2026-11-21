@@ -210,6 +210,39 @@ Archive:  20191119_114103.NOT-A-VALID-BRAIDZ
 The most important tables in the `.braidz` file are `kalman_estimates`, with the
 3D tracking results, and `data2d_distorted`, with the 2D camera detections.
 
+#### `braid_metadata.yml`
+
+`original_recording_time` is when the recording started, as an RFC 3339 time
+with the UTC offset of the recording computer, e.g.
+`2026-06-25T17:16:03.339709124+02:00`. `original_recording_time_zone` is the
+name of that computer's time zone in the IANA time zone database, e.g.
+`Europe/Berlin`. The offset gives the local time of day at the start of the
+recording. The name additionally gives it for the rest of the recording when
+that runs through a change to or from daylight saving time, and says where the
+offset is from.
+
+`original_recording_time_zone` is absent if the recording computer could not
+name its time zone, and in files saved by Braid 1.0.0-rc.6 and earlier. The
+first line of `textlog.csv` in those older files has the name as
+`time_tzname0`. The readers in this repository (e.g. `braidz-cli`) report that
+name as `original_recording_time_zone` if the textlog was written at the
+recording time and the time zone has the stored UTC offset at that time.
+
+A file made from a recording, e.g. by retracking, has the recording time and
+time zone of the original, in `braid_metadata.yml` and in the first line of
+`textlog.csv`. Braid 1.0.0-rc.6 and earlier instead wrote the time of
+retracking and the time zone of the retracking computer to the textlog. That
+name is not used.
+
+`saving_program_name`, `git_revision` and `saving_time` describe the writing of
+the file, not the recording: which program wrote it, built from which revision
+of the source code, and when (in UTC). In a recording, `saving_program_name` is
+`braid` and `saving_time` is within moments of `original_recording_time`. A
+file made later from a recording has the `original_recording_time` of that
+recording, the name of the program which made it (e.g. `braid-offline-retrack`)
+and the time at which it did. `saving_time` is absent in files saved by Braid
+1.0.0-rc.6 and earlier.
+
 #### `data2d_distorted` table
 
 The `data2d_distorted` table contains the raw (2D) camera detections and is

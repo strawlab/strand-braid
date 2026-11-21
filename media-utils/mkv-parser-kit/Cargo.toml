@@ -11,7 +11,7 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 bitstream-io = "1.5.0"
-chrono.workspace = true
+jiff.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true

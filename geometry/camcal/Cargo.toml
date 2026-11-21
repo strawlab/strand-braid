@@ -11,7 +11,8 @@ nalgebra.workspace = true
 opencv-ros-camera.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_yaml.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 eyre.workspace = true
+strand-datetime-conversion.workspace = true
 
 checkerboard-calibrate.workspace = true

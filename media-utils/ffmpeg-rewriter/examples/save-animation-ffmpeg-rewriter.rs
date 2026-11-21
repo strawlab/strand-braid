@@ -19,7 +19,7 @@ fn main() -> eyre::Result<()> {
     env_tracing_logger::init();
 
     // 1970-01-01 01:00:00 UTC
-    let start = chrono::DateTime::from_timestamp(60 * 60, 0).unwrap();
+    let start = jiff::Timestamp::new(60 * 60, 0).unwrap();
 
     let image = image::load_from_memory(&include_bytes!("bee.jpg")[..])?;
     let rgb = convert_image::image_to_rgb8(image)?;
@@ -40,11 +40,11 @@ fn main() -> eyre::Result<()> {
                 let rate = None;
                 let h264_metadata = Some(strand_cam_remote_control::H264Metadata::new(
                     "ffmpeg-rewriter/save-animation-ffmpeg-rewriter",
-                    start.into(),
+                    strand_datetime_conversion::with_offset(&start, jiff::tz::Offset::UTC),
                 ));
 
                 let dt_msec = 5;
-                let sample_duration = chrono::Duration::try_milliseconds(dt_msec).unwrap();
+                let sample_duration = jiff::SignedDuration::from_millis(dt_msec);
 
                 let mut my_ffmpeg_writer = ffmpeg_rewriter::FfmpegReWriter::new(
                     &output_fname,
@@ -65,7 +65,7 @@ fn main() -> eyre::Result<()> {
                 let mut istart = std::time::Instant::now();
 
                 loop {
-                    let ts = start.checked_add_signed(sample_duration * count).unwrap();
+                    let ts = start + sample_duration * count;
 
                     if count % 100 == 0 {
                         let el = istart.elapsed();

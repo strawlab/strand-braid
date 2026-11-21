@@ -5,7 +5,6 @@ use crate::{BackgroundUpdateMode, Result, errors::Error, fastim_mod};
 
 use tracing::{debug, error};
 
-use chrono::{DateTime, Utc};
 use flydra_feature_detector_types::ImPtDetectCfg;
 use machine_vision_formats as formats;
 
@@ -13,14 +12,14 @@ use strand_dynamic_frame::{DynamicFrame, DynamicFrameOwned};
 
 use fastim_mod::{CompareOp, FastImage, FastImageData, FastImageRegion, RoundMode, ripp};
 
-type ToWorker = (DynamicFrameOwned, DateTime<Utc>, ImPtDetectCfg);
+type ToWorker = (DynamicFrameOwned, jiff::Timestamp, ImPtDetectCfg);
 type FromWorker = (
     FastImageData<f32>,
     FastImageData<f32>,
     FastImageData<u8>,
     FastImageData<u8>,
     FastImageRegion,
-    chrono::DateTime<chrono::Utc>,
+    jiff::Timestamp,
 );
 
 pub(crate) struct BackgroundModel {
@@ -34,8 +33,8 @@ pub(crate) struct BackgroundModel {
     /// neither `cmp_im` nor `diff_threshold` has changed.
     pub(crate) cmp_thresh_applied: Option<u8>,
     pub(crate) current_roi: FastImageRegion,
-    // pub(crate) complete_stamp: (chrono::DateTime<chrono::Utc>, usize),
-    pub(crate) complete_stamp: chrono::DateTime<chrono::Utc>,
+    // pub(crate) complete_stamp: (jiff::Timestamp, usize),
+    pub(crate) complete_stamp: jiff::Timestamp,
     updater: Updater,
 }
 
@@ -78,7 +77,7 @@ impl BackgroundModel {
         mean_squared_im: FastImageData<f32>,
         cfg: &ImPtDetectCfg,
         pixel_format: formats::PixFmt,
-        complete_stamp: chrono::DateTime<chrono::Utc>,
+        complete_stamp: jiff::Timestamp,
         mode: BackgroundUpdateMode,
     ) -> Result<Self>
     where
@@ -184,7 +183,7 @@ impl BackgroundModel {
         &mut self,
         frame: &DynamicFrame<'_>,
         cfg: &ImPtDetectCfg,
-        ts: DateTime<Utc>,
+        ts: jiff::Timestamp,
     ) -> Result<()> {
         match &mut self.updater {
             Updater::Asynchronous { tx_to_worker, .. } => {
@@ -251,7 +250,7 @@ struct BackgroundModelWorker {
 
 impl BackgroundModelWorker {
     /// Copy the current model state into a message for the main thread.
-    fn snapshot(&self, ts: DateTime<Utc>) -> Result<FromWorker> {
+    fn snapshot(&self, ts: jiff::Timestamp) -> Result<FromWorker> {
         Ok((
             FastImageData::copy_from_32f_c1(&self.mean_background)?,
             FastImageData::copy_from_32f_c1(&self.mean_squared_im)?,

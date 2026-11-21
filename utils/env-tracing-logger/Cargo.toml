@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 description = "initialize a tracing subscriber configured from environment variables"
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 time = { version = "0.3.36", default-features = false }
 tracing.workspace = true
 tracing-subscriber.workspace = true

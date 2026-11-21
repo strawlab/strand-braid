@@ -95,6 +95,68 @@ impl IncrementalParser<BufReader<std::fs::File>, ArchiveOpened> {
     }
 }
 
+/// The IANA time zone name in the first message of `textlog.csv`.
+///
+/// `inner_str` is what that message has in parentheses, e.g. `flydra_version
+/// 2.0.0, git_revision 0581c8f, time_tzname0 Europe/Berlin`.
+///
+/// Braid has written the IANA name since 2019 at the latest. Before that, and
+/// in files from the original flydra, the entry is an abbreviation such as
+/// `CET` or `CEST`. Those are not returned: several are also in the time zone
+/// database, but as names of time zones which are not what was meant (`EST`
+/// there never has daylight saving time).
+fn textlog_time_zone_name(inner_str: &str) -> Option<&str> {
+    let (_, name) = inner_str.rsplit_once("time_tzname0 ")?;
+    let name = name.trim();
+    (name == "UTC" || name.contains('/')).then_some(name)
+}
+
+/// The longest time from the recording time in the metadata to the first
+/// message of `textlog.csv` for which the two are taken to be from the same
+/// run of the saving program. In recordings this is a few milliseconds.
+const MAX_TEXTLOG_DELAY: jiff::SignedDuration = jiff::SignedDuration::from_secs(60);
+
+/// The time zone name to take for a file which stores none in its metadata.
+///
+/// `textlog_name` is the name in the first message of `textlog.csv` and
+/// `textlog_time` when that message was written. The name is that of the
+/// computer which wrote the textlog, and is taken as that of the recording
+/// only if both of these hold:
+///
+/// - The textlog was written at `recording_time`. A file made later from a
+///   recording (by retracking, say) keeps the recording time. Its textlog
+///   now does as well, but up to 1.0.0-rc.6 that had the time of retracking
+///   and named the time zone of the retracking computer.
+/// - The time zone has the UTC offset of `recording_time` at that time. The
+///   name was found by a different library call than the offset (it does not
+///   heed the `TZ` environment variable, for one), so the two can disagree.
+fn recover_time_zone_name(
+    textlog_name: Option<&str>,
+    textlog_time: jiff::Timestamp,
+    recording_time: Option<&jiff::ZonedDateTime>,
+) -> Option<String> {
+    let name = textlog_name?;
+    let recording_time = recording_time?;
+    let delay = textlog_time.duration_since(recording_time.timestamp());
+    if delay.abs() > MAX_TEXTLOG_DELAY {
+        tracing::debug!(
+            "Not taking time zone {name} from {}: that was written {delay:#} from \
+            the recording time, so not by the recording.",
+            braid_types::TEXTLOG_CSV_FNAME
+        );
+        return None;
+    }
+    if !strand_datetime_conversion::time_zone_matches_offset(name, recording_time) {
+        tracing::debug!(
+            "Not taking time zone {name} from {}: it is unknown here or does not \
+            have the UTC offset of the recording time.",
+            braid_types::TEXTLOG_CSV_FNAME
+        );
+        return None;
+    }
+    Some(name.to_string())
+}
+
 impl<R: Read + Seek> IncrementalParser<R, ArchiveOpened> {
     /// Open an archive.
     ///
@@ -172,18 +234,48 @@ impl<R: Read + Seek> IncrementalParser<R, ArchiveOpened> {
                                 expected_fps = fps_str.parse()?;
                             }
 
-                            if metadata.is_none() {
-                                let timestamp = strand_datetime_conversion::f64_to_datetime(
-                                    row.mainbrain_timestamp,
-                                );
+                            let textlog_time_zone = textlog_time_zone_name(inner_str);
+                            let timestamp = strand_datetime_conversion::f64_to_datetime(
+                                row.mainbrain_timestamp,
+                            );
 
-                                let local: chrono::DateTime<chrono::Local> =
-                                    timestamp.with_timezone(&chrono::Local);
+                            if let Some(metadata) = metadata.as_mut() {
+                                // A file saved before the time zone name was
+                                // stored in the metadata.
+                                if metadata.original_recording_time_zone.is_none() {
+                                    metadata.original_recording_time_zone = recover_time_zone_name(
+                                        textlog_time_zone,
+                                        timestamp,
+                                        metadata.original_recording_time.as_ref(),
+                                    );
+                                }
+                            } else {
+                                // There is no stored UTC offset. Take the
+                                // one of the recording's time zone if that
+                                // is named, else this computer's.
+                                let recording_time_zone = textlog_time_zone.and_then(|name| {
+                                    let tz = jiff::tz::TimeZone::get(name).ok()?;
+                                    Some((name, tz))
+                                });
+                                let (local, original_recording_time_zone) =
+                                    match recording_time_zone {
+                                        Some((name, tz)) => (
+                                            timestamp.to_zoned_datetime(tz),
+                                            Some(name.to_string()),
+                                        ),
+                                        None => {
+                                            (strand_datetime_conversion::to_local(&timestamp), None)
+                                        }
+                                    };
 
                                 metadata = Some(BraidMetadata {
                                     git_revision,
-                                    original_recording_time: Some(local.fixed_offset()),
+                                    original_recording_time: Some(
+                                        strand_datetime_conversion::fixed_offset(&local),
+                                    ),
+                                    original_recording_time_zone,
                                     saving_program_name: "flydra".to_string(),
+                                    saving_time: None,
                                     schema: braid_types::BRAID_SCHEMA,
                                     save_empty_data2d: false,
                                     ptp_utc_offset_secs: None,
@@ -572,5 +664,96 @@ impl<R: Read + Seek, S: ParseState> IncrementalParser<R, S> {
     /// parser to provide this information if it is not already implemented.
     pub fn path_starter(&mut self) -> zip_or_dir::PathLike<'_, R> {
         self.archive.path_starter()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{recover_time_zone_name, textlog_time_zone_name};
+
+    #[test]
+    fn time_zone_name_in_textlog() {
+        for (inner, expected) in [
+            (
+                "flydra_version 2.0.0, git_revision f801a2d7, time_tzname0 Europe/Berlin",
+                Some("Europe/Berlin"),
+            ),
+            (
+                "flydra_version 2.0.0, git_revision f801a2d7, time_tzname0 America/Argentina/Ushuaia",
+                Some("America/Argentina/Ushuaia"),
+            ),
+            (
+                "flydra_version 2.0.0, git_revision f801a2d7, time_tzname0 UTC",
+                Some("UTC"),
+            ),
+            // Abbreviations, from early Braid and from flydra.
+            (
+                "flydra_version 2.0.0, git_revision 0581c8fa, time_tzname0 CEST",
+                None,
+            ),
+            ("flydra_version 0.6.7, time_tzname0 CET", None),
+            ("flydra_version 0.6.7, time_tzname0 EST", None),
+            // Written when the time zone name could not be found.
+            (
+                "flydra_version 2.0.0, git_revision f801a2d7, UTC_offset_secs 3600",
+                None,
+            ),
+            ("top 10000, hypothesis_test_max_error 20.0", None),
+            ("", None),
+        ] {
+            assert_eq!(textlog_time_zone_name(inner), expected, "{inner}");
+        }
+    }
+
+    #[test]
+    fn time_zone_name_must_match_utc_offset() {
+        let parse = |s| strand_datetime_conversion::parse_rfc3339(s).unwrap();
+        // The textlog is written a few milliseconds after the recording time.
+        let recover = |name, recording_time: &jiff::ZonedDateTime| {
+            let textlog_time = recording_time.timestamp() + jiff::SignedDuration::from_millis(14);
+            recover_time_zone_name(name, textlog_time, Some(recording_time))
+        };
+        let winter = parse("2020-11-04T17:41:58.039288607+01:00");
+        let summer = parse("2026-06-25T17:16:03.339709124+02:00");
+        let berlin = Some("Europe/Berlin".to_string());
+
+        assert_eq!(recover(Some("Europe/Berlin"), &winter), berlin);
+        assert_eq!(recover(Some("Europe/Berlin"), &summer), berlin);
+
+        // The computer is set to Europe/Berlin but Braid ran with `TZ=UTC`.
+        let utc = parse("2026-06-25T15:16:03.339709124+00:00");
+        assert_eq!(recover(Some("Europe/Berlin"), &utc), None);
+
+        // A name which is not in the time zone database cannot be checked.
+        assert_eq!(recover(Some("Mars/Olympus"), &summer), None);
+
+        assert_eq!(recover(None, &summer), None);
+        assert_eq!(
+            recover_time_zone_name(Some("Europe/Berlin"), summer.timestamp(), None),
+            None
+        );
+    }
+
+    #[test]
+    fn time_zone_name_must_be_from_the_recording() {
+        // Recorded in Johannesburg, retracked an hour later in Berlin. The
+        // UTC offset is the same in both, but the textlog of the retracked
+        // file is not from the recording.
+        let recording_time =
+            strand_datetime_conversion::parse_rfc3339("2026-06-25T17:16:03.339709124+02:00")
+                .unwrap();
+        let recover = |delay| {
+            recover_time_zone_name(
+                Some("Europe/Berlin"),
+                recording_time.timestamp() + delay,
+                Some(&recording_time),
+            )
+        };
+        assert_eq!(recover(jiff::SignedDuration::from_hours(1)), None);
+        assert_eq!(recover(jiff::SignedDuration::from_hours(-1)), None);
+        assert_eq!(
+            recover(jiff::SignedDuration::from_secs(1)).as_deref(),
+            Some("Europe/Berlin")
+        );
     }
 }

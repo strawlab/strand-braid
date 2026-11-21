@@ -18,7 +18,8 @@ pub struct SaveCfgFview2_0_25 {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FullCfgFview2_0_25 {
     pub app: SaveCfgFview2_0_25,
-    pub created_at: chrono::DateTime<chrono::Local>,
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    pub created_at: jiff::ZonedDateTime,
     pub csv_rate_limit: Option<f32>,
     pub object_detection_cfg: flydra_feature_detector_types::ImPtDetectCfg,
 }
@@ -37,7 +38,15 @@ pub struct CameraCfgFview2_0_26 {
 pub struct FullCfgFview2_0_26 {
     pub app: SaveCfgFview2_0_25,
     pub camera: CameraCfgFview2_0_26,
-    pub created_at: chrono::DateTime<chrono::Local>,
+    /// When saving started, with the UTC offset of the saving computer.
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    pub created_at: jiff::ZonedDateTime,
+    /// The IANA name of the time zone of `created_at`, e.g. `Europe/Berlin`.
+    ///
+    /// `None` if the saving computer could not name its time zone, and in
+    /// files saved before this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at_time_zone: Option<String>,
     pub csv_rate_limit: Option<f32>,
     pub object_detection_cfg: flydra_feature_detector_types::ImPtDetectCfg,
 }
@@ -172,6 +181,7 @@ fn config25_upgrade(orig: FullCfgFview2_0_25) -> FullCfgFview2_0_26 {
             height: 1024,
         },
         created_at: orig.created_at,
+        created_at_time_zone: None,
         csv_rate_limit: orig.csv_rate_limit,
         object_detection_cfg: orig.object_detection_cfg,
     }
@@ -182,5 +192,58 @@ fn remove_trailing_newline(line1: &str) -> &str {
         stripped
     } else {
         line1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HEADER: &str = "# -- start of yaml config --
+# app:
+#   name: strand-cam
+#   version: 0.12.0
+#   git_hash: abc
+# camera:
+#   vendor: Basler
+#   model: a2A1920
+#   serial: '40454395'
+#   width: 1920
+#   height: 1200
+# created_at: 2026-06-25T17:16:03.339709124+02:00
+# TIME_ZONE_LINE
+# csv_rate_limit: null
+# object_detection_cfg: {}
+# -- end of yaml config --
+";
+
+    #[test]
+    fn time_zone_name_is_stored_beside_created_at() {
+        let header = HEADER.replace("TIME_ZONE_LINE", "created_at_time_zone: Europe/Berlin");
+        let cfg = read_csv_commented_header(&mut header.as_bytes()).unwrap();
+        assert_eq!(cfg.created_at_time_zone.as_deref(), Some("Europe/Berlin"));
+        assert_eq!(cfg.created_at.offset().seconds(), 7200);
+
+        // The datetime is written as plain RFC 3339.
+        let yaml = serde_yaml::to_string(&cfg).unwrap();
+        assert!(
+            yaml.contains(
+                "created_at: 2026-06-25T17:16:03.339709124+02:00\n\
+                 created_at_time_zone: Europe/Berlin\n"
+            ),
+            "{yaml}"
+        );
+    }
+
+    #[test]
+    fn header_without_time_zone_name_is_read() {
+        // As saved before the time zone name was stored.
+        let header = HEADER.replace("# TIME_ZONE_LINE\n", "");
+        let cfg = read_csv_commented_header(&mut header.as_bytes()).unwrap();
+        assert_eq!(cfg.created_at_time_zone, None);
+        assert_eq!(cfg.created_at.offset().seconds(), 7200);
+
+        let yaml = serde_yaml::to_string(&cfg).unwrap();
+        assert!(!yaml.contains("created_at_time_zone"), "{yaml}");
     }
 }

@@ -4,9 +4,13 @@ version = "0.1.0"
 authors = ["Andrew Straw <strawman@astraw.com>"]
 edition = "2024"
 repository = "https://github.com/strawlab/strand-braid"
-description = "Convert between chrono and f64 time. Used in Strand Camera and Braid."
+description = "Date and time helpers built on jiff, including conversion to and from f64 time. Used in Strand Camera and Braid."
 license = "MIT OR Apache-2.0"
 keywords = ["strand-cam"]
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

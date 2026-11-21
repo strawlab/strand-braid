@@ -143,7 +143,7 @@ fn generate_csv(c: GenerateCsv) -> anyhow::Result<()> {
     let out_fname = "out.csv";
     let mut file = std::fs::File::create(out_fname)?;
     info!("saving CSV output file: {}", out_fname);
-    let created_at = Some(chrono::Local::now());
+    let created_at = Some(jiff::ZonedDateTime::now());
     freemovr_calibration::export_to_csv(&mut file, cam, trimesh, created_at)?;
     Ok(())
 }
@@ -186,7 +186,7 @@ fn debug_obj2csv(c: DebugObj2Csv) -> anyhow::Result<()> {
     let out_fname = "out.csv";
     let mut file = std::fs::File::create(out_fname)?;
     info!("saving CSV output file: {}", out_fname);
-    let created_at = Some(chrono::Local::now());
+    let created_at = Some(jiff::ZonedDateTime::now());
     freemovr_calibration::export_to_csv(&mut file, &cam, &trimesh, created_at)?;
     Ok(())
 }

@@ -25,7 +25,16 @@ fn test_20201104_174158() {
 
     let attr = std::fs::metadata(FILE1_FNAME).unwrap();
     let archive = braidz_parser::braidz_parse_path(FILE1_FNAME).unwrap();
-    let _summary = braidz_parser::summarize_braidz(&archive, FILE1_FNAME.to_string(), attr.len());
+    let summary = braidz_parser::summarize_braidz(&archive, FILE1_FNAME.to_string(), attr.len());
+
+    // The metadata of this file predates the time zone name. It is taken from
+    // the textlog, where it agrees with the UTC offset of the recording time.
+    let recording_time = summary.metadata.original_recording_time.as_ref().unwrap();
+    assert_eq!(recording_time.offset().seconds(), 3600);
+    assert_eq!(
+        summary.metadata.original_recording_time_zone.as_deref(),
+        Some("Europe/Berlin")
+    );
 }
 
 #[test]
@@ -46,5 +55,14 @@ fn test_20191125_104254() {
 
     let attr = std::fs::metadata(FILE2_FNAME).unwrap();
     let archive = braidz_parser::braidz_parse_path(FILE2_FNAME).unwrap();
-    let _summary = braidz_parser::summarize_braidz(&archive, FILE2_FNAME.to_string(), attr.len());
+    let summary = braidz_parser::summarize_braidz(&archive, FILE2_FNAME.to_string(), attr.len());
+
+    // The metadata of this file predates the time zone name. It is taken from
+    // the textlog, where it agrees with the UTC offset of the recording time.
+    let recording_time = summary.metadata.original_recording_time.as_ref().unwrap();
+    assert_eq!(recording_time.offset().seconds(), 3600);
+    assert_eq!(
+        summary.metadata.original_recording_time_zone.as_deref(),
+        Some("Europe/Berlin")
+    );
 }

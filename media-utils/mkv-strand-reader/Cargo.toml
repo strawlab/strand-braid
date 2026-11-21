@@ -7,8 +7,9 @@ description = "read Strand Camera MKV video files with embedded metadata"
 
 [dependencies]
 mkv-parser-kit = { path = "../mkv-parser-kit" }
-chrono.workspace = true
+jiff.workspace = true
 thiserror.workspace = true
+strand-datetime-conversion.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true

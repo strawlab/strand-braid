@@ -134,6 +134,7 @@ impl BraidStorage {
         let save_cfg = flydra2::StartSavingCsvConfig {
             out_dir: output_dirname.to_path_buf(),
             local: None,
+            local_time_zone: None,
             git_rev: "<impossible git rev>".into(),
             fps: expected_framerate,
             per_cam_data: braidz_per_cam_save_data,
@@ -185,7 +186,7 @@ impl BraidStorage {
                 cam_num,
                 braid_types::SyncFno(out_fno.try_into().unwrap()),
                 trigger_timestamp,
-                cam_render_data.pts_chrono.into(),
+                (&cam_render_data.pts_dt).into(),
                 None,
                 None,
             );

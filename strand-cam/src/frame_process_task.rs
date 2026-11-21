@@ -77,7 +77,12 @@ fn merge_host_annotation(
     }));
     Some(video_streaming::HostAnnotationProvenance {
         frame_number: annotation.frame_number,
-        ts_rfc3339: annotation.timestamp.map(|ts| ts.to_rfc3339()),
+        ts_rfc3339: annotation.timestamp.map(|ts| {
+            strand_datetime_conversion::to_rfc3339(&strand_datetime_conversion::with_offset(
+                &ts,
+                jiff::tz::Offset::UTC,
+            ))
+        }),
         age_frames: displayed_frame_number.saturating_sub(annotation.frame_number),
     })
 }
@@ -141,9 +146,9 @@ pub(crate) async fn frame_process_task<'a>(
     #[cfg_attr(not(feature = "flydra_feat_detect"), allow(dead_code))]
     struct CsvSavingState {
         fd: File,
-        min_interval: chrono::Duration,
-        last_save: chrono::DateTime<chrono::Utc>,
-        t0: chrono::DateTime<chrono::Utc>,
+        min_interval: jiff::SignedDuration,
+        last_save: jiff::Timestamp,
+        t0: jiff::Timestamp,
     }
 
     // CSV saving
@@ -566,11 +571,11 @@ pub(crate) async fn frame_process_task<'a>(
                     _ => unreachable!(),
                 };
 
-                let local = chrono::Local::now();
+                let local = jiff::ZonedDateTime::now();
 
                 // Get start time, either from buffered frames if present or current time.
                 let creation_time = if let Some(frame0) = frames.front() {
-                    frame0.host_timing.datetime.into()
+                    strand_datetime_conversion::to_local(&frame0.host_timing.datetime)
                 } else {
                     local
                 };
@@ -580,12 +585,16 @@ pub(crate) async fn frame_process_task<'a>(
                     let tracker = shared_store_arc.as_ref().unwrap().read().unwrap();
                     let shared: &StoreType = tracker.as_ref();
 
-                    let mp4_recording_config = FinalMp4RecordingConfig::new(shared, creation_time);
+                    let mp4_recording_config =
+                        FinalMp4RecordingConfig::new(shared, creation_time.clone());
 
                     (shared.format_str_mp4.clone(), mp4_recording_config)
                 };
 
-                let filename = creation_time.format(format_str_mp4.as_str()).to_string();
+                let filename = strand_datetime_conversion::format_compat(
+                    &creation_time,
+                    format_str_mp4.as_str(),
+                )?;
                 let is_recording_mp4 = Some(RecordingPath::new(filename.clone()));
 
                 // Same name as reported in `is_recording_mp4`. For a post
@@ -738,11 +747,8 @@ pub(crate) async fn frame_process_task<'a>(
                 // priors that reject real motion -- which can drop tracking and
                 // fragment trajectories.
                 let (fps_stamp_nanos, fps_source) = if let Some(stamp) = &braid_ts {
-                    let stamp_chrono: chrono::DateTime<chrono::Utc> = stamp.into();
-                    (
-                        stamp_chrono.timestamp_nanos_opt().unwrap_or(0) as i128,
-                        crate::FpsTimestampSource::Trigger,
-                    )
+                    let stamp_dt: jiff::Timestamp = stamp.into();
+                    (stamp_dt.as_nanosecond(), crate::FpsTimestampSource::Trigger)
                 } else if let Some(device_ns) = device_timestamp {
                     (device_ns as i128, crate::FpsTimestampSource::Hardware)
                 } else {
@@ -759,11 +765,7 @@ pub(crate) async fn frame_process_task<'a>(
                         );
                     }
                     (
-                        frame
-                            .host_timing
-                            .datetime
-                            .timestamp_nanos_opt()
-                            .unwrap_or(0) as i128,
+                        frame.host_timing.datetime.as_nanosecond(),
                         crate::FpsTimestampSource::HostClock,
                     )
                 };
@@ -861,14 +863,13 @@ pub(crate) async fn frame_process_task<'a>(
 
                         // do not do this too often
                         if last_checkerboard_detection.elapsed() > checkerboard_loop_dur {
-                            let debug_image_stamp: chrono::DateTime<chrono::Local> =
-                                chrono::Local::now();
+                            let debug_image_stamp: jiff::ZonedDateTime = jiff::ZonedDateTime::now();
                             if let Some(debug_dir) = &checkerboard_save_debug {
                                 let format_str = format!(
                                     "input_{}_{}_%Y%m%d_%H%M%S.png",
                                     checkerboard_data.width, checkerboard_data.height
                                 );
-                                let stamped = debug_image_stamp.format(&format_str).to_string();
+                                let stamped = debug_image_stamp.strftime(&format_str).to_string();
                                 let frame_ref = frame.image.borrow();
                                 let png_buf = frame_ref
                                     .to_encoded_buffer(convert_image::EncoderOptions::Png)?;
@@ -920,7 +921,7 @@ pub(crate) async fn frame_process_task<'a>(
 
                             if let Some(debug_dir) = &checkerboard_save_debug {
                                 let format_str = "input_%Y%m%d_%H%M%S.yaml";
-                                let stamped = debug_image_stamp.format(format_str).to_string();
+                                let stamped = debug_image_stamp.strftime(format_str).to_string();
 
                                 let debug_path = std::path::PathBuf::from(debug_dir);
                                 let yaml_path = debug_path.join(stamped);
@@ -1239,8 +1240,8 @@ pub(crate) async fn frame_process_task<'a>(
                                     // start saving tracking
                                     let base_template = "flytrax%Y%m%d_%H%M%S";
                                     let now = frame.host_timing.datetime;
-                                    let local = now.with_timezone(&chrono::Local);
-                                    let base = local.format(base_template).to_string();
+                                    let local = strand_datetime_conversion::to_local(&now);
+                                    let base = local.strftime(base_template).to_string();
 
                                     // save jpeg image
                                     {
@@ -1287,6 +1288,10 @@ pub(crate) async fn frame_process_task<'a>(
                                             strand_cam_csv_config_types::FullCfgFview2_0_26 {
                                                 app: save_cfg,
                                                 camera: camera_cfg.clone(),
+                                                created_at_time_zone:
+                                                    strand_datetime_conversion::iana_time_zone_name(
+                                                        &local,
+                                                    ),
                                                 created_at: local,
                                                 csv_rate_limit: rate_limit,
                                                 object_detection_cfg,
@@ -1310,36 +1315,30 @@ pub(crate) async fn frame_process_task<'a>(
                                     } else {
                                         0.0
                                     };
-                                    let min_interval = chrono::Duration::nanoseconds(
+                                    let min_interval = jiff::SignedDuration::from_nanos(
                                         (min_interval_sec * 1e9) as i64,
                                     );
 
                                     let inner = CsvSavingState {
                                         fd,
                                         min_interval,
-                                        last_save: now
-                                            .checked_sub_signed(
-                                                chrono::Duration::try_days(1).unwrap(),
-                                            )
-                                            .unwrap(),
+                                        last_save: now - jiff::SignedDuration::from_hours(24),
                                         t0: now,
                                     };
 
                                     new_state = Some(SavingState::Saving(inner));
                                 }
                                 SavingState::Saving(ref mut inner) => {
-                                    let interval = frame
-                                        .host_timing
-                                        .datetime
-                                        .signed_duration_since(inner.last_save);
+                                    let interval =
+                                        frame.host_timing.datetime.duration_since(inner.last_save);
                                     // save found points
                                     if interval >= inner.min_interval && !points.is_empty() {
                                         let time_microseconds = frame
                                             .host_timing
                                             .datetime
-                                            .signed_duration_since(inner.t0)
-                                            .num_microseconds()
-                                            .unwrap();
+                                            .duration_since(inner.t0)
+                                            .as_micros()
+                                            as i64;
 
                                         let mut led1 = "".to_string();
                                         let mut led2 = "".to_string();
@@ -1431,7 +1430,9 @@ pub(crate) async fn frame_process_task<'a>(
                         Some(stamp) => {
                             let elapsed = save_mp4_fmf_stamp - stamp;
                             elapsed
-                                >= chrono::Duration::from_std(inner.recording_framerate.interval())?
+                                >= jiff::SignedDuration::try_from(
+                                    inner.recording_framerate.interval(),
+                                )?
                         }
                     };
                     if do_save {
@@ -1546,8 +1547,8 @@ pub(crate) async fn frame_process_task<'a>(
                             if let Some(ref mut braidz_write_tx_weak) =
                                 opt_braidz_write_tx_weak.as_mut()
                             {
-                                let local: chrono::DateTime<chrono::Local> = chrono::Local::now();
-                                let dirname = local.format("%Y%m%d_%H%M%S.braid").to_string();
+                                let local: jiff::ZonedDateTime = jiff::ZonedDateTime::now();
+                                let dirname = local.strftime("%Y%m%d_%H%M%S.braid").to_string();
                                 let mut my_dir = csv_save_pathbuf.clone();
                                 my_dir.push(dirname);
 
@@ -1559,7 +1560,9 @@ pub(crate) async fn frame_process_task<'a>(
 
                                 let cfg = flydra2::StartSavingCsvConfig {
                                     out_dir: my_dir.clone(),
-                                    local: Some(local.fixed_offset()),
+                                    local: Some(strand_datetime_conversion::fixed_offset(&local)),
+                                    local_time_zone:
+                                        strand_datetime_conversion::iana_time_zone_name(&local),
                                     git_rev: env!("GIT_HASH").to_string(),
                                     fps: expected_fps,
                                     per_cam_data,
@@ -1688,7 +1691,7 @@ fn make_family(family: &strand_cam_remote_control::TagFamily) -> apriltag::Famil
 #[cfg(feature = "fiducial")]
 struct AprilTagWriter {
     wtr: csv::Writer<Box<dyn std::io::Write + Send>>,
-    t0: chrono::DateTime<chrono::Utc>,
+    t0: jiff::Timestamp,
 }
 
 #[cfg(feature = "fiducial")]
@@ -1699,9 +1702,9 @@ impl AprilTagWriter {
         camera_width_pixels: usize,
         camera_height_pixels: usize,
     ) -> Result<Self> {
-        let now: chrono::DateTime<chrono::Utc> = chrono::Utc::now();
-        let local = now.with_timezone(&chrono::Local);
-        let fname = local.format(&template).to_string();
+        let now: jiff::Timestamp = jiff::Timestamp::now();
+        let local = strand_datetime_conversion::to_local(&now);
+        let fname = strand_datetime_conversion::format_compat(&local, &template)?;
 
         let fd = std::fs::File::create(&fname)?;
         let mut fd: Box<dyn std::io::Write + Send> =
@@ -1722,12 +1725,9 @@ impl AprilTagWriter {
         &mut self,
         detections: &apriltag::Zarray<apriltag::Detection>,
         frame: usize,
-        ts: chrono::DateTime<chrono::Utc>,
+        ts: jiff::Timestamp,
     ) -> Result<()> {
-        let time_microseconds = ts
-            .signed_duration_since(self.t0)
-            .num_microseconds()
-            .unwrap();
+        let time_microseconds = ts.duration_since(self.t0).as_micros() as i64;
         for det in detections.as_slice().iter() {
             let atd: DetectionSerializer = to_serializer(det, frame, time_microseconds);
             self.wtr.serialize(atd)?;
@@ -1861,9 +1861,9 @@ fn calc_braid_timestamp(
                 if let Some(periodic_signal_period_usec) = &ptpcfg.periodic_signal_period_usec {
                     let nanos = ptp_stamp.get();
                     let fno_f64 = nanos as f64 / periodic_signal_period_usec * 1000.0;
-                    let device_timestamp_chrono = ptp_stamp.to_utc(ptpcfg.utc_offset_secs).unwrap();
+                    let device_timestamp_dt = ptp_stamp.to_utc(ptpcfg.utc_offset_secs).unwrap();
                     tracing::trace!(
-                        "fno_f64: {fno_f64}, device_timestamp_chrono: {device_timestamp_chrono}"
+                        "fno_f64: {fno_f64}, device_timestamp_dt: {device_timestamp_dt}"
                     );
                 }
             }
@@ -1878,7 +1878,7 @@ fn calc_braid_timestamp(
             let local_elapsed_nanos: f64 = (device_elapsed_nanos as f64) * cm.gain + cm.offset;
             // let ts: f64 = (device_timestamp as f64) * cm.gain + cm.offset;
             let local_nanos = local_time0 + local_elapsed_nanos.round() as u64;
-            let local = chrono::DateTime::from_timestamp_nanos(local_nanos.try_into().unwrap());
+            let local = jiff::Timestamp::from_nanosecond(local_nanos.into()).unwrap();
             let x = FlydraFloatTimestampLocal::<braid_types::Triggerbox>::from(local);
             Some(x)
         }
@@ -1900,7 +1900,7 @@ mod tests {
                 OImage::<Mono8>::new(2, 1, 2, vec![0, 200]).unwrap(),
             )),
             frame_number,
-            timestamp: chrono::DateTime::UNIX_EPOCH,
+            timestamp: jiff::Timestamp::UNIX_EPOCH,
             timestamp_source: TimestampSource::HostAcquiredTimestamp,
         };
 
@@ -1933,7 +1933,7 @@ mod tests {
             Some(HostAnnotation {
                 points: vec![host_point(1.0), host_point(2.0)],
                 frame_number: 40,
-                timestamp: Some(chrono::DateTime::UNIX_EPOCH),
+                timestamp: Some(jiff::Timestamp::UNIX_EPOCH),
             }),
             42,
             &mut found_points,

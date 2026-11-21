@@ -18,7 +18,7 @@ env_logger.workspace = true
 clap.workspace = true
 nalgebra.workspace = true
 cam-geom.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 
 freemovr-calibration = { path = ".." }
 braid-mvg.workspace = true

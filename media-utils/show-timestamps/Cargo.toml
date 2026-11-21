@@ -10,7 +10,7 @@ serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true
 eyre.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 indicatif.workspace = true
 camino.workspace = true
 

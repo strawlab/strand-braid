@@ -469,7 +469,7 @@ fn detail_table_valid(fd: &ValidBraidzFile) -> Html {
     let md = &summary.metadata;
 
     let orig_rec_time: String = if let Some(ref ts) = summary.metadata.original_recording_time {
-        let ts_msec = (ts.timestamp() as f64 * 1000.0) + (ts.timestamp_subsec_nanos() as f64 / 1e6);
+        let ts_msec = ts.timestamp().as_nanosecond() as f64 / 1e6;
         let ts_msec_js = JsValue::from_f64(ts_msec);
         let dt_js = js_sys::Date::new(&ts_msec_js);
         let dt_js_str = dt_js.to_string();
@@ -514,9 +514,9 @@ fn detail_table_valid(fd: &ValidBraidzFile) -> Html {
 
     let (frame_range_str, duration_str) = match &summary.data2d_summary {
         Some(x) => (format!("{} - {}", x.frame_limits[0], x.frame_limits[1]), {
-            let duration = x.time_limits[1]
-                .signed_duration_since(x.time_limits[0])
-                .to_std()
+            let duration: std::time::Duration = x.time_limits[1]
+                .duration_since(x.time_limits[0])
+                .try_into()
                 .unwrap();
             let seconds = duration.as_secs_f64() % 60.0;
             let minutes = (duration.as_secs() / 60) % 60;

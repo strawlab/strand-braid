@@ -63,7 +63,7 @@ struct DisplayData2dDistortedRow {
     camn: u8,
     /// Time of day of the trigger timestamp, in the display timezone.
     #[tabled(display = "display_time")]
-    timestamp: Option<chrono::NaiveTime>,
+    timestamp: Option<jiff::civil::Time>,
     /// Time from the trigger timestamp until the camera frame was received.
     #[tabled(rename = "cam latency (msec)", display = "display_option")]
     cam_latency: Option<i64>,
@@ -72,14 +72,13 @@ struct DisplayData2dDistortedRow {
 }
 
 impl DisplayData2dDistortedRow {
-    fn new<Tz: chrono::TimeZone>(orig: Data2dDistortedRow, tz: &Tz) -> Self {
-        let trigger: Option<chrono::DateTime<chrono::Utc>> =
-            orig.timestamp.as_ref().map(Into::into);
-        let cam_received: chrono::DateTime<chrono::Utc> = (&orig.cam_received_timestamp).into();
+    fn new(orig: Data2dDistortedRow, tz: &jiff::tz::TimeZone) -> Self {
+        let trigger: Option<jiff::Timestamp> = orig.timestamp.as_ref().map(Into::into);
+        let cam_received: jiff::Timestamp = (&orig.cam_received_timestamp).into();
         Self {
             camn: orig.camn.0,
-            timestamp: trigger.map(|t| t.with_timezone(tz).time()),
-            cam_latency: trigger.map(|t| cam_received.signed_duration_since(t).num_milliseconds()),
+            timestamp: trigger.map(|t| tz.to_datetime(t).time()),
+            cam_latency: trigger.map(|t| cam_received.duration_since(t).as_millis() as i64),
             x: format!("{:.1}", orig.x),
             y: format!("{:.1}", orig.y),
         }
@@ -116,8 +115,17 @@ fn display_data2d_distorted_rows(d: &[DisplayData2dDistortedRow]) -> String {
     Table::new(d).with(Style::empty()).to_string()
 }
 
-fn display_time(timestamp: &Option<chrono::NaiveTime>) -> String {
-    timestamp.map_or_default(|t| t.to_string())
+/// Show a time of day with 0, 3, 6 or 9 subsecond digits, as needed.
+fn display_time(timestamp: &Option<jiff::civil::Time>) -> String {
+    timestamp.map_or_default(|t| {
+        let fmt = match t.subsec_nanosecond() {
+            0 => "%H:%M:%S",
+            ns if ns % 1_000_000 == 0 => "%H:%M:%S.%3f",
+            ns if ns % 1_000 == 0 => "%H:%M:%S.%6f",
+            _ => "%H:%M:%S.%9f",
+        };
+        t.strftime(fmt).to_string()
+    })
 }
 
 fn display_option<T: std::fmt::Display>(opt: &Option<T>) -> String {
@@ -135,14 +143,13 @@ fn row_for(rows: &mut BTreeMap<u64, FrameByFrameRow>, frame: u64) -> &mut FrameB
 /// Collect all rows of the three tables, keyed by synchronized frame number.
 ///
 /// 2D rows without a detection (`x` is NaN) are skipped.
-fn group_by_frame<Tz, E>(
+fn group_by_frame<E>(
     data_association: &[DataAssocRow],
     data2d_distorted: impl IntoIterator<Item = Result<Data2dDistortedRow, E>>,
     kalman_estimates: &[KalmanEstimatesRow],
-    tz: &Tz,
+    tz: &jiff::tz::TimeZone,
 ) -> anyhow::Result<BTreeMap<u64, FrameByFrameRow>>
 where
-    Tz: chrono::TimeZone,
     E: std::error::Error + Send + Sync + 'static,
 {
     let mut rows = BTreeMap::<u64, FrameByFrameRow>::new();
@@ -174,14 +181,13 @@ where
 }
 
 /// Write a table with one row per frame, showing all data from that frame.
-pub(crate) fn write_frame_by_frame<R, Tz, W>(
+pub(crate) fn write_frame_by_frame<R, W>(
     archive: &mut braidz_parser::BraidzArchive<R>,
-    tz: &Tz,
+    tz: &jiff::tz::TimeZone,
     out: &mut W,
 ) -> anyhow::Result<()>
 where
     R: Read + Seek,
-    Tz: chrono::TimeZone,
     W: Write,
 {
     // Take the owned tables out first: iterating `data2d_distorted` borrows
@@ -204,20 +210,24 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{FixedOffset, TimeZone, Utc};
+    use jiff::tz::TimeZone;
 
     use braid_types::{CamNum, FlydraFloatTimestampLocal, SyncFno};
 
-    fn utc(h: u32, m: u32, s: u32, ms: u32) -> chrono::DateTime<Utc> {
-        Utc.with_ymd_and_hms(2024, 1, 2, h, m, s).unwrap()
-            + chrono::Duration::milliseconds(ms.into())
+    fn utc(h: u32, m: u32, s: u32, ms: u32) -> jiff::Timestamp {
+        jiff::civil::date(2024, 1, 2)
+            .at(h as i8, m as i8, s as i8, 0)
+            .to_zoned_datetime(TimeZone::UTC)
+            .unwrap()
+            .timestamp()
+            + jiff::SignedDuration::from_millis(ms.into())
     }
 
     fn data2d(
         camn: u8,
         frame: i64,
-        trigger: Option<chrono::DateTime<Utc>>,
-        received: chrono::DateTime<Utc>,
+        trigger: Option<jiff::Timestamp>,
+        received: jiff::Timestamp,
         x: f64,
     ) -> Data2dDistortedRow {
         Data2dDistortedRow {
@@ -290,10 +300,10 @@ mod tests {
             0,
             1,
             Some(trigger),
-            trigger + chrono::Duration::milliseconds(19),
+            trigger + jiff::SignedDuration::from_millis(19),
             1.0,
         );
-        let d = DisplayData2dDistortedRow::new(row, &Utc);
+        let d = DisplayData2dDistortedRow::new(row, &TimeZone::UTC);
         assert_eq!(d.cam_latency, Some(19));
         assert_eq!(display_time(&d.timestamp), "03:04:05.500");
     }
@@ -301,12 +311,12 @@ mod tests {
     #[test]
     fn time_of_day_uses_given_timezone() {
         let trigger = utc(23, 30, 0, 0);
-        let plus2 = FixedOffset::east_opt(2 * 3600).unwrap();
+        let plus2 = TimeZone::fixed(jiff::tz::Offset::from_seconds(2 * 3600).unwrap());
         let row = data2d(
             0,
             1,
             Some(trigger),
-            trigger + chrono::Duration::milliseconds(5),
+            trigger + jiff::SignedDuration::from_millis(5),
             1.0,
         );
         let d = DisplayData2dDistortedRow::new(row, &plus2);
@@ -318,7 +328,7 @@ mod tests {
     #[test]
     fn missing_trigger_timestamp_gives_empty_cells() {
         let row = data2d(0, 1, None, utc(3, 4, 5, 0), 1.0);
-        let d = DisplayData2dDistortedRow::new(row, &Utc);
+        let d = DisplayData2dDistortedRow::new(row, &TimeZone::UTC);
         assert_eq!(display_time(&d.timestamp), "");
         assert_eq!(display_option(&d.cam_latency), "");
     }
@@ -341,7 +351,9 @@ mod tests {
         let t = utc(3, 4, 5, 0);
         let rows: Vec<_> = [(3, 30.0), (0, 0.5), (2, 20.0)]
             .into_iter()
-            .map(|(camn, x)| DisplayData2dDistortedRow::new(data2d(camn, 1, None, t, x), &Utc))
+            .map(|(camn, x)| {
+                DisplayData2dDistortedRow::new(data2d(camn, 1, None, t, x), &TimeZone::UTC)
+            })
             .collect();
         let s = display_data2d_distorted_rows(&rows);
         assert!(
@@ -385,7 +397,7 @@ mod tests {
             &[data_assoc(5, 12, 1)],
             data2d_rows,
             &[kalman(5, 12), kalman(5, 13)],
-            &Utc,
+            &TimeZone::UTC,
         )
         .unwrap();
 
@@ -404,7 +416,7 @@ mod tests {
     fn negative_frame_is_an_error() {
         let t = utc(3, 4, 5, 0);
         let data2d_rows = vec![Ok::<_, std::io::Error>(data2d(0, -1, None, t, 1.0))];
-        let err = group_by_frame(&[], data2d_rows, &[], &Utc)
+        let err = group_by_frame(&[], data2d_rows, &[], &TimeZone::UTC)
             .err()
             .expect("expected an error");
         assert!(
@@ -416,7 +428,7 @@ mod tests {
     #[test]
     fn row_read_errors_are_propagated() {
         let data2d_rows = vec![Err(std::io::Error::other("bad row"))];
-        let err = group_by_frame(&[], data2d_rows, &[], &Utc)
+        let err = group_by_frame(&[], data2d_rows, &[], &TimeZone::UTC)
             .err()
             .expect("expected an error");
         assert!(err.to_string().contains("bad row"), "{err}");

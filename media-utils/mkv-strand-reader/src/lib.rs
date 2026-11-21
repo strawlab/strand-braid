@@ -42,7 +42,7 @@ pub struct BlockData {
 
 #[derive(Debug)]
 pub struct StrandCamMkvMetadata {
-    pub creation_time: chrono::DateTime<chrono::FixedOffset>,
+    pub creation_time: jiff::ZonedDateTime,
     pub camera_name: Option<String>,
     pub gamma: Option<f32>,
     pub writing_app: String,
@@ -89,13 +89,13 @@ struct Accum {
     width: Option<u32>,
     height: Option<u32>,
     timestep_nanos: Option<u32>,
-    creation_time: Option<chrono::DateTime<chrono::FixedOffset>>,
+    creation_time: Option<jiff::ZonedDateTime>,
     title: Option<String>,
     gamma: Option<f32>,
     writing_app: Option<String>,
     block_data: Vec<BlockData>,
     /// The timestamp for the entire cluster.
-    // segment_cluster_timestamp: Option<chrono::DateTime<chrono::Utc>>,
+    // segment_cluster_timestamp: Option<jiff::Timestamp>,
     pts: Option<std::time::Duration>,
     uncompressed_fourcc: Option<String>,
     codec: Option<String>,
@@ -324,11 +324,11 @@ where
 /// offset from UTC at the time the file was recorded without losing the UTC
 /// time. Here attempt to do this.
 pub fn infer_timezone(
-    creation_time_utc: &chrono::DateTime<chrono::Utc>,
+    creation_time_utc: &jiff::Timestamp,
     filename: Option<&str>,
-) -> Result<chrono::DateTime<chrono::FixedOffset>> {
-    let zero_offset = chrono::FixedOffset::east_opt(0).unwrap();
-    let mut creation_time = creation_time_utc.with_timezone(&zero_offset);
+) -> Result<jiff::ZonedDateTime> {
+    let mut creation_time =
+        strand_datetime_conversion::with_offset(creation_time_utc, jiff::tz::Offset::UTC);
     if let Some(filename) = filename {
         let path_buf = std::path::PathBuf::from(filename);
         let filename = path_buf
@@ -342,16 +342,28 @@ pub fn infer_timezone(
         if underscores.len() > 2 {
             let joined = format!("{}_{}", underscores[0], underscores[1]);
 
-            match chrono::NaiveDateTime::parse_from_str(&joined, STRAND_MKV_FILENAME_TEMPLATE) {
+            match jiff::civil::DateTime::strptime(STRAND_MKV_FILENAME_TEMPLATE, &joined) {
                 Ok(naive) => {
-                    let offset_dur = naive - creation_time_utc.naive_utc();
-                    let offset =
-                        chrono::FixedOffset::east_opt(offset_dur.num_seconds().try_into().unwrap())
-                            .unwrap();
-                    creation_time = creation_time_utc.with_timezone(&offset);
-                    let test_str = creation_time
-                        .format(STRAND_MKV_FILENAME_TEMPLATE)
-                        .to_string();
+                    // The civil time in the filename, taken as if it were UTC,
+                    // differs from the true UTC time by the UTC offset.
+                    let offset_dur = jiff::tz::Offset::UTC
+                        .to_timestamp(naive)
+                        .map_err(|_| Error::DatetimeInFilenameNotParsedCorrectly)?
+                        .duration_since(*creation_time_utc);
+                    let offset = jiff::tz::Offset::from_seconds(
+                        offset_dur
+                            .as_secs()
+                            .try_into()
+                            .map_err(|_| Error::DatetimeInFilenameNotParsedCorrectly)?,
+                    )
+                    .map_err(|_| Error::DatetimeInFilenameNotParsedCorrectly)?;
+                    creation_time =
+                        strand_datetime_conversion::with_offset(creation_time_utc, offset);
+                    let test_str = strand_datetime_conversion::format_compat(
+                        &creation_time,
+                        STRAND_MKV_FILENAME_TEMPLATE,
+                    )
+                    .map_err(|_| Error::DatetimeInFilenameNotParsedCorrectly)?;
                     // There was a datetime, but we could not parse it
                     // correctly. It's not clear to me if this could ever
                     // happen.

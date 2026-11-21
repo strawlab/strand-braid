@@ -114,11 +114,15 @@ pub struct Cli {
     #[arg(long)]
     frame_interval_precision_msec: Option<f64>,
 
-    /// Creation time
+    /// Creation time: when the original recording started, as RFC 3339 with
+    /// the UTC offset of the computer which made it, e.g.
+    /// `2021-11-09T08:07:01+01:00`
     ///
-    /// If not set, the value is read from the source
-    #[arg(long)]
-    creation_time: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// This is not the time of this conversion. It is saved in the output as
+    /// given, with its UTC offset. If not set, the value is read from the
+    /// source.
+    #[arg(long, value_parser = strand_datetime_conversion::parse_rfc3339)]
+    creation_time: Option<jiff::ZonedDateTime>,
 
     /// Configuration for dealing with high dynamic range input
     #[arg(long, default_value_t=HdrConfig::Preserve)]
@@ -184,11 +188,7 @@ enum FrameWriter<'a, T: std::io::Write + std::io::Seek> {
 }
 
 impl<'a, T: std::io::Write + std::io::Seek> FrameWriter<'a, T> {
-    fn write_dynamic(
-        &mut self,
-        frame: &DynamicFrame,
-        timestamp: chrono::DateTime<chrono::Utc>,
-    ) -> Result<()> {
+    fn write_dynamic(&mut self, frame: &DynamicFrame, timestamp: jiff::Timestamp) -> Result<()> {
         match self {
             Self::Mp4(x) => x.write_dynamic(frame, timestamp)?,
             Self::Ffmpeg(x) => x
@@ -204,8 +204,8 @@ impl<'a, T: std::io::Write + std::io::Seek> FrameWriter<'a, T> {
         data: &frame_source::H264EncodingVariant,
         width: u32,
         height: u32,
-        timestamp: chrono::DateTime<chrono::Utc>,
-        frame0_time: chrono::DateTime<chrono::Utc>,
+        timestamp: jiff::Timestamp,
+        frame0_time: jiff::Timestamp,
         insert_precision_timestamp: bool,
     ) -> Result<()> {
         match self {
@@ -414,6 +414,9 @@ pub fn run_cli(cli: Cli) -> Result<()> {
     let output_basename;
     let mut camera_name = None;
     let mut gamma = None;
+    // The time zone name which the source stores for its creation time: that
+    // of the computer which made the original recording.
+    let mut source_time_zone = None;
 
     let mut h264_already_has_metadata = false;
 
@@ -457,6 +460,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
                 if let Some(metadata) = &mp4_video.h264_metadata {
                     camera_name = metadata.camera_name.clone();
                     gamma = metadata.gamma;
+                    source_time_zone = metadata.creation_time_zone.clone();
                     h264_already_has_metadata = true;
                 }
                 tracing::debug!("  MP4 video");
@@ -507,8 +511,13 @@ pub fn run_cli(cli: Cli) -> Result<()> {
         src.skip_n_frames(skip)?;
     };
 
-    let frame0_time = match cli.creation_time {
-        Some(creation_time) => creation_time,
+    let frame0_time = match cli.creation_time.clone() {
+        Some(creation_time) => {
+            // The time zone name of the source belongs to the creation time
+            // of the source, not to the one given here.
+            source_time_zone = None;
+            creation_time
+        }
         None => {
             // Get frame0_time from source after skipping first frames.
             src.frame0_time().ok_or_else(|| {
@@ -520,8 +529,9 @@ pub fn run_cli(cli: Cli) -> Result<()> {
         }
     };
 
-    let frame0_time_utc = frame0_time.with_timezone(&chrono::Utc);
-    let mut h264_metadata = H264Metadata::new(&writing_app, frame0_time);
+    let frame0_time_utc = frame0_time.timestamp();
+    let mut h264_metadata = H264Metadata::new(&writing_app, frame0_time.clone());
+    h264_metadata.creation_time_zone = source_time_zone;
     if let Some(ref camera_name) = camera_name {
         h264_metadata.camera_name = Some(camera_name.clone());
     }
@@ -640,7 +650,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
         hdr_lum_range = Some((min, max));
     }
 
-    h264_metadata.creation_time = frame0_time;
+    h264_metadata.creation_time = frame0_time.clone();
 
     let encoder = if cli.export_pngs {
         Encoder::LessAvc // this is a dummy value.
@@ -955,8 +965,8 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             // }
         };
 
-        let frame_timestamp_tz = frame0_time + chrono::Duration::from_std(save_elapsed)?;
-        let frame_timestamp_utc = frame_timestamp_tz.with_timezone(&chrono::Utc);
+        let frame_timestamp_tz = &frame0_time + jiff::SignedDuration::try_from(save_elapsed)?;
+        let frame_timestamp_utc = frame_timestamp_tz.timestamp();
         match &save_frame {
             ImageData::Tiff(tiff_image) => {
                 let frame = tiff_decoder::read_tiff_image(

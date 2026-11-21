@@ -244,7 +244,7 @@ impl OfflineBraidzRerunLogger {
         let mut src = frame_source::FrameSourceBuilder::new(mp4_filename).build_source()?;
 
         tracing::info!("Frame size: {}x{}", src.width(), src.height());
-        let start_time = src.frame0_time().unwrap();
+        let start_time = src.frame0_time().unwrap().timestamp();
         let frametimes = self.frametimes.get(&cam_data.camn).unwrap();
         let (data2d_fnos, data2d_stamps): (Vec<i64>, Vec<f64>) = frametimes.iter().cloned().unzip();
 
@@ -259,11 +259,9 @@ impl OfflineBraidzRerunLogger {
                 }
             };
 
-            let stamp_chrono = start_time + pts;
+            let stamp_dt = start_time + pts;
             let stamp_flydra =
-                braid_types::FlydraFloatTimestampLocal::<braid_types::Triggerbox>::from(
-                    stamp_chrono,
-                );
+                braid_types::FlydraFloatTimestampLocal::<braid_types::Triggerbox>::from(stamp_dt);
             let stamp_f64 = stamp_flydra.as_f64();
             let time_diffs: Vec<f64> = data2d_stamps
                 .iter()
@@ -276,7 +274,7 @@ impl OfflineBraidzRerunLogger {
                 self.rec.set_time_sequence(FRAMES_TIMELINE, frameno);
             } else {
                 tracing::warn!(
-                    "could not find Braid frame number for video frame {framecount}, timestamp {stamp_chrono}",
+                    "could not find Braid frame number for video frame {framecount}, timestamp {stamp_dt}",
                 );
                 self.rec.disable_timeline(FRAMES_TIMELINE);
             }
@@ -285,7 +283,7 @@ impl OfflineBraidzRerunLogger {
             let (image, decoded) = to_rr_image(frame.into_image(), undist_cache.as_ref())?;
             self.rec.log(cam_data.image_ent_path.clone(), &image)?;
             if let Some(my_mp4_writer) = my_mp4_writer.as_mut() {
-                my_mp4_writer.write_dynamic(&decoded.borrow(), stamp_chrono)?;
+                my_mp4_writer.write_dynamic(&decoded.borrow(), stamp_dt)?;
             }
         }
         Ok(())

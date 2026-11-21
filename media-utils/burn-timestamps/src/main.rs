@@ -98,7 +98,7 @@ fn main() -> Result<()> {
         .show_progress(!cli.no_progress)
         .build_source()?;
 
-    let t0: chrono::DateTime<chrono::Utc> = src.frame0_time().unwrap().into();
+    let t0: jiff::Timestamp = src.frame0_time().unwrap().into();
     if !cli.no_progress {
         eprintln!("Done with initial open.");
     }
@@ -155,9 +155,7 @@ fn main() -> Result<()> {
         };
         let ts = t0 + dur;
 
-        let text = ts
-            .to_rfc3339_opts(chrono::format::SecondsFormat::Millis, true)
-            .to_string();
+        let text = ts.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
 
         let mut frame_rgb8 = im.into_pixel_format()?.owned();
         stamp_frame(&mut frame_rgb8, &font, &text)?;

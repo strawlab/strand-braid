@@ -275,9 +275,10 @@ where
         .ptp_utc_offset_secs(src_info.metadata.ptp_utc_offset_secs);
     let camid2camn = src_info.cam_info.camid2camn.clone();
 
+    let local_time_zone = src_info.metadata.original_recording_time_zone.clone();
     let (local, metadata_fps, recon) = {
         let cam_ids: Vec<String> = camid2camn.keys().map(Clone::clone).collect();
-        let local = src_info.metadata.original_recording_time;
+        let local = src_info.metadata.original_recording_time.clone();
 
         let recon = match (&src_info.calibration_info, new_calibration) {
             (_, Some(recon)) => recon,
@@ -527,6 +528,7 @@ where
         let save_cfg = flydra2::StartSavingCsvConfig {
             out_dir: output_dirname.to_path_buf(),
             local,
+            local_time_zone,
             git_rev: env!("GIT_HASH").to_string(),
             fps: Some(fps as f32),
             per_cam_data,

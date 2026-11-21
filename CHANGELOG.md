@@ -16,6 +16,33 @@
   neither UTC nor TAI (such as a camera that has become grandmaster) is
   reported there, instead of Braid dropping every frame with "Is time running
   backwards?".
+* The name of the recording computer's time zone, e.g. `Europe/Berlin`, is
+  saved in `.braidz` files as `original_recording_time_zone` in
+  `braid_metadata.yml`, and in the header of the CSV files of Strand Camera's
+  object detection (`flytrax*.csv`) as `created_at_time_zone`.
+  `flytrax-csv-to-braidz` and `braid-offline-retrack` carry it to the files
+  they write. The times beside it (`original_recording_time`, `created_at`)
+  are unchanged: RFC 3339 with the UTC offset, which older versions and other
+  software read as before. The name is left out if the computer cannot name
+  its time zone.
+* `braid_metadata.yml` in `.braidz` files has `saving_time`, when the file was
+  written, in UTC. With `saving_program_name` this tells a file made later
+  from a recording (e.g. by `braid-offline-retrack`) from the recording, and
+  says when it was made: its `original_recording_time` is that of the
+  recording.
+* The H.264 metadata in MP4 files recorded by Strand Camera has the time zone
+  name as well, as `creation_time_zone` beside `creation_time`.
+  `strand-convert` carries it from an MP4 source to its output.
+* For a `.braidz` file from before this, the time zone name is taken from
+  the first line of `textlog.csv`, where Braid has long written it, and
+  reported as `original_recording_time_zone`. This is done only if the
+  textlog was written at the recording time (in a file retracked before this
+  change it names the time zone of the retracking computer) and that time
+  zone has, at the recording time, the UTC offset stored in the file. The two
+  can differ, e.g. if Braid was run with the `TZ` environment variable set.
+  A file with no `braid_metadata.yml` has no stored offset. If its textlog
+  names a time zone, `original_recording_time` is now reported with the offset
+  of that time zone and no longer with that of the computer reading the file.
 * `braid-offline-retrack --keep-braid-dir-on-fail` keeps the `.braid` directory
   in which the output was being assembled when tracking fails, for inspection.
   Without it the directory is deleted (see "Changed").
@@ -26,6 +53,18 @@
 
 ### Changed
 
+* `braidz-cli --frame-by-frame` shows times of day in the time zone of the
+  recording, where the file names it (see `original_recording_time_zone`
+  above). Times after a change to or from daylight saving time during a
+  recording are then right. It showed every time at the UTC offset of the
+  start of the recording, as it still does for a file which names no time
+  zone. `--timezone` also takes a time zone name such as `Europe/Berlin`.
+* The first line of `textlog.csv` in a `.braidz` file made from a recording
+  (by `braid-offline-retrack` or `flytrax-csv-to-braidz`) has the time and the
+  time zone of that recording, as `braid_metadata.yml` has. It had the time at
+  which the file was made and the time zone of the computer it was made on.
+  If the time zone of the recording is not known by name, the line gives the
+  UTC offset of the recording time (`UTC_offset_secs`) and no `time_tzname0`.
 * A file being written is now named `<name>.partial`, and gets its own name
   only once it is complete. A name without `.partial` therefore always belongs
   to a finished file.
@@ -69,9 +108,30 @@
   API) now has a default, so a configuration need only list the parameters it
   actually changes. Previously all fourteen fields were required as soon as the
   section was present. Misspelled parameters are still rejected.
+* Dates and times are handled with the `jiff` crate instead of `chrono`. File
+  formats and filenames are unchanged, with one visible difference: a time
+  written as text (in `braid_metadata.yml`, CSV and YAML headers, `.srt`
+  sidecar files and H.264 metadata) no longer has its fractional seconds
+  padded with trailing zeros, e.g. `17:41:58.5+01:00` rather than
+  `17:41:58.500+01:00`. Both are valid RFC 3339 and old files are read as
+  before. In filename templates `%f` remains nanoseconds as nine digits. For
+  users of the crates: a UTC instant is a `jiff::Timestamp`, a time with a
+  fixed UTC offset is a `jiff::ZonedDateTime`, and a duration is a
+  `jiff::SignedDuration`. `strand-datetime-conversion` gained helpers for
+  reading and writing RFC 3339 times with a UTC offset.
 
 ### Fixed
 
+* The `creation_time` in the H.264 metadata of an MP4 file keeps the UTC
+  offset it was given. It was rewritten with the offset of the computer
+  writing the file. That was the same thing for a recording, but not for
+  `strand-convert`, which saved a `--creation-time` given with one offset, or
+  the start time of a source recorded in one time zone, with the offset of the
+  computer doing the conversion (the time itself was right). The same applied
+  to finishing an interrupted ffmpeg recording on another computer.
+* Times after 2038-01-19 are converted to the floating point representation
+  used in `.braidz` and `.fmf` files correctly. Previously the seconds were
+  truncated to 32 bits.
 * A `Polygon` `valid_region` now masks as drawn rather than as the convex hull
   of its vertices, so concave outlines are honored. The vertices are read as a
   ring in the order given, in either winding direction. A ring that crosses

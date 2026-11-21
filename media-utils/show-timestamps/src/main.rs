@@ -32,7 +32,9 @@ impl DisplayTimestamp for std::time::Duration {
 // TODO: define SrtMsg only once in this codebase.
 #[derive(Serialize, Deserialize)]
 struct SrtMsg {
-    timestamp: chrono::DateTime<chrono::Local>,
+    /// The time in the timezone of this computer, as RFC 3339.
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    timestamp: jiff::ZonedDateTime,
 }
 
 #[derive(Parser, Debug)]
@@ -179,7 +181,7 @@ fn main() -> Result<()> {
 
         let start_time_str = start_time
             .as_ref()
-            .map(|x| format!("{x}"))
+            .map(strand_datetime_conversion::display_compat)
             .unwrap_or_else(|| "(unknown)".to_string());
         let mut srt_wtr = None;
         match cli.output {
@@ -234,11 +236,11 @@ fn main() -> Result<()> {
                     ) = (prev_timestamp, frame.timestamp())
                     {
                         let total_str = if let Some(start_time) = start_time.as_ref() {
-                            let stamp_chrono = *start_time + t;
+                            let stamp_dt = start_time + t;
                             format!(
                                 " datetime {}, since 1970-01-01 {}",
-                                stamp_chrono,
-                                strand_datetime_conversion::datetime_to_f64(&stamp_chrono)
+                                strand_datetime_conversion::display_compat(&stamp_dt),
+                                strand_datetime_conversion::datetime_to_f64(&stamp_dt)
                             )
                         } else {
                             String::new()
@@ -272,9 +274,9 @@ fn main() -> Result<()> {
                     match frame.timestamp() {
                         frame_source::Timestamp::Duration(dur) => {
                             if let Some(start_time) = start_time.as_ref() {
-                                let stamp_chrono = *start_time + dur;
+                                let stamp_dt = start_time + dur;
                                 let msg = SrtMsg {
-                                    timestamp: stamp_chrono.into(),
+                                    timestamp: strand_datetime_conversion::to_local(&stamp_dt),
                                 };
                                 let msg_str = serde_json::to_string(&msg)?;
                                 srt_wtr.as_mut().unwrap().add_frame(dur, msg_str)?;

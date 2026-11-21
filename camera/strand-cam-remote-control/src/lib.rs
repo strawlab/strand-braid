@@ -265,8 +265,29 @@ pub struct H264Metadata {
     /// Application name that created the stream
     pub writing_app: String,
 
-    /// Stream creation timestamp
-    pub creation_time: chrono::DateTime<chrono::FixedOffset>,
+    /// When the stream starts in the original recording (normally when its
+    /// first frame was acquired from the camera), with the UTC offset of the
+    /// computer which made that original recording.
+    ///
+    /// A stream written later from the original recording (converted,
+    /// re-encoded, or finished after an interruption) keeps this time and
+    /// this UTC offset. They do not become those of the later writing or of
+    /// the computer doing it.
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    pub creation_time: jiff::ZonedDateTime,
+
+    /// The IANA name of the time zone of the computer which made the
+    /// original recording, e.g. `Europe/Berlin`.
+    ///
+    /// [Self::creation_time] has the UTC offset then in effect there. This
+    /// says which time zone that offset belongs to. As with the offset, it
+    /// is never the time zone of a computer which wrote the stream later.
+    ///
+    /// `None` if the computer which made the original recording could not
+    /// name its time zone, if the stream was made from a source which does
+    /// not store the name, and in streams saved before this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creation_time_zone: Option<String>,
 
     /// Optional camera name
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -278,11 +299,12 @@ pub struct H264Metadata {
 }
 
 impl H264Metadata {
-    pub fn new(writing_app: &str, creation_time: chrono::DateTime<chrono::FixedOffset>) -> Self {
+    pub fn new(writing_app: &str, creation_time: jiff::ZonedDateTime) -> Self {
         Self {
             version: H264_METADATA_VERSION.to_string(),
             writing_app: writing_app.to_string(),
             creation_time,
+            creation_time_zone: None,
             camera_name: None,
             gamma: None,
         }

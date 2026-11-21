@@ -168,14 +168,14 @@ where
         insert_precision_timestamp: bool,
     ) -> Result<()>
     where
-        TS1: Into<chrono::DateTime<chrono::Local>>,
-        TS2: Into<chrono::DateTime<chrono::Local>>,
+        TS1: Into<jiff::Timestamp>,
+        TS2: Into<jiff::Timestamp>,
     {
-        let timestamp: chrono::DateTime<chrono::Local> = timestamp.into();
-        let frame0_time: chrono::DateTime<chrono::Local> = frame0_time.into();
+        let timestamp: jiff::Timestamp = timestamp.into();
+        let frame0_time: jiff::Timestamp = frame0_time.into();
 
         let pts = timestamp - frame0_time;
-        let mp4_sample_start_time = dur2raw(&pts.to_std().unwrap());
+        let mp4_sample_start_time = dur2raw(&pts.try_into().unwrap());
         let precision_timestamp = insert_precision_timestamp.then_some(timestamp);
         // The sample duration is derived from consecutive presentation-time
         // deltas and no composition offset (ctts) is emitted, so this path
@@ -208,14 +208,14 @@ where
         width: u32,
         height: u32,
         decode_duration: std::time::Duration,
-        composition_offset: chrono::Duration,
+        composition_offset: jiff::SignedDuration,
         sei_timestamp: TS,
         insert_precision_timestamp: bool,
     ) -> Result<()>
     where
-        TS: Into<chrono::DateTime<chrono::Local>>,
+        TS: Into<jiff::Timestamp>,
     {
-        let sei_timestamp: chrono::DateTime<chrono::Local> = sei_timestamp.into();
+        let sei_timestamp: jiff::Timestamp = sei_timestamp.into();
         let explicit_duration = dur2raw(&decode_duration);
         let rendering_offset = composition_offset_to_raw(composition_offset);
         let precision_timestamp = insert_precision_timestamp.then_some(sei_timestamp);
@@ -226,7 +226,7 @@ where
             width,
             height,
             0,
-            chrono::Duration::zero(),
+            jiff::SignedDuration::ZERO,
             Some(explicit_duration),
             rendering_offset,
             precision_timestamp,
@@ -240,10 +240,10 @@ where
         width: u32,
         height: u32,
         mp4_sample_start_time: u64,
-        pts: chrono::Duration,
+        pts: jiff::SignedDuration,
         explicit_duration: Option<u64>,
         rendering_offset: i32,
-        precision_timestamp: Option<chrono::DateTime<chrono::Local>>,
+        precision_timestamp: Option<jiff::Timestamp>,
     ) -> Result<()> {
         let is_keyframe = parse_h264_is_idr_frame(data)?;
 
@@ -382,9 +382,9 @@ where
 
     pub fn write_dynamic<TS>(&mut self, frame: &DynamicFrame, timestamp: TS) -> Result<()>
     where
-        TS: Into<chrono::DateTime<chrono::Local>>,
+        TS: Into<jiff::Timestamp>,
     {
-        let timestamp: chrono::DateTime<chrono::Local> = timestamp.into();
+        let timestamp: jiff::Timestamp = timestamp.into();
         let inner = self.inner.take();
 
         match inner {
@@ -565,7 +565,7 @@ where
                 let inner = RecordingStateInner {
                     first_timestamp: timestamp,
                     previous_timestamp: timestamp,
-                    interval_for_limiting_fps: chrono::Duration::from_std(
+                    interval_for_limiting_fps: jiff::SignedDuration::try_from(
                         cfg.max_framerate.interval(),
                     )
                     .unwrap(),
@@ -587,7 +587,7 @@ where
             }
             Some(WriteState::Recording(mut state)) => {
                 let frame = if let Some(state_inner) = &mut state.inner {
-                    let interval = timestamp.signed_duration_since(state_inner.previous_timestamp);
+                    let interval = timestamp.duration_since(state_inner.previous_timestamp);
                     if interval >= state_inner.interval_for_limiting_fps {
                         let frame = frame
                             .roi(0, 0, state_inner.trim_width, state_inner.trim_height)
@@ -741,7 +741,7 @@ fn nv_outbuf_to_sample(outbuf: dynlink_nvidia_encode::api::LockedOutputBuffer) -
     let nals = h264_annexb_split(outbuf.mem()).collect();
 
     EbspNals {
-        pts: chrono::Duration::from_std(*outbuf.pts()).unwrap(),
+        pts: jiff::SignedDuration::try_from(*outbuf.pts()).unwrap(),
         mp4_sample_start_time: outbuf.output_time_stamp(),
         is_keyframe: outbuf.is_keyframe(),
         nals,
@@ -773,7 +773,7 @@ where
 fn write_dynamic_frame<T>(
     state: &mut RecordingState<'_, T>,
     raw_frame: &DynamicFrame,
-    timestamp: chrono::DateTime<chrono::Local>,
+    timestamp: jiff::Timestamp,
 ) -> Result<()>
 where
     T: std::io::Write + std::io::Seek,
@@ -788,7 +788,7 @@ where
             let is_keyframe = true;
 
             let pts = timestamp - encoder.first_timestamp;
-            let mp4_sample_start_time = dur2raw(&pts.to_std().unwrap());
+            let mp4_sample_start_time = dur2raw(&pts.try_into().unwrap());
 
             let sample = EbspNals {
                 pts,
@@ -823,7 +823,7 @@ where
             let nals = h264_annexb_split(&annex_b_data).collect();
 
             let pts = timestamp - encoder.first_timestamp;
-            let mp4_sample_start_time = dur2raw(&pts.to_std().unwrap());
+            let mp4_sample_start_time = dur2raw(&pts.try_into().unwrap());
 
             let sample = EbspNals {
                 pts,
@@ -887,8 +887,8 @@ where
                 dest_stride
             };
 
-            let elapsed = timestamp.signed_duration_since(state_inner.first_timestamp);
-            let pts = elapsed.to_std().unwrap();
+            let elapsed = timestamp.duration_since(state_inner.first_timestamp);
+            let pts: std::time::Duration = elapsed.try_into().unwrap();
 
             nv_encoder
                 .encoder
@@ -921,10 +921,10 @@ where
 
 struct RecordingStateInner {
     #[cfg_attr(not(feature = "nv-encode"), expect(unused))]
-    first_timestamp: chrono::DateTime<chrono::Local>,
-    previous_timestamp: chrono::DateTime<chrono::Local>,
+    first_timestamp: jiff::Timestamp,
+    previous_timestamp: jiff::Timestamp,
     /// limits the maximum framerate
-    interval_for_limiting_fps: chrono::Duration,
+    interval_for_limiting_fps: jiff::SignedDuration,
     trim_width: u32,
     trim_height: u32,
 }
@@ -932,11 +932,11 @@ struct RecordingStateInner {
 struct LessEncoderWrapper {
     encoder: less_avc_wrapper::WrappedLessEncoder,
     h264_parser: H264Parser,
-    first_timestamp: chrono::DateTime<chrono::Local>,
+    first_timestamp: jiff::Timestamp,
 }
 
 impl LessEncoderWrapper {
-    fn compute_local_timestamp(&self, sample: &EbspNals) -> chrono::DateTime<chrono::Local> {
+    fn compute_local_timestamp(&self, sample: &EbspNals) -> jiff::Timestamp {
         self.first_timestamp + sample.pts
     }
     fn inner_save_data<T>(
@@ -987,12 +987,12 @@ struct NvEncoder<'lib> {
     encoder: Rc<nvenc::Encoder<'lib>>,
     h264_parser: H264Parser,
     vram_queue: nvenc::Queue<IOBuffer<InputBuffer<'lib>, OutputBuffer<'lib>>>,
-    first_timestamp: chrono::DateTime<chrono::Local>,
+    first_timestamp: jiff::Timestamp,
 }
 
 #[cfg(feature = "nv-encode")]
 impl NvEncoder<'_> {
-    fn compute_local_timestamp(&self, sample: &EbspNals) -> chrono::DateTime<chrono::Local> {
+    fn compute_local_timestamp(&self, sample: &EbspNals) -> jiff::Timestamp {
         self.first_timestamp + sample.pts
     }
     fn inner_save_data<T>(
@@ -1080,12 +1080,12 @@ where
 struct OpenH264Encoder {
     encoder: openh264::encoder::Encoder,
     h264_parser: H264Parser,
-    first_timestamp: chrono::DateTime<chrono::Local>,
+    first_timestamp: jiff::Timestamp,
 }
 
 #[cfg(feature = "openh264")]
 impl OpenH264Encoder {
-    fn compute_local_timestamp(&self, sample: &EbspNals) -> chrono::DateTime<chrono::Local> {
+    fn compute_local_timestamp(&self, sample: &EbspNals) -> jiff::Timestamp {
         self.first_timestamp + sample.pts
     }
     fn inner_save_data<T>(
@@ -1205,7 +1205,7 @@ impl H264Parser {
     fn push_nals(
         &mut self,
         nals: EbspNals,
-        mut precision_timestamp: Option<chrono::DateTime<chrono::Local>>,
+        mut precision_timestamp: Option<jiff::Timestamp>,
         explicit_duration: Option<u64>,
         rendering_offset: i32,
     ) {
@@ -1222,9 +1222,16 @@ impl H264Parser {
 
             if let Some(h264_metadata) = &self.h264_metadata {
                 // Update the `creation_time` field of the metadata with the
-                // timestamp of the first frame.
+                // timestamp of the first frame. This keeps the UTC offset
+                // (and so agrees with the time zone name) which the metadata
+                // was given: that of the original recording. This file may
+                // be written from that later and elsewhere, when converting
+                // or repairing, and this computer's time zone is not it.
                 let h264_metadata_updated = if let Some(ts) = precision_timestamp {
-                    let creation_time = ts.into();
+                    let creation_time = strand_datetime_conversion::with_offset(
+                        &ts,
+                        h264_metadata.creation_time.offset(),
+                    );
                     H264Metadata {
                         creation_time,
                         ..h264_metadata.clone()
@@ -1283,7 +1290,7 @@ impl H264Parser {
                         rbsp_msg[0] = 0x06; // code 6 - SEI
                         rbsp_msg[1] = 0x05; // header type: UserDataUnregistered
                         rbsp_msg[2] = 28; // size
-                        timestamp_to_sei_payload(ts.into(), &mut rbsp_msg[3..31]);
+                        timestamp_to_sei_payload(ts, &mut rbsp_msg[3..31]);
                         rbsp_msg[31] = 0x80; // rbsp_trailing_bits
 
                         // Create new NAL unit for precision timestamp. In
@@ -1446,7 +1453,7 @@ fn parsed_to_mp4_sample(orig: ParsedH264Frame) -> mp4::Mp4Sample {
 /// Stored neither in AnnexB nor AVCC format, just as buffers of encapsulated
 /// bytes. A single MP4 sample can be composed of multiple such H264 NAL units.
 struct EbspNals {
-    pts: chrono::Duration,
+    pts: jiff::SignedDuration,
     /// in units of `movie_timescale`
     mp4_sample_start_time: u64,
     is_keyframe: bool,
@@ -1594,14 +1601,14 @@ fn raw2dur(raw: u64) -> std::time::Duration {
 
 /// Convert a (possibly negative) composition time offset into raw
 /// `MOVIE_TIMESCALE` units for the `ctts` box.
-fn composition_offset_to_raw(offset: chrono::Duration) -> i32 {
-    let nanos = offset.num_nanoseconds().unwrap_or(0) as i128;
+fn composition_offset_to_raw(offset: jiff::SignedDuration) -> i32 {
+    let nanos = offset.as_nanos();
     ((nanos * MOVIE_TIMESCALE as i128) / 1_000_000_000i128) as i32
 }
 
-fn timestamp_to_sei_payload(timestamp: chrono::DateTime<chrono::Utc>, payload: &mut [u8]) {
+fn timestamp_to_sei_payload(timestamp: jiff::Timestamp, payload: &mut [u8]) {
     assert_eq!(payload.len(), 28);
-    let precision_time_stamp = timestamp.timestamp_micros();
+    let precision_time_stamp: i64 = timestamp.as_microsecond();
 
     let precision_time_stamp_bytes: [u8; 8] = precision_time_stamp.to_be_bytes();
 
@@ -1732,7 +1739,6 @@ mod tests {
     use std::io::{Cursor, Seek, SeekFrom, Write};
     use std::rc::Rc;
 
-    use chrono::TimeDelta;
     use frame_source::H264EncodingVariant;
     use strand_cam_remote_control::{Mp4Codec, Mp4RecordingConfig};
 
@@ -1785,7 +1791,7 @@ mod tests {
             Some(vec![0x68, 0xce, 0x0f, 0xc8]),
         );
 
-        let start = chrono::DateTime::<chrono::Local>::from(std::time::SystemTime::UNIX_EPOCH);
+        let start = jiff::Timestamp::UNIX_EPOCH;
         writer
             .write_h264_buf(
                 &H264EncodingVariant::RawEbsp(vec![vec![0x65, 0x88]]),
@@ -1803,7 +1809,7 @@ mod tests {
                 &H264EncodingVariant::RawEbsp(vec![vec![0x41, 0x9a]]),
                 16,
                 16,
-                start + TimeDelta::seconds(1),
+                start + jiff::SignedDuration::from_secs(1),
                 start,
                 false,
             )

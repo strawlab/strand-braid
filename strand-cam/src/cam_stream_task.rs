@@ -113,7 +113,7 @@ pub(crate) async fn run_cam_stream_task(
                             match &*state {
                                 FrameProcessingErrorState::IgnoreAll => {}
                                 FrameProcessingErrorState::IgnoreUntil(ignore_until) => {
-                                    let now = chrono::Utc::now();
+                                    let now = jiff::Timestamp::now();
                                     if now >= *ignore_until {
                                         tracker.had_frame_processing_error = true;
                                         *state = FrameProcessingErrorState::NotifyAll;

@@ -162,7 +162,6 @@ bytes = "1.11.1"
 cam-geom = { version = "0.17", features = ["serde-serialize"] }
 camino = "1.2"
 cast = { version = "0.3", features = ["std"] }
-chrono = { version = "0.4.42", features = ["serde"] }
 clap = { version = "4.5", features = ["derive", "env", "string"] }
 console_error_panic_hook = "0.1"
 cookie = "0.18.0"
@@ -198,7 +197,6 @@ hyper-util = { version = "0.1.4", features = [
     "server-auto",
     "tokio",
 ] }
-iana-time-zone = "0.1.44"
 if-addrs = "0.11.0"
 image = { version = "0.25.6", default-features = false, features = [
     "bmp",
@@ -209,6 +207,7 @@ image = { version = "0.25.6", default-features = false, features = [
 include_dir = "0.7.3"
 indicatif = "0.17.1"
 itertools = "0.14"
+jiff = { version = "1.0.1", features = ["serde", "js"] }
 js-sys = "0.3.77"
 json-lines = { version = "0.1.0", features = ["codec"] }
 less-avc = "0.1.4"

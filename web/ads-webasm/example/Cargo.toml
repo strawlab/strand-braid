@@ -9,7 +9,7 @@ description = "example usage of yew components used in Strand Camera and Braid"
 [dependencies]
 wasm-bindgen.workspace = true
 js-sys.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 yew.workspace = true
 serde.workspace = true
 serde_yaml.workspace = true

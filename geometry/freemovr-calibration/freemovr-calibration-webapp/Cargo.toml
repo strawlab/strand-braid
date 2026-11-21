@@ -27,7 +27,8 @@ web-sys = { workspace = true, features = [
 tracing.workspace = true
 wasm-logger.workspace = true
 serde.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 ads-webasm = { workspace = true, features = ["obj", "csv-widget"] }
+strand-datetime-conversion.workspace = true
 
 freemovr-calibration = { path = ".." }

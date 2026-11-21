@@ -52,6 +52,77 @@ async fn test_run_end_to_end() {
     output_dir.close().unwrap();
 }
 
+/// Convert the test data, with `created_at_time_zone` in its header if given,
+/// and return the metadata of the resulting .braidz file.
+async fn convert_with_time_zone(time_zone: Option<&str>) -> braidz_types::BraidMetadata {
+    const INPUT_CSV: &str = include_str!("data/flytrax20191122_103500.csv");
+    const CREATED_AT: &str = "# created_at: \"2019-11-22T10:35:00.878344154+01:00\"\n";
+    assert!(INPUT_CSV.contains(CREATED_AT));
+    let input_csv = match time_zone {
+        Some(time_zone) => INPUT_CSV.replace(
+            CREATED_AT,
+            &format!("{CREATED_AT}# created_at_time_zone: {time_zone}\n"),
+        ),
+        None => INPUT_CSV.to_string(),
+    };
+
+    let braid_csv_temp_dir = tempfile::Builder::new().tempdir().unwrap();
+    let dest_dir = camino::Utf8Path::from_path(braid_csv_temp_dir.path()).unwrap();
+    let output_dir = tempfile::Builder::new().tempdir().unwrap();
+    let output_braidz =
+        camino::Utf8PathBuf::from_path_buf(output_dir.as_ref().join("out.braidz")).unwrap();
+
+    parse_configs_and_run(
+        input_csv.as_bytes(),
+        dest_dir,
+        None,
+        &output_braidz,
+        "tests/data/cal1.toml",
+        Some(include_str!("data/tracking.toml")),
+        &[],
+        true,
+        None,
+        braid_offline::KalmanizeOptions::default(),
+        None,
+    )
+    .await
+    .unwrap();
+
+    let reader = zip_or_dir::ZipDirArchive::auto_from_path(output_braidz).unwrap();
+    let parsed = braidz_parser::braidz_parse(reader).unwrap();
+    let metadata = parsed.metadata.clone();
+
+    braid_csv_temp_dir.close().unwrap();
+    output_dir.close().unwrap();
+    metadata
+}
+
+/// The time zone name in the header of a flytrax CSV file is carried to the
+/// .braidz file, along with the UTC offset which was always carried.
+#[test(tokio::test)]
+async fn test_time_zone_is_carried_to_braidz() {
+    let metadata = convert_with_time_zone(Some("Europe/Berlin")).await;
+    let recording_time = metadata.original_recording_time.unwrap();
+    assert_eq!(
+        strand_datetime_conversion::to_rfc3339(&recording_time),
+        "2019-11-22T10:35:00.878344154+01:00"
+    );
+    assert_eq!(
+        metadata.original_recording_time_zone.as_deref(),
+        Some("Europe/Berlin")
+    );
+}
+
+/// A flytrax CSV file from before the time zone name was saved gives a .braidz
+/// file without one.
+#[test(tokio::test)]
+async fn test_no_time_zone_without_header_entry() {
+    let metadata = convert_with_time_zone(None).await;
+    let recording_time = metadata.original_recording_time.unwrap();
+    assert_eq!(recording_time.offset().seconds(), 3600);
+    assert_eq!(metadata.original_recording_time_zone, None);
+}
+
 #[test(tokio::test)]
 async fn test_z_values_zero() {
     const INPUT_CSV: &str = include_str!("data/flytrax20191122_103500.csv");

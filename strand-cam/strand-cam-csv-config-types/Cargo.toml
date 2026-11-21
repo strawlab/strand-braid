@@ -7,9 +7,10 @@ license = "MIT OR Apache-2.0"
 description = "support YAML frontmatter in .csv files saved by Strand Camera"
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 eyre.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_yaml.workspace = true
+strand-datetime-conversion.workspace = true
 
 flydra-feature-detector-types.workspace = true

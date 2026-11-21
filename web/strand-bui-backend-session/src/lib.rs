@@ -453,15 +453,13 @@ fn test_serialized_cookie_store() {
 
     // Load CookieStore from json like we have previously saved to disk.
     let serialized_json1 = r#"[{"raw_cookie":"abc=def; Expires="#;
-    let expires = chrono::Utc::now()
-        .checked_add_signed(chrono::Duration::days(365))
-        .unwrap();
-    let expires_str1 = expires.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+    let expires = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(365 * 24);
+    let expires_str1 = expires.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
     // e.g. "Thu, 20 Nov 2025 12:19:29 GMT"
     let serialized_json2 =
         r#"","path":["/",false],"domain":{"HostOnly":"127.0.0.1"},"expires":{"AtUtc":""#;
     // e.g. "2025-11-20T12:19:29Z"
-    let expires_str2 = expires.format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let expires_str2 = expires.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
     let serialized_json3 = r#""}}]"#;
     let serialized_json = format!(
         "{}{}{}{}{}",

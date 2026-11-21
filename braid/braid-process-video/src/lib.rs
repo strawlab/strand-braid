@@ -3,7 +3,6 @@
 
 use std::{collections::BTreeMap, io::Write};
 
-use chrono::{DateTime, FixedOffset, TimeDelta};
 use eyre::{self as anyhow, Result, WrapErr};
 use flydra_mvg::FlydraMultiCameraSystem;
 use frame_source::{FrameData, FrameDataSource};
@@ -59,7 +58,7 @@ pub(crate) const DEFAULT_REPROJECTED_STYLE: &str = "fill: none; stroke: white; s
 
 #[derive(Debug)]
 pub(crate) struct OutTimepointPerCamera {
-    timestamp: DateTime<FixedOffset>,
+    timestamp: jiff::ZonedDateTime,
     /// Camera image from MP4, MKV, or FMF file (if available).
     image: Option<DynamicFrameOwned>,
     /// Braidz data. Empty if no braidz data available.
@@ -68,7 +67,7 @@ pub(crate) struct OutTimepointPerCamera {
 
 impl OutTimepointPerCamera {
     pub(crate) fn new(
-        timestamp: DateTime<FixedOffset>,
+        timestamp: jiff::ZonedDateTime,
         image: Option<DynamicFrameOwned>,
         this_cam_this_frame: Vec<Data2dDistortedRow>,
     ) -> Self {
@@ -83,7 +82,7 @@ impl OutTimepointPerCamera {
 /// An ordered `Vec` with one entry per camera.
 #[derive(Debug)]
 pub(crate) struct SyncedPictures {
-    pub(crate) timestamp: DateTime<FixedOffset>,
+    pub(crate) timestamp: jiff::ZonedDateTime,
     pub(crate) camera_pictures: Vec<OutTimepointPerCamera>,
     /// If a braidz file was used as synchronization source, more data is
     /// available.
@@ -145,9 +144,9 @@ pub(crate) struct BraidzFrameInfo {
 
 /// advance the iterators in `readers` so that they are all start around `approx_start_time`.
 fn synchronize_readers_from(
-    approx_start_time: DateTime<FixedOffset>,
+    approx_start_time: jiff::ZonedDateTime,
     readers: &mut [Peek2<Box<dyn Iterator<Item = frame_source::Result<FrameData>>>>],
-    frame0_times: &[chrono::DateTime<chrono::FixedOffset>],
+    frame0_times: &[jiff::ZonedDateTime],
 ) {
     // Advance each reader until upcoming frame is not before the start time.
     for (reader, frame0_time) in readers.iter_mut().zip(frame0_times) {
@@ -161,7 +160,7 @@ fn synchronize_readers_from(
             .unwrap()
             .timestamp()
             .unwrap_duration();
-        let p1_pts_chrono = *frame0_time + TimeDelta::from_std(p1_pts).unwrap();
+        let p1_pts_dt = frame0_time + jiff::SignedDuration::try_from(p1_pts).unwrap();
         let p2_pts = reader
             .peek2()
             .unwrap()
@@ -169,17 +168,17 @@ fn synchronize_readers_from(
             .unwrap()
             .timestamp()
             .unwrap_duration();
-        let p2_pts_chrono = *frame0_time + TimeDelta::from_std(p2_pts).unwrap();
-        let mut p1_delta = (p1_pts_chrono - approx_start_time)
-            .num_nanoseconds()
-            .unwrap()
+        let p2_pts_dt = frame0_time + jiff::SignedDuration::try_from(p2_pts).unwrap();
+        let mut p1_delta = p1_pts_dt
+            .duration_since(&approx_start_time)
+            .as_nanos()
             .abs();
 
-        tracing::debug!("  p1_pts_chrono: {}", p1_pts_chrono);
-        tracing::debug!("  p2_pts_chrono: {}", p2_pts_chrono);
+        tracing::debug!("  p1_pts_dt: {}", p1_pts_dt);
+        tracing::debug!("  p2_pts_dt: {}", p2_pts_dt);
         tracing::debug!("  p1_delta: {}", p1_delta);
 
-        if p1_pts_chrono >= approx_start_time {
+        if p1_pts_dt >= approx_start_time {
             // First frame is already after the start time, use it unconditionally.
             continue;
         } else {
@@ -187,13 +186,13 @@ fn synchronize_readers_from(
                 // Get information for second frame
                 if let Some(p2_frame) = reader.peek2() {
                     let p2_pts = p2_frame.as_ref().unwrap().timestamp().unwrap_duration();
-                    let p2_pts_chrono = *frame0_time + TimeDelta::from_std(p2_pts).unwrap();
-                    let p2_delta = (p2_pts_chrono - approx_start_time)
-                        .num_nanoseconds()
-                        .unwrap()
+                    let p2_pts_dt = frame0_time + jiff::SignedDuration::try_from(p2_pts).unwrap();
+                    let p2_delta = p2_pts_dt
+                        .duration_since(&approx_start_time)
+                        .as_nanos()
                         .abs();
 
-                    if p2_pts_chrono >= approx_start_time {
+                    if p2_pts_dt >= approx_start_time {
                         // Second frame is after start time. Use closest match.
                         if p1_delta <= p2_delta {
                             // p1 frame is closet to start frame.
@@ -295,13 +294,13 @@ impl PerCamRender {
         }
     }
 
-    fn new_render_data(&self, pts_chrono: DateTime<FixedOffset>) -> PerCamRenderFrame<'_> {
+    fn new_render_data(&self, pts_dt: jiff::ZonedDateTime) -> PerCamRenderFrame<'_> {
         PerCamRenderFrame {
             p: self,
             png_buf: None,
             points: vec![],
             reprojected_points: vec![],
-            pts_chrono,
+            pts_dt,
         }
     }
 }
@@ -311,7 +310,7 @@ pub(crate) struct PerCamRenderFrame<'a> {
     pub(crate) png_buf: Option<Vec<u8>>,
     pub(crate) points: Vec<(NotNan<f64>, NotNan<f64>)>,
     pub(crate) reprojected_points: Vec<(NotNan<f64>, NotNan<f64>)>,
-    pub(crate) pts_chrono: DateTime<FixedOffset>,
+    pub(crate) pts_dt: jiff::ZonedDateTime,
 }
 
 impl PerCamRenderFrame<'_> {
@@ -383,9 +382,11 @@ impl CameraIdentifier {
             CameraIdentifier::BraidzOnly(b) => b.cam_id_str.clone(),
         }
     }
-    fn frame0_time(&self) -> chrono::DateTime<chrono::FixedOffset> {
+    fn frame0_time(&self) -> jiff::ZonedDateTime {
         match self {
-            CameraIdentifier::MovieOnly(m) | CameraIdentifier::Both((m, _)) => m.frame0_time,
+            CameraIdentifier::MovieOnly(m) | CameraIdentifier::Both((m, _)) => {
+                m.frame0_time.clone()
+            }
             CameraIdentifier::BraidzOnly(_b) => {
                 todo!()
             }
@@ -409,7 +410,7 @@ struct MovieCamId {
     title: Option<String>,
     /// Camera name extracted from filename
     cam_from_filename: Option<String>,
-    frame0_time: chrono::DateTime<chrono::FixedOffset>,
+    frame0_time: jiff::ZonedDateTime,
 }
 
 impl PartialEq for MovieCamId {
@@ -536,10 +537,10 @@ pub async fn run_config(
             })?;
 
             let frame0_time = if !cfg.disable_local_time {
-                // convert to local timezone
-                let frame0_local: DateTime<chrono::Local> = frame0_time.into();
-                // convert back to fixed offset
-                frame0_local.into()
+                // convert to the UTC offset of the local timezone
+                strand_datetime_conversion::fixed_offset(&strand_datetime_conversion::to_local(
+                    &frame0_time,
+                ))
             } else {
                 frame0_time
             };
@@ -713,12 +714,12 @@ pub async fn run_config(
             .map(|s| s.take_reader().unwrap())
             .collect();
 
-        let frame0_times: Vec<chrono::DateTime<chrono::FixedOffset>> =
+        let frame0_times: Vec<jiff::ZonedDateTime> =
             sources.iter().map(|s| s.cam_id.frame0_time()).collect();
 
         // Determine which video started last and what time was the last start time.
         // This time is where we will start from.
-        let approx_start_time: Option<DateTime<_>> = frame0_times.iter().max().copied();
+        let approx_start_time: Option<jiff::ZonedDateTime> = frame0_times.iter().max().cloned();
 
         if let Some(approx_start_time) = &approx_start_time {
             tracing::info!("start time determined from videos: {}", approx_start_time);
@@ -726,25 +727,25 @@ pub async fn run_config(
 
         let frame_duration = cfg
             .frame_duration_microsecs
-            .map(|x| chrono::Duration::from_std(std::time::Duration::from_micros(x)).unwrap())
+            .map(|x| jiff::SignedDuration::try_from(std::time::Duration::from_micros(x)).unwrap())
             .unwrap_or_else(|| {
                 // Take average framerate of all cameras.
                 let avg_fps = framerates.iter().sum::<f64>() / framerates.len() as f64;
                 let dt = 1.0 / avg_fps;
-                chrono::TimeDelta::from_std(std::time::Duration::from_secs_f64(dt)).unwrap()
+                jiff::SignedDuration::try_from(std::time::Duration::from_secs_f64(dt)).unwrap()
             });
         tracing::debug!(
             "frame_duration: {} microseconds",
-            frame_duration.num_microseconds().unwrap()
+            frame_duration.as_micros() as i64
         );
 
         let sync_threshold = cfg
             .sync_threshold_microseconds
-            .map(|x| chrono::TimeDelta::from_std(std::time::Duration::from_micros(x)).unwrap())
+            .map(|x| jiff::SignedDuration::try_from(std::time::Duration::from_micros(x)).unwrap())
             .unwrap_or(frame_duration / 2);
         tracing::debug!(
             "sync_threshold: {} microseconds",
-            sync_threshold.num_microseconds().unwrap()
+            sync_threshold.as_micros() as i64
         );
 
         if let Some(archive) = braid_archive {
@@ -935,7 +936,9 @@ fn gather_frame_data<'a>(
 
         // Copy the default information for this camera and then we will
         // start adding information relevant for this frame in time.
-        let mut cam_render_data = source.per_cam_render.new_render_data(per_cam.timestamp);
+        let mut cam_render_data = source
+            .per_cam_render
+            .new_render_data(per_cam.timestamp.clone());
 
         match &cfg.processing_config.feature_detection_method {
             FeatureDetectionMethod::CopyExisting => {
@@ -1005,7 +1008,7 @@ fn gather_frame_data<'a>(
 
                     let timing_info = flydra_feature_detector::TimingInfo::minimal(
                         out_fno,
-                        per_cam.timestamp.into(),
+                        per_cam.timestamp.timestamp(),
                     );
                     let (detections, _) = entry.process_new_frame(
                         &dyn_mono8,
@@ -1026,7 +1029,7 @@ fn gather_frame_data<'a>(
             cam_render_data.set_original_image(&pic.borrow())?;
         }
 
-        cam_render_data.pts_chrono = per_cam.timestamp;
+        cam_render_data.pts_dt = per_cam.timestamp.clone();
 
         cam_render_data
             .reprojected_points

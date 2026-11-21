@@ -8,7 +8,7 @@ description = "read and write .ufmf (Uncompressed Fly Movie Format) video files"
 
 [dependencies]
 byteorder.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 thiserror.workspace = true
 structure = "0.1.2"
 cast.workspace = true

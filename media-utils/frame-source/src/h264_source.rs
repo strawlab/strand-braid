@@ -6,7 +6,6 @@ use std::{
     path::Path,
 };
 
-use chrono::{DateTime, FixedOffset, Utc};
 use h264_reader::{
     Context as H264ParsingContext,
     nal::{
@@ -32,7 +31,7 @@ use crate::{
 
 struct SrtData {
     stanzas: Vec<Stanza>,
-    frame0_time: DateTime<FixedOffset>,
+    frame0_time: jiff::ZonedDateTime,
     idx: usize,
     /// Line at which the SRT file's parse stopped early (see
     /// [`srt_reader::SrtParseOutcome::truncated_at_line`]), if that's why
@@ -62,7 +61,8 @@ pub struct SrtTruncation {
 
 #[derive(serde::Deserialize)]
 struct SrtMsg {
-    timestamp: DateTime<chrono::FixedOffset>,
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    timestamp: jiff::ZonedDateTime,
 }
 
 impl SrtData {
@@ -70,7 +70,7 @@ impl SrtData {
     ///
     /// Only stanzas whose payload already parsed cleanly are retained when the
     /// [`SrtData`] is built, so this cannot fail for them.
-    fn parse_time(stanza: &Stanza) -> DateTime<FixedOffset> {
+    fn parse_time(stanza: &Stanza) -> jiff::ZonedDateTime {
         let msg: SrtMsg = serde_json::from_str(&stanza.lines).unwrap();
         msg.timestamp
     }
@@ -78,7 +78,7 @@ impl SrtData {
         let stanza = &self.stanzas[self.idx];
         self.idx += 1;
         let tnow = Self::parse_time(stanza);
-        Ok(tnow.signed_duration_since(self.frame0_time).to_std()?)
+        Ok(tnow.duration_since(&self.frame0_time).try_into()?)
     }
     /// Capture time (relative to frame0) for stanza `idx`, where `idx` is the
     /// frame's presentation (display) rank. Frames are handed to us in decode
@@ -88,10 +88,10 @@ impl SrtData {
     fn time_at(&self, idx: usize) -> Result<std::time::Duration> {
         let stanza = &self.stanzas[idx];
         let tnow = Self::parse_time(stanza);
-        Ok(tnow.signed_duration_since(self.frame0_time).to_std()?)
+        Ok(tnow.duration_since(&self.frame0_time).try_into()?)
     }
-    fn frame0_time(&self) -> DateTime<FixedOffset> {
-        self.frame0_time
+    fn frame0_time(&self) -> jiff::ZonedDateTime {
+        self.frame0_time.clone()
     }
 }
 
@@ -105,7 +105,7 @@ pub struct Mp4SampleTiming {
     pub decode_duration: std::time::Duration,
     /// The sample's composition time offset (ctts); `presentation = decode +
     /// composition_offset`. Non-zero for reordered streams.
-    pub composition_offset: chrono::Duration,
+    pub composition_offset: jiff::SignedDuration,
 }
 
 pub trait H264Preparser {
@@ -173,7 +173,7 @@ pub struct H264Source<H: SeekableH264Source> {
     mp4_pts: Option<Vec<std::time::Duration>>,
     frame_time_info: Vec<FrameTimeInfo>,
     pub h264_metadata: Option<H264Metadata>,
-    frame0_precision_time: Option<chrono::DateTime<chrono::FixedOffset>>,
+    frame0_precision_time: Option<jiff::ZonedDateTime>,
     frame0_frameinfo: Option<FrameInfo>,
     width: u32,
     height: u32,
@@ -279,7 +279,7 @@ pub struct FrameTimeInfo {
     /// returned by [SeekableH264Source::nal_boundaries]. In the case of MP4
     /// files, each index corresponds to multiple NAL units.
     nal_location_index: usize,
-    precise_timestamp: Option<DateTime<Utc>>,
+    precise_timestamp: Option<jiff::Timestamp>,
     frameinfo: Option<FrameInfo>,
     /// Picture order count reconstructed from the bitstream, when available.
     /// `None` if the POC could not be determined (e.g. `pic_order_cnt_type 1`).
@@ -303,19 +303,19 @@ impl<H: SeekableH264Source> FrameDataSource for H264Source<H> {
     fn gamma(&self) -> Option<f32> {
         self.h264_metadata.as_ref().and_then(|x| x.gamma)
     }
-    fn frame0_time(&self) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    fn frame0_time(&self) -> Option<jiff::ZonedDateTime> {
         match &self.timestamp_source {
             Some(TimestampSource::BestGuess) => unreachable!(),
             Some(TimestampSource::FixedFramerate) => {
                 if let Some(t) = &self.frame0_precision_time {
-                    Some(*t)
+                    Some(t.clone())
                 } else {
-                    self.frame0_frameinfo.as_ref().map(|fi| fi.recv.into())
+                    self.frame0_frameinfo.as_ref().map(|fi| ntp_to_utc(fi.recv))
                 }
             }
-            Some(TimestampSource::MispMicrosectime) => self.frame0_precision_time,
+            Some(TimestampSource::MispMicrosectime) => self.frame0_precision_time.clone(),
             Some(TimestampSource::FrameInfoRecvTime) | Some(TimestampSource::FrameInfoRtp) => {
-                Some(self.frame0_frameinfo.as_ref().unwrap().recv.into())
+                Some(ntp_to_utc(self.frame0_frameinfo.as_ref().unwrap().recv))
             }
             Some(TimestampSource::Mp4Pts) | None => None,
             Some(TimestampSource::SrtFile) => self.srt_data.as_ref().map(|x| x.frame0_time()),
@@ -595,11 +595,11 @@ where
 
         let (width, height) = widthheight.ok_or_else(|| crate::Error::ExpectedSpsNotFound)?;
 
-        let timezone = tz_offset.unwrap_or_else(|| chrono::FixedOffset::east_opt(0).unwrap());
+        let timezone = tz_offset.unwrap_or(jiff::tz::Offset::UTC);
 
         let frame0_precision_time = frame0_precision_time
             .as_ref()
-            .map(|dt| dt.with_timezone(&timezone));
+            .map(|dt| strand_datetime_conversion::with_offset(dt, timezone));
 
         let (timestamp_source, has_timestamps) = match timestamp_source {
             crate::TimestampSource::BestGuess => {
@@ -889,7 +889,7 @@ where
             None => {
                 if timing
                     .iter()
-                    .any(|t| t.composition_offset != chrono::Duration::zero())
+                    .any(|t| t.composition_offset != jiff::SignedDuration::ZERO)
                 {
                     return Err(Error::H264TimestampError(
                         "the source is reordered (non-zero ctts) but its presentation \
@@ -911,7 +911,8 @@ where
             // duration can only be the estimated cadence.
             let duration_ns = if j + 1 < n { p[j + 1] - p[j] } else { rate_ns };
             timing[j].decode_duration = std::time::Duration::from_nanos(duration_ns as u64);
-            timing[j].composition_offset = chrono::Duration::nanoseconds(p[rank[j]] + shift - p[j]);
+            timing[j].composition_offset =
+                jiff::SignedDuration::from_nanos(p[rank[j]] + shift - p[j]);
         }
 
         // Keep the presentation timestamps consistent with the timing just
@@ -985,14 +986,13 @@ fn calc_avg_fps(fti: &[FrameTimeInfo]) -> Option<f64> {
     if let Some(t0) = fti[0].precise_timestamp {
         // prefer precise_timestamps
         let tend = fti[fti.len() - 1].precise_timestamp.unwrap();
-        let secs = (tend - t0).to_std().unwrap().as_secs_f64();
+        let secs = (tend - t0).as_secs_f64();
         Some(frames / secs)
     } else if let Some(fi) = &fti[0].frameinfo {
         // else use FrameInfo
-        let t0: chrono::DateTime<chrono::Utc> = fi.recv.into();
-        let tend: chrono::DateTime<chrono::Utc> =
-            fti[fti.len() - 1].frameinfo.as_ref().unwrap().recv.into();
-        let secs = (tend - t0).to_std().unwrap().as_secs_f64();
+        let t0: jiff::Timestamp = fi.recv.into();
+        let tend: jiff::Timestamp = fti[fti.len() - 1].frameinfo.as_ref().unwrap().recv.into();
+        let secs = (tend - t0).as_secs_f64();
         Some(frames / secs)
     } else {
         // final resort
@@ -1002,10 +1002,10 @@ fn calc_avg_fps(fti: &[FrameTimeInfo]) -> Option<f64> {
 
 struct TimingData {
     frame_time_info: Vec<FrameTimeInfo>,
-    frame0_precision_time: Option<DateTime<Utc>>,
+    frame0_precision_time: Option<jiff::Timestamp>,
     frame0_frameinfo: Option<FrameInfo>,
     h264_metadata: Option<H264Metadata>,
-    tz_offset: Option<FixedOffset>,
+    tz_offset: Option<jiff::tz::Offset>,
 }
 
 fn load_timing_data<H>(
@@ -1122,7 +1122,7 @@ where
                                                 }
 
                                                 tracing::debug!("Found H264_METADATA_UUID: {md:?}");
-                                                tz_offset = Some(*md.creation_time.offset());
+                                                tz_offset = Some(md.creation_time.offset());
                                                 h264_metadata = Some(md);
                                             }
                                             X264_UUID => {
@@ -1356,17 +1356,16 @@ impl<H: SeekableH264Source> RawH264Iter<'_, H> {
                 Timestamp::Duration(
                     nti.precise_timestamp
                         .unwrap()
-                        .signed_duration_since(*f0)
-                        .to_std()
+                        .duration_since(f0.timestamp())
+                        .try_into()
                         .unwrap(),
                 )
             }
             Some(TimestampSource::FrameInfoRecvTime) => {
                 let t0 = self.parent.frame0_frameinfo.as_ref().unwrap().recv;
-                let t0: chrono::DateTime<chrono::Utc> = t0.into();
-                let this_frame: chrono::DateTime<chrono::Utc> =
-                    nti.frameinfo.as_ref().unwrap().recv.into();
-                Timestamp::Duration(this_frame.signed_duration_since(t0).to_std().unwrap())
+                let t0: jiff::Timestamp = t0.into();
+                let this_frame: jiff::Timestamp = nti.frameinfo.as_ref().unwrap().recv.into();
+                Timestamp::Duration(this_frame.duration_since(t0).try_into().unwrap())
             }
             Some(TimestampSource::FrameInfoRtp) => {
                 let fi0 = self.parent.frame0_frameinfo.as_ref().unwrap();
@@ -1848,7 +1847,12 @@ impl<'a> UserDataUnregistered<'a> {
     }
 }
 
-pub(crate) fn parse_precision_time(payload: &[u8]) -> Result<chrono::DateTime<chrono::Utc>> {
+/// The instant `ntp`, with a UTC offset of zero.
+fn ntp_to_utc(ntp: crate::ntp_timestamp::NtpTimestamp) -> jiff::ZonedDateTime {
+    strand_datetime_conversion::with_offset(&jiff::Timestamp::from(ntp), jiff::tz::Offset::UTC)
+}
+
+pub(crate) fn parse_precision_time(payload: &[u8]) -> Result<jiff::Timestamp> {
     if payload.len() != 12 {
         return Err(Error::UnexpectedPayloadLength);
     }
@@ -1876,16 +1880,9 @@ pub(crate) fn parse_precision_time(payload: &[u8]) -> Result<chrono::DateTime<ch
     precision_time_stamp_bytes[4..6].copy_from_slice(&payload[7..9]);
     precision_time_stamp_bytes[6..8].copy_from_slice(&payload[10..12]);
     let precision_time_stamp: i64 = i64::from_be_bytes(precision_time_stamp_bytes);
-    let dur = chrono::Duration::microseconds(precision_time_stamp);
+    let dur = jiff::SignedDuration::from_micros(precision_time_stamp);
 
-    let epoch_start = chrono::NaiveDate::from_ymd_opt(1970, 1, 1)
-        .unwrap()
-        .and_hms_micro_opt(0, 0, 0, 0)
-        .unwrap()
-        .and_local_timezone(chrono::Utc)
-        .unwrap();
-
-    Ok(epoch_start + dur)
+    Ok(jiff::Timestamp::UNIX_EPOCH + dur)
 }
 
 /// Copy raw headerless EBSP NAL units to Annex B

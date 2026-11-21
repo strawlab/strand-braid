@@ -11,8 +11,9 @@ clap.workspace = true
 glob.workspace = true
 tracing.workspace = true
 image.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 camino.workspace = true
+strand-datetime-conversion.workspace = true
 
 env-tracing-logger.workspace = true
 strand-cam-storetype.workspace = true

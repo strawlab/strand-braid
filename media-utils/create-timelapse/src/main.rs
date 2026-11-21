@@ -126,8 +126,8 @@ impl<'a> frame_source::h264_source::H264Preparser for MyPreParser<'a> {
                 bufs.push(image.0);
                 let (w, h) = self.pixel_dimensions.as_ref().unwrap();
                 // timestamps only used to calculate PTS, not absolute time
-                let frame0_time = chrono::DateTime::from_timestamp(0, 0).unwrap();
-                let pts = chrono::TimeDelta::from_std(std::time::Duration::from_secs_f64(
+                let frame0_time = jiff::Timestamp::new(0, 0).unwrap();
+                let pts = jiff::SignedDuration::try_from(std::time::Duration::from_secs_f64(
                     self.dt * self.n_saved as f64,
                 ))?;
                 let timestamp = frame0_time + pts;

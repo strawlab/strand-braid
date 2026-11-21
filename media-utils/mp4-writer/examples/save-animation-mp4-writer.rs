@@ -30,7 +30,7 @@ fn main() -> eyre::Result<()> {
     let cli = Cli::parse();
 
     // 1970-01-01 01:00:00 UTC
-    let start = chrono::DateTime::from_timestamp(60 * 60, 0).unwrap();
+    let start = jiff::Timestamp::new(60 * 60, 0).unwrap();
 
     let image = image::load_from_memory(&include_bytes!("bee.jpg")[..])?;
     let rgb = convert_image::image_to_rgb8(image)?;
@@ -95,7 +95,7 @@ fn main() -> eyre::Result<()> {
                 };
 
                 let dt_msec = 5;
-                let sample_duration = chrono::Duration::try_milliseconds(dt_msec).unwrap();
+                let sample_duration = jiff::SignedDuration::from_millis(dt_msec);
 
                 let cfg = Mp4RecordingConfig {
                     codec,
@@ -119,7 +119,7 @@ fn main() -> eyre::Result<()> {
                 let mut istart = std::time::Instant::now();
 
                 loop {
-                    let ts = start.checked_add_signed(sample_duration * count).unwrap();
+                    let ts = start + sample_duration * count;
 
                     if count % 100 == 0 {
                         let el = istart.elapsed();

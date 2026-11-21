@@ -102,7 +102,7 @@ impl PerSender {
             && self.ready_to_send
         {
             // sent_time computed early so that latency includes duration to encode, etc.
-            let sent_time = chrono::Local::now();
+            let sent_time = jiff::ZonedDateTime::now();
             let tc = {
                 let most_recent_frame_data = most_recent_frame_data.lock().unwrap();
                 let bytes = &most_recent_frame_data
@@ -135,7 +135,7 @@ impl PerSender {
                     annotations,
                     host_annotation: most_recent_frame_data.host_annotation.clone(),
                     fno: self.fno,
-                    ts_rfc3339: sent_time.to_rfc3339(),
+                    ts_rfc3339: strand_datetime_conversion::to_rfc3339(&sent_time),
                     ck: self.conn_key,
                 }
             };

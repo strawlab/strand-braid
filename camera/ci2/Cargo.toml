@@ -9,7 +9,7 @@ description = "camera interface (ci2) trait definitions for machine vision camer
 [dependencies]
 thiserror.workspace = true
 anyhow.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 dyn-clone.workspace = true
 
 machine-vision-formats.workspace = true

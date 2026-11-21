@@ -4,7 +4,7 @@
 use strand_datetime_conversion::{datetime_to_f64, f64_to_datetime};
 
 fn main() {
-    let now = chrono::Local::now();
+    let now = jiff::ZonedDateTime::now();
     println!("now {:?}", now);
     let now_f64 = datetime_to_f64(&now);
     println!("now_f64 {:?}", now_f64);

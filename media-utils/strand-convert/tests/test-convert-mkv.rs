@@ -76,6 +76,7 @@ fn get_metadata<P: AsRef<Path>>(fname: P) -> Result<H264Metadata> {
                 camera_name,
                 gamma,
                 creation_time,
+                creation_time_zone: None,
             })
         }
         Some("mp4") => {
@@ -302,6 +303,51 @@ fn fmf_gz_mono() -> Result<()> {
     )?;
 
     do_convert(&local_fname, false, false)?;
+    Ok(())
+}
+
+/// `--creation-time` is saved with the UTC offset it is given with, whatever
+/// the time zone of the computer doing the conversion.
+#[traced_test]
+#[test]
+fn creation_time_keeps_its_utc_offset() -> Result<()> {
+    const FNAME: &str = "movie20211109_080701_Basler-21714402.fmf.gz";
+    let local_fname = format!("scratch/{}", FNAME);
+    const URL_BASE: &str =
+        "https://strawlab-cdn.com/assets/flycube6-videos/fc6-led-4fps-5-cams-bright";
+    const SHA256SUM: &str = "fa1ef64b4ab967fd081ab3f026805662212e6b7696a52d1ccc06b61703c3c467";
+
+    download_verify::download_verify(
+        format!("{URL_BASE}/{FNAME}").as_str(),
+        &local_fname,
+        &download_verify::Hash::Sha256(SHA256SUM.into()),
+    )?;
+
+    // UTC-03:00 is neither the time zone of a developer's computer nor UTC as
+    // on a CI runner.
+    const CREATION_TIME: &str = "2021-11-09T04:07:01.5-03:00";
+
+    let outdir = tempfile::tempdir().unwrap(); // will cleanup on drop
+    let outfile = outdir.path().join("output.mp4");
+    let cli = clap::Parser::try_parse_from([
+        "strand-convert",
+        "-i",
+        &local_fname,
+        "-o",
+        outfile.to_str().unwrap(),
+        "--no-progress",
+        "--creation-time",
+        CREATION_TIME,
+    ])?;
+    strand_convert::run_cli(cli)?;
+
+    let metadata = get_metadata(&outfile)?;
+    assert_eq!(
+        strand_datetime_conversion::to_rfc3339(&metadata.creation_time),
+        CREATION_TIME
+    );
+    // The source names no time zone and the option gives only an offset.
+    assert_eq!(metadata.creation_time_zone, None);
     Ok(())
 }
 

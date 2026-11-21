@@ -274,9 +274,13 @@ where
         let metadata = braidz_types::BraidMetadata {
             schema: braid_types::BRAID_SCHEMA, // BraidMetadataSchemaTag
             git_revision,
-            original_recording_time: Some(cfg.created_at.fixed_offset()),
+            original_recording_time: Some(strand_datetime_conversion::fixed_offset(
+                &cfg.created_at,
+            )),
+            original_recording_time_zone: cfg.created_at_time_zone.clone(),
             save_empty_data2d: false, // We do filtering below, but is this correct?
             saving_program_name: env!("CARGO_PKG_NAME").to_string(),
+            saving_time: Some(jiff::Timestamp::now()),
             ptp_utc_offset_secs: None,
         };
         let metadata_buf = serde_yaml::to_string(&metadata)?;
@@ -376,11 +380,8 @@ fn is_inside_calibration_region(
     dist2 <= (pseudo_cal_params.radius as f64).powi(2)
 }
 
-fn to_ts0(cfg: &FullCfgFview2_0_26) -> Result<chrono::DateTime<chrono::Utc>> {
-    Ok(chrono::DateTime::with_timezone(
-        &cfg.created_at,
-        &chrono::Utc,
-    ))
+fn to_ts0(cfg: &FullCfgFview2_0_26) -> Result<jiff::Timestamp> {
+    Ok(cfg.created_at.timestamp())
 }
 
 fn get_cam_name(cfg: &strand_cam_csv_config_types::CameraCfgFview2_0_26) -> &str {
@@ -442,9 +443,9 @@ impl RowState {
 
 fn get_timestamp(
     strand_cam_row: &Fview2CsvRecord,
-    ts0: &chrono::DateTime<chrono::Utc>,
+    ts0: &jiff::Timestamp,
 ) -> braid_types::FlydraFloatTimestampLocal<braid_types::HostClock> {
-    let toffset = chrono::Duration::microseconds(strand_cam_row.time_microseconds);
+    let toffset = jiff::SignedDuration::from_micros(strand_cam_row.time_microseconds);
     let dt = *ts0 + toffset;
     braid_types::FlydraFloatTimestampLocal::from_dt(&dt)
 }
@@ -452,7 +453,7 @@ fn get_timestamp(
 // maybe use Data2dDistortedRowF32 ?
 fn convert_row(
     strand_cam_row: Fview2CsvRecord,
-    ts0: &chrono::DateTime<chrono::Utc>,
+    ts0: &jiff::Timestamp,
     row_state: &mut RowState,
 ) -> Data2dDistortedRow {
     let (eccentricity, slope) = match strand_cam_row.orientation_radians_mod_pi {

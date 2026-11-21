@@ -1,6 +1,6 @@
 # strand-datetime-conversion
 
-Convert between chrono and f64 time. Used in Strand Camera and Braid.
+Date and time helpers built on jiff, including conversion to and from f64 time. Used in Strand Camera and Braid.
 
 ## License
 

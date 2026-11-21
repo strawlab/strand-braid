@@ -9,6 +9,6 @@ description = "iterate over Braid tracking data in time-based or frame-based chu
 [dependencies]
 anyhow.workspace = true
 csv.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 
 braid-types.workspace = true

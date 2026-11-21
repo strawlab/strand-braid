@@ -10,7 +10,8 @@ description = "core type definitions for braidz files"
 
 [dependencies]
 serde.workspace = true
-chrono.workspace = true
+jiff.workspace = true
+strand-datetime-conversion.workspace = true
 
 braid-types.workspace = true
 braid-mvg.workspace = true

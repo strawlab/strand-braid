@@ -598,7 +598,7 @@ struct Loaded {
     /// inline in the samples and are re-emitted as-is.
     first_sps: Option<Vec<u8>>,
     first_pps: Option<Vec<u8>>,
-    frame0_time: chrono::DateTime<chrono::FixedOffset>,
+    frame0_time: jiff::ZonedDateTime,
 }
 
 /// Open `path` (MP4 or raw Annex B `.h264`) and load every sample for repair.
@@ -690,7 +690,7 @@ struct RepairedTiming {
     decode_duration: std::time::Duration,
     /// Composition offset (ctts) placing the sample at its corrected
     /// presentation time.
-    composition_offset: chrono::Duration,
+    composition_offset: jiff::SignedDuration,
     /// Corrected capture time (relative to frame0) to write into the SEI.
     corrected_pts_ns: i64,
 }
@@ -781,7 +781,9 @@ fn repair_timing(frames: &[FixFrame]) -> Vec<RepairedTiming> {
             let dts_ns = avg_interval_ns * i as i64;
             RepairedTiming {
                 decode_duration: std::time::Duration::from_nanos(avg_interval_ns as u64),
-                composition_offset: chrono::Duration::nanoseconds(corrected[i] + shift_ns - dts_ns),
+                composition_offset: jiff::SignedDuration::from_nanos(
+                    corrected[i] + shift_ns - dts_ns,
+                ),
                 corrected_pts_ns: corrected[i],
             }
         })
@@ -803,11 +805,10 @@ fn write_repaired(loaded: &Loaded, fd: std::fs::File) -> Result<()> {
         new_mp4.set_first_sps_pps(loaded.first_sps.clone(), loaded.first_pps.clone());
     }
 
-    let frame0_time_local: chrono::DateTime<chrono::Local> =
-        loaded.frame0_time.with_timezone(&chrono::Local);
+    let frame0_time = loaded.frame0_time.timestamp();
 
     for (frame, t) in loaded.frames.iter().zip(timing) {
-        let sei_timestamp = frame0_time_local + chrono::Duration::nanoseconds(t.corrected_pts_ns);
+        let sei_timestamp = frame0_time + jiff::SignedDuration::from_nanos(t.corrected_pts_ns);
         // Drop the file's existing (mistagged) precision-timestamp SEI so the
         // fresh, corrected one inserted below is the only one; otherwise a
         // reader would still pick up the stale timestamp.
@@ -1002,9 +1003,9 @@ mod tests {
                     >::new(32, 16, 32, vec![0u8; 32 * 16])
                     .unwrap(),
                 );
-            let start = chrono::DateTime::from_timestamp(3600, 0).unwrap();
+            let start = jiff::Timestamp::new(3600, 0).unwrap();
             for fno in 0..5 {
-                let stamp = start + chrono::Duration::milliseconds(fno * 40);
+                let stamp = start + jiff::SignedDuration::from_millis(fno * 40);
                 wtr.write_dynamic(&frame.borrow(), stamp).unwrap();
             }
             wtr.finish().unwrap();
@@ -1309,9 +1310,8 @@ mod tests {
         let mut by_poc: Vec<usize> = (0..frames.len()).collect();
         by_poc.sort_by_key(|&i| frames[i].display_key());
 
-        let presentation_of = |i: usize| {
-            interval * i as i64 + timing[i].composition_offset.num_nanoseconds().unwrap()
-        };
+        let presentation_of =
+            |i: usize| interval * i as i64 + timing[i].composition_offset.as_nanos() as i64;
         let shift = presentation_of(0) - timing[0].corrected_pts_ns;
         assert!(shift >= 0, "lead-in must not be negative");
 
@@ -1331,7 +1331,7 @@ mod tests {
         // and a negative offset would claim a frame is shown before it is decoded.
         for (i, t) in timing.iter().enumerate() {
             assert!(
-                t.composition_offset.num_nanoseconds().unwrap() >= 0,
+                t.composition_offset.as_nanos() as i64 >= 0,
                 "sample {i} has a negative composition offset, so it would be \
                  presented before it is decoded"
             );

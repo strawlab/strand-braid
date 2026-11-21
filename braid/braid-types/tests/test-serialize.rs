@@ -76,11 +76,9 @@ fn test_cbor_packet() {
 
 #[test]
 fn test_serialize_timestamps_to_csv() -> eyre::Result<()> {
-    use chrono::TimeZone;
-
     let t1_orig = 123.123456789;
     let t2_orig = FlydraFloatTimestampLocal::<HostClock>::from(
-        chrono::Utc.with_ymd_and_hms(2100, 1, 1, 0, 1, 1).unwrap(),
+        "2100-01-01T00:01:01Z".parse::<jiff::Timestamp>().unwrap(),
     )
     .as_f64();
     let row_orig = TriggerClockInfoRow {

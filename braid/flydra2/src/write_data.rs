@@ -109,6 +109,7 @@ impl WritingState {
         let output_dirname = cfg.out_dir;
         let if_interrupted = cfg.if_interrupted;
         let local = cfg.local;
+        let local_time_zone = cfg.local_time_zone;
         let git_revision = cfg.git_rev;
         let fps = cfg.fps;
         let per_cam_data = cfg.per_cam_data;
@@ -145,9 +146,11 @@ impl WritingState {
                     BraidMetadata {
                         schema: BRAID_SCHEMA, // BraidMetadataSchemaTag
                         git_revision: git_revision.clone(),
-                        original_recording_time: local,
+                        original_recording_time: local.clone(),
+                        original_recording_time_zone: local_time_zone.clone(),
                         save_empty_data2d,
                         saving_program_name: parts.saving_program_name,
+                        saving_time: Some(jiff::Timestamp::now()),
                         ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
                     }
                 }
@@ -244,15 +247,24 @@ impl WritingState {
 
         // open textlog and write initial message
         let textlog_wtr = {
-            let local_datetime = chrono::Local::now();
+            // The first message is about the recording. A file made later
+            // from a recording, e.g. by retracking, is given the time and
+            // time zone of that recording here, as in its metadata, and not
+            // those of the computer it is made on.
+            let (local_datetime, local_time_zone) = match &local {
+                Some(local) => (local.clone(), local_time_zone.clone()),
+                None => {
+                    let now = jiff::ZonedDateTime::now();
+                    let time_zone = strand_datetime_conversion::iana_time_zone_name(&now);
+                    (now, time_zone)
+                }
+            };
             let mainbrain_timestamp = strand_datetime_conversion::datetime_to_f64(&local_datetime);
-            let (tzname_str, tzname) = match iana_time_zone::get_timezone() {
-                Ok(tzname) => ("time_tzname0", tzname),
-                Err(_err) => {
-                    tracing::debug!("Could not get timezone, using UTC offset instead.");
-                    let offset = local_datetime.offset();
-                    use chrono::offset::Offset;
-                    let offset_secs = offset.fix().local_minus_utc();
+            let (tzname_str, tzname) = match local_time_zone {
+                Some(tzname) => ("time_tzname0", tzname),
+                None => {
+                    tracing::debug!("Time zone name not known, using UTC offset instead.");
+                    let offset_secs = local_datetime.offset().seconds();
                     ("UTC_offset_secs", format!("{offset_secs}"))
                 }
             };
@@ -356,7 +368,7 @@ impl WritingState {
         let writer_stats = if cfg.print_stats { Some((0, 0)) } else { None };
 
         let file_start_time = if let Some(local) = local {
-            local.into()
+            strand_datetime_conversion::to_system_time(&local)
         } else {
             std::time::SystemTime::now()
         };
@@ -631,17 +643,17 @@ pub(crate) fn writer_task_main(
                             // `trigger_timestamp` is when this frame was acquired.
                             // It may be None if it cannot be inferred while the
                             // triggerbox clock model is first initializing.
-                            use chrono::{DateTime, Utc};
-                            let then: DateTime<Utc> = trigger_timestamp.into();
-                            let elapsed = produced_at.signed_duration_since(then);
-                            let now_system: std::time::SystemTime = produced_at.into();
+                            let then: jiff::Timestamp = trigger_timestamp.into();
+                            let elapsed = produced_at.duration_since(then);
+                            let now_system =
+                                strand_datetime_conversion::to_system_time(&produced_at);
 
-                            if let Some(latency_usec) = elapsed.num_microseconds()
-                                && latency_usec >= 0
+                            let latency_usec = elapsed.as_micros();
+                            if latency_usec >= 0
                                 && let Some(reconstruction_latency_usec) =
                                     &mut ws.reconstruction_latency_usec
                             {
-                                // The latency should always be positive, but num_microseconds()
+                                // The latency should always be positive, but as_micros()
                                 // can return negative and we don't want to panic if time goes
                                 // backwards for some reason.
                                 match histogram_record(
@@ -775,8 +787,10 @@ mod test {
                 schema: BRAID_SCHEMA,
                 git_revision: "".into(),
                 original_recording_time: None,
+                original_recording_time_zone: None,
                 save_empty_data2d: false,
                 saving_program_name: parts.saving_program_name,
+                saving_time: None,
                 ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
             }
         };
@@ -822,6 +836,7 @@ mod test {
         let start_cfg = StartSavingCsvConfig {
             out_dir: braid_root.clone(),
             local: None,
+            local_time_zone: None,
             git_rev: "<test>".into(),
             fps: None,
             per_cam_data,
@@ -857,6 +872,152 @@ mod test {
             .unwrap_or_else(|e| panic!("reading {}: {e}", saved.display()));
         std::mem::drop(ws);
         buf
+    }
+
+    /// Start saving a recording which started at `local` in the time zone
+    /// `local_time_zone` and return the contents of `braid_metadata.yml` and
+    /// the first message in `textlog.csv`.
+    fn metadata_and_first_textlog_row(
+        local: Option<jiff::ZonedDateTime>,
+        local_time_zone: Option<String>,
+    ) -> (String, TextlogRow) {
+        let root = tempfile::tempdir().unwrap();
+        let braid_root = root.path().join("test.braid");
+
+        let start_cfg = StartSavingCsvConfig {
+            out_dir: braid_root.clone(),
+            local,
+            local_time_zone,
+            git_rev: "<test>".into(),
+            fps: None,
+            per_cam_data: Default::default(),
+            print_stats: false,
+            save_performance_histograms: false,
+            if_interrupted: Default::default(),
+        };
+        let cam_manager = ConnectedCamerasManager::new(
+            &None,
+            std::collections::BTreeSet::new(),
+            Arc::new(AtomicBool::new(true)),
+            Arc::new(AtomicBool::new(true)),
+            None,
+            None,
+        );
+
+        // Held alive: dropping a `WritingState` zips the directory into a
+        // .braidz and removes it, taking the files we want to inspect with it.
+        let ws = WritingState::new(
+            start_cfg,
+            cam_manager.sample(),
+            &None,
+            Arc::new(braid_types::default_tracking_params_full_3d()),
+            true,
+            BraidMetadataBuilder::saving_program_name("t"),
+        )
+        .unwrap();
+
+        let read = |fname: &str| {
+            let path = braid_root.join(fname);
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()))
+        };
+        let metadata = read(braid_types::BRAID_METADATA_YML_FNAME);
+        let textlog = read(braid_types::TEXTLOG_CSV_FNAME);
+        std::mem::drop(ws);
+
+        let row0 = csv::Reader::from_reader(textlog.as_bytes())
+            .into_deserialize()
+            .next()
+            .unwrap()
+            .unwrap();
+        (metadata, row0)
+    }
+
+    /// A time in a time zone which is neither that of a developer's computer
+    /// nor UTC as on a CI runner, to tell it from the time zone of the
+    /// computer running the test.
+    fn johannesburg_recording_time() -> jiff::ZonedDateTime {
+        let ts: jiff::Timestamp = "2026-06-25T15:16:03.339709124Z".parse().unwrap();
+        ts.to_zoned_datetime(jiff::tz::TimeZone::get("Africa/Johannesburg").unwrap())
+    }
+
+    /// The metadata has the recording time with its UTC offset, as plain RFC
+    /// 3339, and beside it the name of the time zone. The first message of the
+    /// textlog is for that time and time zone too. This holds whether the
+    /// recording starts now (Braid) or was made earlier and elsewhere
+    /// (retracking, which passes on what the original file has).
+    #[test]
+    fn recording_time_zone_is_saved() {
+        let local = johannesburg_recording_time();
+        let (metadata, row0) = metadata_and_first_textlog_row(
+            Some(strand_datetime_conversion::fixed_offset(&local)),
+            strand_datetime_conversion::iana_time_zone_name(&local),
+        );
+
+        assert!(
+            metadata.contains(
+                "original_recording_time: 2026-06-25T17:16:03.339709124+02:00\n\
+                 original_recording_time_zone: Africa/Johannesburg\n"
+            ),
+            "{metadata}"
+        );
+
+        assert_eq!(
+            strand_datetime_conversion::f64_to_datetime(row0.mainbrain_timestamp)
+                .duration_since(local.timestamp())
+                .abs()
+                .as_millis(),
+            0
+        );
+        assert!(
+            row0.message
+                .ends_with(", time_tzname0 Africa/Johannesburg)"),
+            "{}",
+            row0.message
+        );
+    }
+
+    /// When the file is written is saved apart from when the recording was
+    /// made, which for a retracked file is long before.
+    #[test]
+    fn saving_time_is_now_whatever_the_recording_time() {
+        let recording_time = johannesburg_recording_time();
+        let before = jiff::Timestamp::now();
+        let (metadata, _) = metadata_and_first_textlog_row(
+            Some(strand_datetime_conversion::fixed_offset(&recording_time)),
+            None,
+        );
+        let after = jiff::Timestamp::now();
+
+        let metadata: BraidMetadata = serde_yaml::from_str(&metadata).unwrap();
+        let saving_time = metadata.saving_time.unwrap();
+        assert!(before <= saving_time && saving_time <= after);
+        assert_eq!(
+            metadata.original_recording_time.unwrap().timestamp(),
+            recording_time.timestamp()
+        );
+    }
+
+    /// Where the time zone of the recording is not known by name, none is
+    /// saved: not that of the computer writing the file either.
+    #[test]
+    fn unnamed_recording_time_zone_is_saved_as_utc_offset() {
+        let local = strand_datetime_conversion::fixed_offset(&johannesburg_recording_time());
+        let (metadata, row0) = metadata_and_first_textlog_row(Some(local), None);
+
+        assert!(
+            metadata.contains("original_recording_time: 2026-06-25T17:16:03.339709124+02:00\n"),
+            "{metadata}"
+        );
+        assert!(
+            !metadata.contains("original_recording_time_zone"),
+            "{metadata}"
+        );
+        assert!(
+            row0.message.ends_with(", UTC_offset_secs 7200)"),
+            "{}",
+            row0.message
+        );
     }
 
     /// The saved file must name every parameter, even the ones the user left at
@@ -936,6 +1097,7 @@ mod test {
             let cfg = StartSavingCsvConfig {
                 out_dir: braid_root.clone(),
                 local: None,
+                local_time_zone: None,
                 git_rev: "<impossible git rev>".into(),
                 fps: None,
                 per_cam_data: Default::default(),
@@ -993,6 +1155,7 @@ mod test {
         let cfg = StartSavingCsvConfig {
             out_dir: braid_root.clone(),
             local: None,
+            local_time_zone: None,
             git_rev: "<impossible git rev>".into(),
             fps: None,
             per_cam_data: Default::default(),
@@ -1097,6 +1260,7 @@ mod test {
             let cfg = StartSavingCsvConfig {
                 out_dir: braid_root.clone(),
                 local: None,
+                local_time_zone: None,
                 git_rev: "<impossible git rev>".into(),
                 fps: None,
                 per_cam_data: Default::default(),

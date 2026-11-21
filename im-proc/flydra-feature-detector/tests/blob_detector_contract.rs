@@ -14,7 +14,6 @@
 //! Run with output:
 //!   cargo test -p flydra-feature-detector --test m0_blob_detector_contract -- --nocapture
 
-use chrono::{DateTime, TimeDelta, Utc};
 use flydra_feature_detector::{BackgroundUpdateMode, FlydraFeatureDetector, TimingInfo, UfmfState};
 use strand_dynamic_frame::DynamicFrame;
 
@@ -79,7 +78,7 @@ fn run_one(bg: u8, peak: f64, sigma: f64) -> eyre::Result<Outcome> {
         BackgroundUpdateMode::Synchronous,
     )?;
 
-    let base = DateTime::from_timestamp(1_431_648_000, 0).unwrap();
+    let base = jiff::Timestamp::new(1_431_648_000, 0).unwrap();
     let mut fno = 0usize;
 
     // Phase 1: establish the background on insect-free frames (not scored).
@@ -88,7 +87,7 @@ fn run_one(bg: u8, peak: f64, sigma: f64) -> eyre::Result<Outcome> {
         let frame =
             DynamicFrame::from_buf(W, H, stride, buf, machine_vision_formats::PixFmt::Mono8)
                 .unwrap();
-        let ts: DateTime<Utc> = base + TimeDelta::milliseconds(10 * fno as i64);
+        let ts: jiff::Timestamp = base + jiff::SignedDuration::from_millis(10 * fno as i64);
         ft.process_new_frame(&frame, UfmfState::Stopped, TimingInfo::minimal(fno, ts))?;
         fno += 1;
     }
@@ -110,7 +109,7 @@ fn run_one(bg: u8, peak: f64, sigma: f64) -> eyre::Result<Outcome> {
         let frame =
             DynamicFrame::from_buf(W, H, stride, buf, machine_vision_formats::PixFmt::Mono8)
                 .unwrap();
-        let ts: DateTime<Utc> = base + TimeDelta::milliseconds(10 * fno as i64);
+        let ts: jiff::Timestamp = base + jiff::SignedDuration::from_millis(10 * fno as i64);
         let pts = ft
             .process_new_frame(&frame, UfmfState::Stopped, TimingInfo::minimal(fno, ts))?
             .0

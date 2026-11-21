@@ -14,7 +14,7 @@ fn main() -> eyre::Result<()> {
     env_tracing_logger::init();
     let n_frames = 1;
 
-    let start = chrono::DateTime::from_timestamp(61, 0).unwrap();
+    let start = jiff::Timestamp::new(61, 0).unwrap();
 
     let mut outputs = Vec::new();
     for pixfmt in ["mono8", "rgb8"].iter() {
@@ -172,9 +172,9 @@ fn main() -> eyre::Result<()> {
 
         for count in 0..n_frames {
             let dt_msec = 5;
-            let dt = chrono::Duration::try_milliseconds(count as i64 * dt_msec).unwrap();
+            let dt = jiff::SignedDuration::from_millis(count as i64 * dt_msec);
 
-            let ts = start.checked_add_signed(dt).unwrap();
+            let ts = start + dt;
             my_mp4_writer.write_dynamic(&image, ts)?;
         }
 

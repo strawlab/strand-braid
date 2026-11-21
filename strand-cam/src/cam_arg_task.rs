@@ -93,7 +93,7 @@ where
                             *state = FrameProcessingErrorState::NotifyAll;
                         } else {
                             let when =
-                                chrono::Utc::now() + chrono::Duration::try_seconds(val).unwrap();
+                                jiff::Timestamp::now() + jiff::SignedDuration::from_secs(val);
                             *state = FrameProcessingErrorState::IgnoreUntil(when);
                         }
                     }
@@ -491,8 +491,9 @@ where
                     // Compute new values.
                     let (msg, new_val) = if do_recording {
                         // change state
-                        let local: chrono::DateTime<chrono::Local> = chrono::Local::now();
-                        let filename = local.format(format_str.as_str()).to_string();
+                        let local: jiff::ZonedDateTime = jiff::ZonedDateTime::now();
+                        let filename =
+                            strand_datetime_conversion::format_compat(&local, format_str.as_str())?;
                         (
                             Msg::StartFMF((filename.clone(), recording_framerate)),
                             Some(RecordingPath::new(filename)),
@@ -533,8 +534,11 @@ where
                         // Compute new values.
                         let (msg, new_val) = if do_recording {
                             // change state
-                            let local: chrono::DateTime<chrono::Local> = chrono::Local::now();
-                            let filename = local.format(format_str_ufmf.as_str()).to_string();
+                            let local: jiff::ZonedDateTime = jiff::ZonedDateTime::now();
+                            let filename = strand_datetime_conversion::format_compat(
+                                &local,
+                                format_str_ufmf.as_str(),
+                            )?;
                             (
                                 Msg::StartUFMF(filename.clone()),
                                 Some(RecordingPath::new(filename)),
@@ -720,9 +724,9 @@ where
                                 // start saving checkerboard data
                                 let basedir = std::env::temp_dir();
 
-                                let local: chrono::DateTime<chrono::Local> = chrono::Local::now();
+                                let local: jiff::ZonedDateTime = jiff::ZonedDateTime::now();
                                 let format_str = "checkerboard_debug_%Y%m%d_%H%M%S";
-                                let stamped = local.format(format_str).to_string();
+                                let stamped = local.strftime(format_str).to_string();
                                 let dirname = basedir.join(stamped);
                                 info!("Saving checkerboard debug data to: {}", dirname.display());
                                 std::fs::create_dir_all(&dirname).unwrap();
@@ -800,14 +804,14 @@ where
                             .collect()
                     };
 
-                    let local: chrono::DateTime<chrono::Local> = chrono::Local::now();
+                    let local: jiff::ZonedDateTime = jiff::ZonedDateTime::now();
 
                     if let Some(debug_dir) = &checkerboard_save_debug {
                         let format_str = format!(
                             "checkerboard_input_{}.%Y%m%d_%H%M%S.yaml",
                             cam_name2.as_str()
                         );
-                        let stamped = local.format(&format_str).to_string();
+                        let stamped = local.strftime(&format_str).to_string();
 
                         let debug_path = std::path::PathBuf::from(debug_dir);
                         let corners_path = debug_path.join(stamped);
@@ -845,7 +849,7 @@ where
 
                             let format_str =
                                 format!("{}.%Y%m%d_%H%M%S.yaml", raw_cam_name.as_str());
-                            let stamped = local.format(&format_str).to_string();
+                            let stamped = local.strftime(&format_str).to_string();
                             let cam_info_file_stamped = cal_dir.join(stamped);
 
                             let mut cam_info_file = cal_dir.clone();

@@ -67,8 +67,8 @@ impl<R: Read + Seek> FrameDataSource for StrandCamMkvSource<R> {
     fn gamma(&self) -> Option<f32> {
         self.parsed.metadata.gamma
     }
-    fn frame0_time(&self) -> Option<chrono::DateTime<chrono::FixedOffset>> {
-        Some(self.parsed.metadata.creation_time)
+    fn frame0_time(&self) -> Option<jiff::ZonedDateTime> {
+        Some(self.parsed.metadata.creation_time.clone())
     }
     fn average_framerate(&self) -> Option<f64> {
         None
@@ -128,7 +128,7 @@ impl<R: Read + Seek> FrameDataSource for StrandCamMkvSource<R> {
                 el
             })
             .collect();
-        self.parsed.metadata.creation_time += chrono::Duration::from_std(timeshift).unwrap();
+        self.parsed.metadata.creation_time += jiff::SignedDuration::try_from(timeshift).unwrap();
         self.keyframes_cache = None;
         Ok(())
     }

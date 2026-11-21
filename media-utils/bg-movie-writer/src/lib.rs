@@ -99,7 +99,7 @@ impl BgMovieWriter {
     /// This spawns the writer thread.
     ///
     /// - `format_str_mp4` determines the filename used after formatting with
-    ///   [chrono::DateTime::format].
+    ///   `strand_datetime_conversion::format_compat`.
     /// - `recording_config` specifies the recording method and configuration
     /// - `queue_size` is the number of frames that can be buffered before
     ///   frames will be dropped.
@@ -134,7 +134,7 @@ impl BgMovieWriter {
     /// this will return that previously-encountered error.
     pub fn write<TS>(&mut self, frame: Arc<DynamicFrameOwned>, timestamp: TS) -> Result<()>
     where
-        TS: Into<chrono::DateTime<chrono::Local>>,
+        TS: Into<jiff::Timestamp>,
     {
         let timestamp = timestamp.into();
         poll_err!(self.err_from_worker);
@@ -180,7 +180,7 @@ impl BgMovieWriter {
 }
 
 pub(crate) enum Msg {
-    Write((Arc<DynamicFrameOwned>, chrono::DateTime<chrono::Local>)),
+    Write((Arc<DynamicFrameOwned>, jiff::Timestamp)),
     Finish,
 }
 
@@ -206,7 +206,7 @@ mod tests {
 
         let frame =
             Arc::new(DynamicFrameOwned::from_buf(4, 4, 4, vec![0u8; 16], PixFmt::Mono8).unwrap());
-        let ts = chrono::Local::now();
+        let ts = jiff::Timestamp::now();
 
         // Enqueue frames until the worker's error surfaces on the launcher
         // side. This must arrive as an `Err`, never as a panic.
@@ -267,11 +267,11 @@ mod tests {
         let frame = Arc::new(
             DynamicFrameOwned::from_buf(32, 16, 32, vec![0u8; 32 * 16], PixFmt::Mono8).unwrap(),
         );
-        let start = chrono::Local::now();
+        let start = jiff::Timestamp::now();
         for i in 0..3 {
             wtr.write(
                 frame.clone(),
-                start + chrono::Duration::milliseconds(40 * i),
+                start + jiff::SignedDuration::from_millis(40 * i),
             )
             .unwrap();
         }

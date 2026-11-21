@@ -48,7 +48,7 @@ pub struct TiffMetadata {
 pub struct PvTiffStack {
     paths: Vec<std::path::PathBuf>,
     /// Absolute time of frame0.
-    frame0_time: chrono::DateTime<chrono::FixedOffset>,
+    frame0_time: jiff::ZonedDateTime,
     /// Offset of the metadata timestamp
     ///
     /// This the value of the metadata timestamp for the frame 0. All other
@@ -75,8 +75,8 @@ impl FrameDataSource for PvTiffStack {
         *self = new_self;
         Ok(())
     }
-    fn frame0_time(&self) -> Option<chrono::DateTime<chrono::FixedOffset>> {
-        Some(self.frame0_time)
+    fn frame0_time(&self) -> Option<jiff::ZonedDateTime> {
+        Some(self.frame0_time.clone())
     }
     fn average_framerate(&self) -> Option<f64> {
         None
@@ -138,17 +138,18 @@ impl PvTiffStack {
         // For the initial time, use the `ReceivedTime` metadata. Corrected by
         // subtracting exposure duration. I guess there remains some error due
         // to transfer time and CPU scheduling.
-        let mut frame0_time = frame0_metadata.json["ReceivedTime"]
-            .as_str()
-            .ok_or_else(json_parse_err)?
-            .parse()?;
+        let mut frame0_time = strand_datetime_conversion::parse_rfc3339(
+            frame0_metadata.json["ReceivedTime"]
+                .as_str()
+                .ok_or_else(json_parse_err)?,
+        )?;
 
         let pvcam_fmd_exposure_str =
             frame0_metadata.json["UserData"]["PVCAM-FMD-ExposureTimePs"]["scalar"]
                 .as_str()
                 .ok_or_else(json_parse_err)?;
         let exposure_duration =
-            chrono::Duration::from_std(parse_picosecs(pvcam_fmd_exposure_str)?)?;
+            jiff::SignedDuration::try_from(parse_picosecs(pvcam_fmd_exposure_str)?)?;
         frame0_time -= exposure_duration;
 
         let frame0_timestamp_offset = frame0_metadata.timestamp;

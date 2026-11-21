@@ -32,8 +32,8 @@ pub(crate) struct NtpTimestamp(pub u64);
 
 impl std::fmt::Display for NtpTimestamp {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let date_time: chrono::DateTime<chrono::Local> = (*self).into();
-        write!(f, "{}", date_time.format("%FT%T%.3f%:z"),)
+        let date_time = strand_datetime_conversion::to_local(&jiff::Timestamp::from(*self));
+        write!(f, "{}", date_time.strftime("%FT%T%.3f%:z"))
     }
 }
 
@@ -44,17 +44,11 @@ impl std::fmt::Debug for NtpTimestamp {
     }
 }
 
-fn chrono_to_ntp<TZ>(orig: chrono::DateTime<TZ>) -> Result<NtpTimestamp, std::num::TryFromIntError>
-where
-    TZ: chrono::TimeZone,
-{
-    let epoch_naive = chrono::NaiveDate::from_ymd_opt(1900, 1, 1)
-        .unwrap()
-        .and_hms_opt(0, 0, 0)
-        .unwrap();
-    let epoch = chrono::TimeZone::from_local_datetime(&chrono::Utc, &epoch_naive).unwrap();
-    let elapsed: chrono::TimeDelta = orig.to_utc() - epoch;
-    let sec_since_epoch: u32 = elapsed.num_seconds().try_into()?;
+fn timestamp_to_ntp(orig: jiff::Timestamp) -> Result<NtpTimestamp, std::num::TryFromIntError> {
+    // 1900-01-01T00:00:00Z
+    let epoch = jiff::Timestamp::constant(-2_208_988_800, 0);
+    let elapsed: jiff::SignedDuration = orig - epoch;
+    let sec_since_epoch: u32 = elapsed.as_secs().try_into()?;
     let nanos = elapsed.subsec_nanos();
     let frac = f64::from(nanos) / 1e9;
     let frac_int = (frac * f64::from(u32::MAX)).round() as u32;
@@ -62,31 +56,22 @@ where
     Ok(NtpTimestamp(val))
 }
 
-impl<TZ> TryFrom<chrono::DateTime<TZ>> for NtpTimestamp
-where
-    TZ: chrono::TimeZone,
-{
+impl TryFrom<jiff::Timestamp> for NtpTimestamp {
     type Error = std::num::TryFromIntError;
-    fn try_from(orig: chrono::DateTime<TZ>) -> Result<Self, Self::Error> {
-        chrono_to_ntp(orig)
+    fn try_from(orig: jiff::Timestamp) -> Result<Self, Self::Error> {
+        timestamp_to_ntp(orig)
     }
 }
 
-impl<TZ> From<NtpTimestamp> for chrono::DateTime<TZ>
-where
-    TZ: chrono::TimeZone,
-    chrono::DateTime<TZ>: From<chrono::DateTime<chrono::Utc>>,
-{
+impl From<NtpTimestamp> for jiff::Timestamp {
     fn from(orig: NtpTimestamp) -> Self {
         let since_epoch = orig.0.wrapping_sub(UNIX_EPOCH.0);
         let sec_since_epoch = (since_epoch >> 32) as u32;
         let frac_int = (since_epoch & 0xFFFF_FFFF) as u32;
         let frac = frac_int as f64 / f64::from(u32::MAX);
-        let nanos = (frac * 1e9).round() as u32;
-        let timedelta: chrono::TimeDelta =
-            chrono::TimeDelta::new(i64::from(sec_since_epoch), nanos).unwrap();
-        let date_time = chrono::DateTime::UNIX_EPOCH + timedelta;
-        date_time.into()
+        let nanos = (frac * 1e9).round() as i32;
+        let timedelta = jiff::SignedDuration::new(i64::from(sec_since_epoch), nanos);
+        jiff::Timestamp::UNIX_EPOCH + timedelta
     }
 }
 
@@ -97,40 +82,40 @@ mod tests {
 
     #[test]
     fn test_ntp_roundtrip() {
-        let orig: chrono::DateTime<chrono::Utc> = ORIG_STR.parse().unwrap();
-        let ntp_timestamp = chrono_to_ntp(orig).unwrap();
+        let orig: jiff::Timestamp = ORIG_STR.parse().unwrap();
+        let ntp_timestamp = timestamp_to_ntp(orig).unwrap();
         let display = format!("{ntp_timestamp}");
-        let parsed: chrono::DateTime<chrono::Utc> = display.parse().unwrap();
+        let parsed: jiff::Timestamp = display.parse().unwrap();
         assert_eq!(orig, parsed);
     }
 
     #[test]
     fn test_ntp_roundtrip_raw() {
-        let orig: chrono::DateTime<chrono::Utc> = ORIG_STR.parse().unwrap();
-        let ntp_timestamp = chrono_to_ntp(orig).unwrap();
-        let parsed: chrono::DateTime<chrono::Utc> = ntp_timestamp.into();
+        let orig: jiff::Timestamp = ORIG_STR.parse().unwrap();
+        let ntp_timestamp = timestamp_to_ntp(orig).unwrap();
+        let parsed: jiff::Timestamp = ntp_timestamp.into();
         assert_eq!(orig, parsed);
     }
 
     #[test]
     fn test_ntp_decode() {
-        let orig: chrono::DateTime<chrono::Utc> = ORIG_STR.parse().unwrap();
+        let orig: jiff::Timestamp = ORIG_STR.parse().unwrap();
         assert_eq!(
-            chrono_to_ntp(orig).unwrap(),
+            timestamp_to_ntp(orig).unwrap(),
             NtpTimestamp(16824201542114736079)
         );
     }
 
     fn assert_roundtrip_equal(n0: NtpTimestamp) {
-        let dt1 = chrono::DateTime::<chrono::Utc>::from(n0);
+        let dt1 = jiff::Timestamp::from(n0);
         let n1 = NtpTimestamp::try_from(dt1).unwrap();
-        let dt2: chrono::DateTime<chrono::Utc> = n1.into();
+        let dt2: jiff::Timestamp = n1.into();
         assert_eq!(dt1, dt2);
     }
 
     #[test]
     fn test_now() {
-        let dt0 = chrono::Utc::now();
+        let dt0 = jiff::Timestamp::now();
         let n0 = NtpTimestamp::try_from(dt0).unwrap();
         assert_roundtrip_equal(n0);
     }

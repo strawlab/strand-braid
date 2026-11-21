@@ -13,7 +13,7 @@ pub enum ChunkSize {
 }
 
 enum ChunkStartAndDuration {
-    Timestamp(chrono::DateTime<chrono::Utc>, std::time::Duration),
+    Timestamp(jiff::Timestamp, std::time::Duration),
     Frame(u64, usize),
 }
 

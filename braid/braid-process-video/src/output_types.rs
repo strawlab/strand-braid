@@ -79,7 +79,7 @@ impl DebugStorage {
     ) -> Result<()> {
         if let Some(braidz_info) = synced_data.braidz_info.as_ref() {
             if let Some(ts) = braidz_info.trigger_timestamp.as_ref() {
-                let dt: chrono::DateTime<chrono::Utc> = ts.into();
+                let dt: jiff::Timestamp = ts.into();
                 writeln!(
                     self.fd,
                     " - Output frame {}, Input frame {}, trigger timestamp {}",

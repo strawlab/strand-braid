@@ -9,7 +9,14 @@ description = "Simulation harness for end-to-end testing of Braid 3D tracking: g
 # The in-process detection injector (src/inject.rs) drives the full flydra2
 # tracker, so it is opt-in to keep the default braid-sim build (and the ci2-sim
 # backend that depends on it) lightweight.
-inprocess = ["dep:flydra2", "dep:tokio", "dep:tokio-stream", "dep:chrono", "dep:tempfile"]
+inprocess = [
+    "dep:flydra2",
+    "dep:tokio",
+    "dep:tokio-stream",
+    "dep:jiff",
+    "dep:strand-datetime-conversion",
+    "dep:tempfile",
+]
 
 [dependencies]
 flydra-mvg.workspace = true
@@ -28,7 +35,8 @@ clap = { workspace = true, features = ["derive"] }
 flydra2 = { workspace = true, features = ["bundle_files"], optional = true }
 tokio = { workspace = true, optional = true }
 tokio-stream = { workspace = true, optional = true }
-chrono = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
+strand-datetime-conversion = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]

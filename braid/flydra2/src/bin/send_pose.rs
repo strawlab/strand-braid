@@ -1,7 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use chrono::Local;
 use std::time::Instant;
 
 use braid_types::{FlydraFloatTimestampLocal, KalmanEstimatesRow, SyncFno, Triggerbox};
@@ -26,7 +25,7 @@ async fn main() -> Result<()> {
 
     let starti = Instant::now();
 
-    let start = Local::now();
+    let start = jiff::ZonedDateTime::now();
     let start = Some(FlydraFloatTimestampLocal::<Triggerbox>::from_dt(&start));
 
     let mut record = KalmanEstimatesRow {
@@ -65,7 +64,9 @@ async fn main() -> Result<()> {
             let dur = starti.elapsed();
             let dur_f64 = (dur.as_secs() as f64) + (1e-9 * dur.subsec_nanos() as f64);
 
-            let now = Some(FlydraFloatTimestampLocal::from_dt(&Local::now()));
+            let now = Some(FlydraFloatTimestampLocal::from_dt(
+                &jiff::ZonedDateTime::now(),
+            ));
             record.frame.0 += 1;
             record.timestamp = now;
             record.x = dur_f64.sin();

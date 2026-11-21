@@ -6,7 +6,6 @@
 //! The caller owns both the frame source and the destination of a detection.
 //! In particular, this module neither serializes results nor opens sockets.
 
-use chrono::{DateTime, Utc};
 use machine_vision_formats::{owned::OImage, pixel_format::Mono8};
 
 use crate::TimestampSource;
@@ -15,7 +14,7 @@ use crate::TimestampSource;
 #[derive(Debug, PartialEq, Clone)]
 pub struct ImOpsFrameMetadata {
     pub frame_number: u64,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: jiff::Timestamp,
     pub timestamp_source: TimestampSource,
     pub camera_name: String,
 }
@@ -90,7 +89,7 @@ mod tests {
     fn metadata() -> ImOpsFrameMetadata {
         ImOpsFrameMetadata {
             frame_number: 42,
-            timestamp: DateTime::UNIX_EPOCH,
+            timestamp: jiff::Timestamp::UNIX_EPOCH,
             timestamp_source: TimestampSource::HostAcquiredTimestamp,
             camera_name: "camera-a".to_owned(),
         }

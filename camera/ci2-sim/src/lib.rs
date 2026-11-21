@@ -178,7 +178,7 @@ pub struct WrappedCamera {
     start: Option<Instant>,
     /// Wall-clock datetime captured at `acquisition_start`, used as the time of
     /// frame 0 when `reported_fps` synthesizes timestamps.
-    start_datetime: Option<chrono::DateTime<chrono::Utc>>,
+    start_datetime: Option<jiff::Timestamp>,
     /// Next frame number to emit.
     next_fno: usize,
 }
@@ -435,7 +435,7 @@ impl ci2::Camera for WrappedCamera {
     fn acquisition_start(&mut self) -> ci2::Result<()> {
         self.next_fno = 0;
         self.start = Some(Instant::now());
-        self.start_datetime = Some(chrono::Utc::now());
+        self.start_datetime = Some(jiff::Timestamp::now());
         Ok(())
     }
     fn acquisition_stop(&mut self) -> ci2::Result<()> {
@@ -503,9 +503,9 @@ impl ci2::Camera for WrappedCamera {
         // estimator must not be fooled by this when a hardware timestamp exists.
         let datetime = match (self.reported_fps, self.start_datetime) {
             (Some(rfps), Some(base)) if rfps > 0.0 => {
-                base + chrono::Duration::nanoseconds((fno as f64 / rfps * 1e9) as i64)
+                base + jiff::SignedDuration::from_nanos((fno as f64 / rfps * 1e9) as i64)
             }
-            _ => chrono::Utc::now(),
+            _ => jiff::Timestamp::now(),
         };
 
         // Hardware (device) timestamp at the TRUE frame cadence, in nanoseconds.

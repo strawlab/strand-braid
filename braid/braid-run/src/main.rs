@@ -115,8 +115,8 @@ async fn run() -> Result<()> {
         )
     })?;
 
-    let log_file_name = chrono::Local::now()
-        .format("~/.braid-%Y%m%d_%H%M%S.%f.log")
+    let log_file_name = jiff::ZonedDateTime::now()
+        .strftime("~/.braid-%Y%m%d_%H%M%S.%9f.log")
         .to_string();
 
     let log_file_name = std::path::PathBuf::from(shellexpand::full(&log_file_name)?.to_string());

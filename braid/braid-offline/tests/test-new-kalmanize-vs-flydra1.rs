@@ -249,8 +249,10 @@ where
         schema: braid_types::BRAID_SCHEMA, // BraidMetadataSchemaTag
         git_revision: env!("GIT_HASH").to_string(),
         original_recording_time: None,
+        original_recording_time_zone: None,
         save_empty_data2d: false, // We do filtering below, but is this correct?
         saving_program_name: env!("CARGO_PKG_NAME").to_string(),
+        saving_time: None,
         ptp_utc_offset_secs: None,
     };
     let metadata_buf = serde_yaml::to_string(&metadata).unwrap();

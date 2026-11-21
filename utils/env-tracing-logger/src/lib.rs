@@ -25,7 +25,7 @@ pub fn initiate_logging<P: AsRef<std::path::Path>>(
     // Create a fixed offset time formatter based on the timezone at the
     // time this line of code runs.
     let timer = OffsetTime::new(
-        UtcOffset::from_whole_seconds(chrono::Local::now().offset().local_minus_utc())?,
+        UtcOffset::from_whole_seconds(jiff::ZonedDateTime::now().offset().seconds())?,
         Iso8601::DEFAULT,
     );
 

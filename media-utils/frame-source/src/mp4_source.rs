@@ -233,9 +233,9 @@ fn raw2dur(raw: u64, timescale: u32) -> std::time::Duration {
 
 /// Convert a (possibly negative) composition offset in `timescale` units into a
 /// signed duration.
-fn raw2signed_dur(raw: i32, timescale: u32) -> chrono::Duration {
+fn raw2signed_dur(raw: i32, timescale: u32) -> jiff::SignedDuration {
     let nanos = (raw as i64 * 1_000_000_000i64) / timescale as i64;
-    chrono::Duration::nanoseconds(nanos)
+    jiff::SignedDuration::from_nanos(nanos)
 }
 
 /// Per-sample composition-time offset (ctts), expanded from the run-length

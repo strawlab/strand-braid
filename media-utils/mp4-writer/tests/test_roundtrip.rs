@@ -8,7 +8,7 @@ use strand_cam_remote_control::Mp4RecordingConfig;
 
 #[test]
 fn test_save_then_read_with_ffmpeg() -> Result<()> {
-    let start = chrono::DateTime::from_timestamp(61, 0).unwrap();
+    let start = jiff::Timestamp::new(61, 0).unwrap();
 
     let tmpdir = tempfile::tempdir()?;
     let base_path = tmpdir.path().to_path_buf();
@@ -142,7 +142,7 @@ fn test_save_then_read_with_ffmpeg() -> Result<()> {
             .do_decode_h264(false) // no need to decode h264 to get timestamps.
             .timestamp_source(frame_source::TimestampSource::MispMicrosectime)
             .build_source()?;
-        let loaded_timestamp = src.frame0_time().unwrap();
+        let loaded_timestamp = src.frame0_time().unwrap().timestamp();
         assert_eq!(start, loaded_timestamp);
     }
 

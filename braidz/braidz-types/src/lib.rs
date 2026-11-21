@@ -15,7 +15,29 @@ pub struct BraidMetadata {
     pub git_revision: String,
     /// When the recording started, with the UTC offset of the recording
     /// computer at that time.
-    pub original_recording_time: Option<chrono::DateTime<chrono::FixedOffset>>,
+    ///
+    /// The time zone of this value is a fixed UTC offset. It is stored as an
+    /// RFC 3339 string, e.g. `2020-11-04T17:41:58.039288607+01:00`.
+    #[serde(default, with = "strand_datetime_conversion::rfc3339::option")]
+    pub original_recording_time: Option<jiff::ZonedDateTime>,
+    /// The IANA name of the time zone of the recording computer when the
+    /// recording started, e.g. `Europe/Berlin`.
+    ///
+    /// [Self::original_recording_time] has the UTC offset then in effect.
+    /// This says which time zone that offset belongs to, and so also what the
+    /// offset is at other times in the recording, e.g. after a change to or
+    /// from daylight saving time.
+    ///
+    /// `None` if the recording computer could not name its time zone. Files
+    /// saved before this field existed do not store it. For those,
+    /// `braidz-parser` fills it in with the name it finds in `textlog.csv`,
+    /// provided the textlog was written at the recording time and that time
+    /// zone has the UTC offset of [Self::original_recording_time] then.
+    ///
+    /// The name is as the recording computer gave it. It may be missing from
+    /// the time zone database of the computer reading the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_recording_time_zone: Option<String>,
     pub save_empty_data2d: bool,
     /// The name of the saving program.
     ///
@@ -23,6 +45,18 @@ pub struct BraidMetadata {
     /// when loading old files is "".
     #[serde(default = "default_saving_program_name")]
     pub saving_program_name: String,
+    /// When the saving program wrote this file, in UTC.
+    ///
+    /// Like [Self::saving_program_name] and [Self::git_revision], this is
+    /// about the writing of this file and not about the recording. In a
+    /// recording it is within moments of [Self::original_recording_time]. In
+    /// a file made later from a recording (e.g. by retracking) it is when
+    /// that was done, while [Self::original_recording_time] is still that of
+    /// the recording.
+    ///
+    /// `None` in files saved before this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saving_time: Option<jiff::Timestamp>,
     /// With `PtpSync` triggering, how many seconds the PTP timescale was taken
     /// to run ahead of UTC when the `timestamp` columns were computed from the
     /// cameras' `device_timestamp` values. 37 for a grandmaster on the PTP
@@ -142,7 +176,7 @@ pub struct Data2dSummary {
     pub num_cameras_with_data: u16,
     pub num_rows: u64,
     pub frame_limits: [u64; 2],
-    pub time_limits: [chrono::DateTime<chrono::Utc>; 2],
+    pub time_limits: [jiff::Timestamp; 2],
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -205,14 +239,63 @@ original_recording_time: \"2020-11-04T17:41:58.039288607+01:00\"
 save_empty_data2d: true
 ";
         let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
-        let t = md.original_recording_time.unwrap();
-        assert_eq!(t.offset().local_minus_utc(), 3600);
-        assert_eq!(t.to_rfc3339(), "2020-11-04T17:41:58.039288607+01:00");
+        let t = md.original_recording_time.clone().unwrap();
+        assert_eq!(t.offset().seconds(), 3600);
+        assert_eq!(
+            strand_datetime_conversion::to_rfc3339(&t),
+            "2020-11-04T17:41:58.039288607+01:00"
+        );
 
         let written = serde_yaml::to_string(&md).unwrap();
         assert!(
             written.contains("original_recording_time: 2020-11-04T17:41:58.039288607+01:00"),
             "{written}"
         );
+
+        // This file predates the time zone name, and none is written for it.
+        assert_eq!(md.original_recording_time_zone, None);
+        assert!(
+            !written.contains("original_recording_time_zone"),
+            "{written}"
+        );
+    }
+
+    #[test]
+    fn recording_time_zone_is_stored_next_to_recording_time() {
+        let yaml = "schema: 3
+git_revision: 5e9d3b9ac39cecc5328ffd71890f321c9c1addce
+original_recording_time: 2026-06-25T17:16:03.339709124+02:00
+original_recording_time_zone: Europe/Berlin
+save_empty_data2d: true
+saving_program_name: braid
+";
+        let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
+        assert_eq!(
+            md.original_recording_time_zone.as_deref(),
+            Some("Europe/Berlin")
+        );
+        assert_eq!(md.saving_time, None);
+        // The datetime itself stays plain RFC 3339, which is what readers
+        // from before this field existed (and other software) can parse.
+        assert_eq!(serde_yaml::to_string(&md).unwrap(), yaml);
+    }
+
+    #[test]
+    fn saving_time_is_a_utc_instant() {
+        // A retracked file: saved months after the recording it is made from.
+        let yaml = "schema: 3
+git_revision: 5e9d3b9ac39cecc5328ffd71890f321c9c1addce
+original_recording_time: 2026-06-25T17:16:03.339709124+02:00
+original_recording_time_zone: Europe/Berlin
+save_empty_data2d: true
+saving_program_name: braid-offline-retrack
+saving_time: 2026-11-21T06:58:52.59611865Z
+";
+        let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
+        let saving_time = md.saving_time.unwrap();
+        assert_eq!(saving_time.to_string(), "2026-11-21T06:58:52.59611865Z");
+        let recording_time = md.original_recording_time.as_ref().unwrap().timestamp();
+        assert!(saving_time > recording_time);
+        assert_eq!(serde_yaml::to_string(&md).unwrap(), yaml);
     }
 }

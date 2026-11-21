@@ -62,7 +62,6 @@
 //! is finished all the same. [`inspect`] and [`repair`] know such a file: one
 //! which was finished but not renamed is moved into place.
 
-use chrono::{DateTime, Local};
 use frame_source::{FrameDataSource, h264_source::SeekableH264Source};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -236,7 +235,9 @@ impl Sidecars {
 
 #[derive(Serialize, Deserialize)]
 struct SrtMsg {
-    timestamp: DateTime<chrono::Local>,
+    /// The time in the timezone of this computer, as RFC 3339.
+    #[serde(with = "strand_datetime_conversion::rfc3339")]
+    timestamp: jiff::ZonedDateTime,
 }
 
 /// Save to a video using [FfmpegWriter] but when done, read the newly-written
@@ -332,7 +333,7 @@ impl FfmpegReWriter {
         timestamp: TS,
     ) -> Result<()>
     where
-        TS: Into<DateTime<Local>>,
+        TS: Into<jiff::Timestamp>,
     {
         let timestamp = timestamp.into();
 
@@ -341,7 +342,9 @@ impl FfmpegReWriter {
             .write_dynamic_frame(frame)
             .map_err(Error::FfmpegWriter)?;
 
-        let msg = SrtMsg { timestamp };
+        let msg = SrtMsg {
+            timestamp: strand_datetime_conversion::to_local(&timestamp),
+        };
         let msg = serde_json::to_string(&msg).unwrap();
         self.swtr.add_frame(mp4_pts, msg)?;
         self.swtr.flush()?;
@@ -430,7 +433,7 @@ fn write_rewritten(sidecars: &Sidecars, mp4_cfg: Mp4RecordingConfig) -> Result<R
     // already-correctly-timed recording must not do this.
     frame_src.retime_container_from_srt()?;
 
-    let frame0_time = frame_src.frame0_time().unwrap();
+    let frame0_time = frame_src.frame0_time().unwrap().timestamp();
 
     // The source is truncated to whole groups of pictures the SRT has capture
     // times for, so this is known up front rather than discovered mid-loop.
@@ -872,7 +875,6 @@ fn maybe_crash_mid_rewrite(_frames_written: usize) {}
 #[cfg(test)]
 mod test {
     use super::*;
-    use chrono::Utc;
     use machine_vision_formats::{owned::OImage, pixel_format::RGB8};
 
     use test_log::test;
@@ -887,14 +889,14 @@ mod test {
         let timestamp_micros: i64 = 1_662_921_288_000_000; // Sun, 11 Sep 2022 18:34:48 UTC
 
         let mut timestamps = vec![
-            DateTime::from_timestamp_micros(timestamp_micros).unwrap(),
-            DateTime::from_timestamp_micros(timestamp_micros + 1).unwrap(),
-            DateTime::from_timestamp_micros(timestamp_micros + 100).unwrap(),
+            jiff::Timestamp::from_microsecond(timestamp_micros).unwrap(),
+            jiff::Timestamp::from_microsecond(timestamp_micros + 1).unwrap(),
+            jiff::Timestamp::from_microsecond(timestamp_micros + 100).unwrap(),
         ];
 
         for delta in 1..10 {
             let micros = delta * 10_000;
-            timestamps.push(DateTime::from_timestamp_micros(timestamp_micros + micros).unwrap());
+            timestamps.push(jiff::Timestamp::from_microsecond(timestamp_micros + micros).unwrap());
         }
 
         tracing::debug!("Encoding {} frames", timestamps.len());
@@ -935,7 +937,7 @@ mod test {
             .timestamp_source(frame_source::TimestampSource::MispMicrosectime)
             .build_source()?;
 
-        let frame0_time = frame_src.frame0_time().unwrap();
+        let frame0_time = frame_src.frame0_time().unwrap().timestamp();
         assert_eq!(frame0_time, timestamps[0]);
 
         assert_eq!(frame_src.width(), w);
@@ -991,7 +993,7 @@ mod test {
         let frame_interval_micros = 40_000i64; // 25 fps
         let timestamps: Vec<_> = (0..n_frames)
             .map(|i| {
-                DateTime::from_timestamp_micros(base_micros + i as i64 * frame_interval_micros)
+                jiff::Timestamp::from_microsecond(base_micros + i as i64 * frame_interval_micros)
                     .unwrap()
             })
             .collect();
@@ -1054,7 +1056,7 @@ mod test {
             .timestamp_source(frame_source::TimestampSource::MispMicrosectime)
             .build_h264_in_mp4_source()?;
 
-        let frame0_time = frame_src.frame0_time().unwrap();
+        let frame0_time = frame_src.frame0_time().unwrap().timestamp();
 
         // Snapshot per-sample timing (stts + ctts) before iterating (which
         // borrows the source mutably).
@@ -1068,7 +1070,7 @@ mod test {
         // actually produced B-frames (non-zero composition offsets).
         let has_reordering = sample_timing
             .iter()
-            .any(|t| t.composition_offset != chrono::Duration::zero());
+            .any(|t| t.composition_offset != jiff::SignedDuration::ZERO);
         assert!(
             has_reordering,
             "expected libx264 to emit B-frames (non-zero ctts); test would be vacuous otherwise"
@@ -1084,15 +1086,15 @@ mod test {
         // Reconstruct each sample's presentation time: presentation = decode +
         // composition_offset, where the decode time is the running sum of the
         // per-sample decode durations (stts), all in decode order.
-        let mut decode_time = chrono::Duration::zero();
+        let mut decode_time = jiff::SignedDuration::ZERO;
         let mut presentation = Vec::with_capacity(n_frames);
         for (i, timing) in sample_timing.iter().enumerate() {
             let pts = decode_time
-                + chrono::Duration::from_std(timing.decode_duration).unwrap()
+                + jiff::SignedDuration::try_from(timing.decode_duration).unwrap()
                 + timing.composition_offset;
             let sei = sei_times[i].expect("every sample must carry a SEI timestamp");
             presentation.push((pts, sei));
-            decode_time += chrono::Duration::from_std(timing.decode_duration).unwrap();
+            decode_time += jiff::SignedDuration::try_from(timing.decode_duration).unwrap();
         }
 
         // Walk samples in presentation order and assert the SEI capture times
@@ -1231,7 +1233,7 @@ mod test {
     /// reorder around.
     fn record_recording(
         mp4_fname: &Path,
-        timestamps: &[DateTime<Utc>],
+        timestamps: &[jiff::Timestamp],
         reorder: Reorder,
     ) -> Result<()> {
         let (w, h) = (64u32, 48u32);
@@ -1265,8 +1267,8 @@ mod test {
     struct PresentedSample {
         /// Presentation timestamp: `dts + ctts`, where `dts` is the running sum
         /// of the durations of the samples *before* this one.
-        pts: chrono::Duration,
-        sei: DateTime<Utc>,
+        pts: jiff::SignedDuration,
+        sei: jiff::Timestamp,
     }
 
     /// Read a finished recording's container timing and per-frame SEI capture
@@ -1286,14 +1288,14 @@ mod test {
             .do_decode_h264(false)
             .timestamp_source(frame_source::TimestampSource::MispMicrosectime)
             .build_h264_in_mp4_source()?;
-        let frame0_time = frame_src.frame0_time().unwrap();
+        let frame0_time = frame_src.frame0_time().unwrap().timestamp();
         let timing: Vec<Mp4SampleTiming> = frame_src
             .mp4_sample_timing()
             .expect("MP4 source must expose per-sample timing")
             .to_vec();
         let found = if timing
             .iter()
-            .any(|t| t.composition_offset != chrono::Duration::zero())
+            .any(|t| t.composition_offset != jiff::SignedDuration::ZERO)
         {
             Reorder::Reordered
         } else {
@@ -1308,17 +1310,17 @@ mod test {
         let mut sei = vec![None; timing.len()];
         for frame in frame_src.decode_order_iter() {
             let frame = frame?;
-            sei[frame.idx()] = Some((frame0_time + frame.timestamp().unwrap_duration()).to_utc());
+            sei[frame.idx()] = Some(frame0_time + frame.timestamp().unwrap_duration());
         }
 
-        let mut dts = chrono::Duration::zero();
+        let mut dts = jiff::SignedDuration::ZERO;
         let mut samples = Vec::with_capacity(timing.len());
         for (i, t) in timing.iter().enumerate() {
             samples.push(PresentedSample {
                 pts: dts + t.composition_offset,
                 sei: sei[i].expect("every sample must carry a SEI capture time"),
             });
-            dts += chrono::Duration::from_std(t.decode_duration).unwrap();
+            dts += jiff::SignedDuration::try_from(t.decode_duration).unwrap();
         }
         samples.sort_by_key(|s| s.pts);
         Ok(samples)
@@ -1328,14 +1330,14 @@ mod test {
     fn pts_intervals_us(samples: &[PresentedSample]) -> Vec<i64> {
         samples
             .array_windows()
-            .map(|[a, b]| (b.pts - a.pts).num_microseconds().unwrap())
+            .map(|[a, b]| (b.pts - a.pts).as_micros() as i64)
             .collect()
     }
 
     /// Capture times on an exact `interval_us` cadence.
-    fn exact_cadence(n: usize, interval_us: i64) -> Vec<DateTime<Utc>> {
+    fn exact_cadence(n: usize, interval_us: i64) -> Vec<jiff::Timestamp> {
         (0..n as i64)
-            .map(|i| DateTime::from_timestamp_micros(BASE_MICROS + i * interval_us).unwrap())
+            .map(|i| jiff::Timestamp::from_microsecond(BASE_MICROS + i * interval_us).unwrap())
             .collect()
     }
 
@@ -1369,9 +1371,7 @@ mod test {
 
         // The span from first to last presented frame is n-1 intervals; the
         // file's total duration is one further frame beyond that.
-        let span_us = (samples.last().unwrap().pts - samples[0].pts)
-            .num_microseconds()
-            .unwrap();
+        let span_us = (samples.last().unwrap().pts - samples[0].pts).as_micros() as i64;
         let expected_span_us = (TIMING_TEST_FRAMES as i64 - 1) * FRAME_INTERVAL_US;
         assert!(
             (span_us - expected_span_us).abs() <= interval_tolerance_us(FRAME_INTERVAL_US),
@@ -1417,7 +1417,7 @@ mod test {
                 } else {
                     0
                 };
-                DateTime::from_timestamp_micros(BASE_MICROS + i * FRAME_INTERVAL_US + extra)
+                jiff::Timestamp::from_microsecond(BASE_MICROS + i * FRAME_INTERVAL_US + extra)
                     .unwrap()
             })
             .collect();
@@ -1470,7 +1470,7 @@ mod test {
             record_recording(&mp4_fname, &timestamps, reorder)?;
 
             let samples = read_presentation_order(&mp4_fname, reorder)?;
-            let lead_in_us = samples[0].pts.num_microseconds().unwrap();
+            let lead_in_us = samples[0].pts.as_micros() as i64;
             let entries = read_edit_list(&mp4_fname)?;
 
             match reorder {
@@ -1488,9 +1488,8 @@ mod test {
                     assert_interval_near(media_time_us, lead_in_us, 0, "edit list media_time");
                     // Every sample is shown for its own duration, so the
                     // presentation timeline is as long as the media timeline.
-                    let media_us = (samples.last().unwrap().pts - samples[0].pts)
-                        .num_microseconds()
-                        .unwrap()
+                    let media_us = (samples.last().unwrap().pts - samples[0].pts).as_micros()
+                        as i64
                         + FRAME_INTERVAL_US;
                     assert_interval_near(
                         segment_duration_us,
@@ -1570,7 +1569,7 @@ mod test {
         let timestamps: Vec<_> = (0..TIMING_TEST_FRAMES)
             .map(|i| {
                 let t = BASE_MICROS + i as i64 * FRAME_INTERVAL_US + JITTER_US[i % JITTER_US.len()];
-                DateTime::from_timestamp_micros(t).unwrap()
+                jiff::Timestamp::from_microsecond(t).unwrap()
             })
             .collect();
 
@@ -1637,7 +1636,7 @@ mod test {
             let mut intervals = pts_intervals_us(&samples);
             intervals.sort_unstable();
             let interval = intervals[intervals.len() / 2];
-            let start_us = samples[0].pts.num_microseconds().unwrap();
+            let start_us = samples[0].pts.as_micros() as i64;
             let lead_in = start_us as f64 / interval as f64;
 
             assert!(
@@ -1701,10 +1700,10 @@ mod test {
     /// The capture times the child hands to the writer: a strictly increasing
     /// 25 fps cadence, so the repaired file's timestamps can be compared against
     /// them exactly.
-    fn crash_test_timestamps() -> Vec<DateTime<chrono::Utc>> {
+    fn crash_test_timestamps() -> Vec<jiff::Timestamp> {
         let base_micros: i64 = 1_662_921_288_000_000; // Sun, 11 Sep 2022 18:34:48 UTC
         (0..CRASH_TEST_FRAMES)
-            .map(|i| DateTime::from_timestamp_micros(base_micros + i as i64 * 40_000).unwrap())
+            .map(|i| jiff::Timestamp::from_microsecond(base_micros + i as i64 * 40_000).unwrap())
             .collect()
     }
 
@@ -1764,8 +1763,10 @@ mod test {
         if_unfinished: IfUnfinished,
     ) -> Result<FfmpegReWriter> {
         let timestamps = crash_test_timestamps();
-        let mut h264_metadata =
-            H264Metadata::new("ffmpeg-rewriter-crash-test", timestamps[0].fixed_offset());
+        let mut h264_metadata = H264Metadata::new(
+            "ffmpeg-rewriter-crash-test",
+            strand_datetime_conversion::with_offset(&timestamps[0], jiff::tz::Offset::UTC),
+        );
         h264_metadata.camera_name = Some(CRASH_TEST_CAMERA_NAME.to_string());
 
         let mut wtr = FfmpegReWriter::new(
@@ -1890,7 +1891,7 @@ mod test {
         assert_eq!(frame_src.width(), CRASH_TEST_WIDTH);
         assert_eq!(frame_src.height(), CRASH_TEST_HEIGHT);
 
-        let frame0_time = frame_src.frame0_time().unwrap();
+        let frame0_time = frame_src.frame0_time().unwrap().timestamp();
 
         // Snapshot the per-sample container timing (stts + ctts) before iterating
         // (which borrows the source mutably), so presentation order can be
@@ -1903,7 +1904,7 @@ mod test {
         assert!(
             sample_timing
                 .iter()
-                .any(|t| t.composition_offset != chrono::Duration::zero()),
+                .any(|t| t.composition_offset != jiff::SignedDuration::ZERO),
             "the test recording is meant to contain B-frames (non-zero ctts); without \
             reordering this check would be vacuous"
         );
@@ -1922,10 +1923,10 @@ mod test {
         // come out in exactly the order they were recorded in. This is what
         // proves the repaired file plays back correctly, not merely that it
         // carries the right set of timestamps.
-        let mut decode_time = chrono::Duration::zero();
+        let mut decode_time = jiff::SignedDuration::ZERO;
         let mut presentation = Vec::with_capacity(expected_frames);
         for (i, timing) in sample_timing.iter().enumerate() {
-            let duration = chrono::Duration::from_std(timing.decode_duration).unwrap();
+            let duration = jiff::SignedDuration::try_from(timing.decode_duration).unwrap();
             let pts = decode_time + duration + timing.composition_offset;
             let sei = sei_times[i].expect("every sample must carry a capture time");
             presentation.push((pts, sei));

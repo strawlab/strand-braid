@@ -9,7 +9,8 @@ keywords = ["strand-cam", "remote-control", "camera", "configuration"]
 
 [dependencies]
 serde.workspace = true
-chrono.workspace = true
+jiff.workspace = true
+strand-datetime-conversion.workspace = true
 
 strand-cam-types.workspace = true
 strand-cam-bui-types.workspace = true

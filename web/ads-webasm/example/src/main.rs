@@ -106,15 +106,7 @@ impl Component for Model {
             }
             Msg::DoRecordFile(is_recording) => {
                 if is_recording {
-                    // chrono::Utc::now() panics in wasm. So we create it this
-                    // way.
-                    let jsdate = js_sys::Date::new_0();
-                    let iso8601_dt_str = jsdate.to_iso_string();
-                    let created_at: Option<chrono::DateTime<chrono::Utc>> =
-                        chrono::DateTime::parse_from_rfc3339(&iso8601_dt_str.as_string().unwrap())
-                            .ok()
-                            .map(|dt| dt.with_timezone(&chrono::Utc));
-                    let utc = created_at.unwrap();
+                    let utc = jiff::Timestamp::now();
                     self.record_filename = Some(RecordingPath::from_path_and_time(
                         "filename".to_string(),
                         utc,
