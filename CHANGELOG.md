@@ -25,6 +25,11 @@
   are unchanged: RFC 3339 with the UTC offset, which older versions and other
   software read as before. The name is left out if the computer cannot name
   its time zone.
+* `braid_metadata.yml` in `.braidz` files has `saving_time`, when the file was
+  written, in UTC. With `saving_program_name` this tells a file made later
+  from a recording (e.g. by `braid-offline-retrack`) from the recording, and
+  says when it was made: its `original_recording_time` is that of the
+  recording.
 * The H.264 metadata in MP4 files recorded by Strand Camera has the time zone
   name as well, as `creation_time_zone` beside `creation_time`.
   `strand-convert` carries it from an MP4 source to its output.

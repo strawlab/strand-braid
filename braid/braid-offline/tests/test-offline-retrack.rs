@@ -76,6 +76,11 @@ async fn test_min_two_rays_needed() {
         ),
         "{metadata}"
     );
+    // That it was retracked, and when, is in the metadata as well.
+    assert!(
+        metadata.contains("\nsaving_program_name: ") && metadata.contains("\nsaving_time: 20"),
+        "{metadata}"
+    );
     let textlog = read(braid_types::TEXTLOG_CSV_FNAME);
     let row0 = textlog.lines().nth(1).unwrap();
     assert!(row0.starts_with("1602590827.634848"), "{row0}");

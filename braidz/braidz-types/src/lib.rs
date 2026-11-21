@@ -45,6 +45,18 @@ pub struct BraidMetadata {
     /// when loading old files is "".
     #[serde(default = "default_saving_program_name")]
     pub saving_program_name: String,
+    /// When the saving program wrote this file, in UTC.
+    ///
+    /// Like [Self::saving_program_name] and [Self::git_revision], this is
+    /// about the writing of this file and not about the recording. In a
+    /// recording it is within moments of [Self::original_recording_time]. In
+    /// a file made later from a recording (e.g. by retracking) it is when
+    /// that was done, while [Self::original_recording_time] is still that of
+    /// the recording.
+    ///
+    /// `None` in files saved before this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saving_time: Option<jiff::Timestamp>,
     /// With `PtpSync` triggering, how many seconds the PTP timescale was taken
     /// to run ahead of UTC when the `timestamp` columns were computed from the
     /// cameras' `device_timestamp` values. 37 for a grandmaster on the PTP
@@ -262,8 +274,28 @@ saving_program_name: braid
             md.original_recording_time_zone.as_deref(),
             Some("Europe/Berlin")
         );
+        assert_eq!(md.saving_time, None);
         // The datetime itself stays plain RFC 3339, which is what readers
         // from before this field existed (and other software) can parse.
+        assert_eq!(serde_yaml::to_string(&md).unwrap(), yaml);
+    }
+
+    #[test]
+    fn saving_time_is_a_utc_instant() {
+        // A retracked file: saved months after the recording it is made from.
+        let yaml = "schema: 3
+git_revision: 5e9d3b9ac39cecc5328ffd71890f321c9c1addce
+original_recording_time: 2026-06-25T17:16:03.339709124+02:00
+original_recording_time_zone: Europe/Berlin
+save_empty_data2d: true
+saving_program_name: braid-offline-retrack
+saving_time: 2026-11-21T06:58:52.59611865Z
+";
+        let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
+        let saving_time = md.saving_time.unwrap();
+        assert_eq!(saving_time.to_string(), "2026-11-21T06:58:52.59611865Z");
+        let recording_time = md.original_recording_time.as_ref().unwrap().timestamp();
+        assert!(saving_time > recording_time);
         assert_eq!(serde_yaml::to_string(&md).unwrap(), yaml);
     }
 }

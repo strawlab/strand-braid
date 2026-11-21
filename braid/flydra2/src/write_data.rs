@@ -150,6 +150,7 @@ impl WritingState {
                         original_recording_time_zone: local_time_zone.clone(),
                         save_empty_data2d,
                         saving_program_name: parts.saving_program_name,
+                        saving_time: Some(jiff::Timestamp::now()),
                         ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
                     }
                 }
@@ -789,6 +790,7 @@ mod test {
                 original_recording_time_zone: None,
                 save_empty_data2d: false,
                 saving_program_name: parts.saving_program_name,
+                saving_time: None,
                 ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
             }
         };
@@ -972,6 +974,27 @@ mod test {
                 .ends_with(", time_tzname0 Africa/Johannesburg)"),
             "{}",
             row0.message
+        );
+    }
+
+    /// When the file is written is saved apart from when the recording was
+    /// made, which for a retracked file is long before.
+    #[test]
+    fn saving_time_is_now_whatever_the_recording_time() {
+        let recording_time = johannesburg_recording_time();
+        let before = jiff::Timestamp::now();
+        let (metadata, _) = metadata_and_first_textlog_row(
+            Some(strand_datetime_conversion::fixed_offset(&recording_time)),
+            None,
+        );
+        let after = jiff::Timestamp::now();
+
+        let metadata: BraidMetadata = serde_yaml::from_str(&metadata).unwrap();
+        let saving_time = metadata.saving_time.unwrap();
+        assert!(before <= saving_time && saving_time <= after);
+        assert_eq!(
+            metadata.original_recording_time.unwrap().timestamp(),
+            recording_time.timestamp()
         );
     }
 

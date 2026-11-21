@@ -234,6 +234,15 @@ time zone of the original, in `braid_metadata.yml` and in the first line of
 retracking and the time zone of the retracking computer to the textlog. That
 name is not used.
 
+`saving_program_name`, `git_revision` and `saving_time` describe the writing of
+the file, not the recording: which program wrote it, built from which revision
+of the source code, and when (in UTC). In a recording, `saving_program_name` is
+`braid` and `saving_time` is within moments of `original_recording_time`. A
+file made later from a recording has the `original_recording_time` of that
+recording, the name of the program which made it (e.g. `braid-offline-retrack`)
+and the time at which it did. `saving_time` is absent in files saved by Braid
+1.0.0-rc.6 and earlier.
+
 #### `data2d_distorted` table
 
 The `data2d_distorted` table contains the raw (2D) camera detections and is
