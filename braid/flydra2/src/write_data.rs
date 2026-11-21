@@ -147,7 +147,7 @@ impl WritingState {
                         schema: BRAID_SCHEMA, // BraidMetadataSchemaTag
                         git_revision: git_revision.clone(),
                         original_recording_time: local.clone(),
-                        original_recording_time_zone: local_time_zone,
+                        original_recording_time_zone: local_time_zone.clone(),
                         save_empty_data2d,
                         saving_program_name: parts.saving_program_name,
                         ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
@@ -246,12 +246,23 @@ impl WritingState {
 
         // open textlog and write initial message
         let textlog_wtr = {
-            let local_datetime = jiff::ZonedDateTime::now();
+            // The first message is about the recording. A file made later
+            // from a recording, e.g. by retracking, is given the time and
+            // time zone of that recording here, as in its metadata, and not
+            // those of the computer it is made on.
+            let (local_datetime, local_time_zone) = match &local {
+                Some(local) => (local.clone(), local_time_zone.clone()),
+                None => {
+                    let now = jiff::ZonedDateTime::now();
+                    let time_zone = strand_datetime_conversion::iana_time_zone_name(&now);
+                    (now, time_zone)
+                }
+            };
             let mainbrain_timestamp = strand_datetime_conversion::datetime_to_f64(&local_datetime);
-            let (tzname_str, tzname) = match iana_time_zone::get_timezone() {
-                Ok(tzname) => ("time_tzname0", tzname),
-                Err(_err) => {
-                    tracing::debug!("Could not get timezone, using UTC offset instead.");
+            let (tzname_str, tzname) = match local_time_zone {
+                Some(tzname) => ("time_tzname0", tzname),
+                None => {
+                    tracing::debug!("Time zone name not known, using UTC offset instead.");
                     let offset_secs = local_datetime.offset().seconds();
                     ("UTC_offset_secs", format!("{offset_secs}"))
                 }
@@ -861,22 +872,20 @@ mod test {
         buf
     }
 
-    /// The metadata of a new recording has the recording time with its UTC
-    /// offset, as plain RFC 3339, and beside it the name of the time zone.
-    #[test]
-    fn recording_time_zone_is_saved_in_metadata() {
+    /// Start saving a recording which started at `local` in the time zone
+    /// `local_time_zone` and return the contents of `braid_metadata.yml` and
+    /// the first message in `textlog.csv`.
+    fn metadata_and_first_textlog_row(
+        local: Option<jiff::ZonedDateTime>,
+        local_time_zone: Option<String>,
+    ) -> (String, TextlogRow) {
         let root = tempfile::tempdir().unwrap();
         let braid_root = root.path().join("test.braid");
 
-        let berlin = jiff::tz::TimeZone::get("Europe/Berlin").unwrap();
-        let ts: jiff::Timestamp = "2026-06-25T15:16:03.339709124Z".parse().unwrap();
-        // As `jiff::ZonedDateTime::now()` on a computer in this time zone.
-        let local = ts.to_zoned_datetime(berlin);
-
         let start_cfg = StartSavingCsvConfig {
             out_dir: braid_root.clone(),
-            local: Some(strand_datetime_conversion::fixed_offset(&local)),
-            local_time_zone: strand_datetime_conversion::iana_time_zone_name(&local),
+            local,
+            local_time_zone,
             git_rev: "<test>".into(),
             fps: None,
             per_cam_data: Default::default(),
@@ -894,7 +903,7 @@ mod test {
         );
 
         // Held alive: dropping a `WritingState` zips the directory into a
-        // .braidz and removes it, taking the file we want to inspect with it.
+        // .braidz and removes it, taking the files we want to inspect with it.
         let ws = WritingState::new(
             start_cfg,
             cam_manager.sample(),
@@ -905,17 +914,86 @@ mod test {
         )
         .unwrap();
 
-        let saved = braid_root.join(braid_types::BRAID_METADATA_YML_FNAME);
-        let buf = std::fs::read_to_string(&saved)
-            .unwrap_or_else(|e| panic!("reading {}: {e}", saved.display()));
+        let read = |fname: &str| {
+            let path = braid_root.join(fname);
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()))
+        };
+        let metadata = read(braid_types::BRAID_METADATA_YML_FNAME);
+        let textlog = read(braid_types::TEXTLOG_CSV_FNAME);
         std::mem::drop(ws);
 
+        let row0 = csv::Reader::from_reader(textlog.as_bytes())
+            .into_deserialize()
+            .next()
+            .unwrap()
+            .unwrap();
+        (metadata, row0)
+    }
+
+    /// A time in a time zone which is neither that of a developer's computer
+    /// nor UTC as on a CI runner, to tell it from the time zone of the
+    /// computer running the test.
+    fn johannesburg_recording_time() -> jiff::ZonedDateTime {
+        let ts: jiff::Timestamp = "2026-06-25T15:16:03.339709124Z".parse().unwrap();
+        ts.to_zoned_datetime(jiff::tz::TimeZone::get("Africa/Johannesburg").unwrap())
+    }
+
+    /// The metadata has the recording time with its UTC offset, as plain RFC
+    /// 3339, and beside it the name of the time zone. The first message of the
+    /// textlog is for that time and time zone too. This holds whether the
+    /// recording starts now (Braid) or was made earlier and elsewhere
+    /// (retracking, which passes on what the original file has).
+    #[test]
+    fn recording_time_zone_is_saved() {
+        let local = johannesburg_recording_time();
+        let (metadata, row0) = metadata_and_first_textlog_row(
+            Some(strand_datetime_conversion::fixed_offset(&local)),
+            strand_datetime_conversion::iana_time_zone_name(&local),
+        );
+
         assert!(
-            buf.contains(
+            metadata.contains(
                 "original_recording_time: 2026-06-25T17:16:03.339709124+02:00\n\
-                 original_recording_time_zone: Europe/Berlin\n"
+                 original_recording_time_zone: Africa/Johannesburg\n"
             ),
-            "{buf}"
+            "{metadata}"
+        );
+
+        assert_eq!(
+            strand_datetime_conversion::f64_to_datetime(row0.mainbrain_timestamp)
+                .duration_since(local.timestamp())
+                .abs()
+                .as_millis(),
+            0
+        );
+        assert!(
+            row0.message
+                .ends_with(", time_tzname0 Africa/Johannesburg)"),
+            "{}",
+            row0.message
+        );
+    }
+
+    /// Where the time zone of the recording is not known by name, none is
+    /// saved: not that of the computer writing the file either.
+    #[test]
+    fn unnamed_recording_time_zone_is_saved_as_utc_offset() {
+        let local = strand_datetime_conversion::fixed_offset(&johannesburg_recording_time());
+        let (metadata, row0) = metadata_and_first_textlog_row(Some(local), None);
+
+        assert!(
+            metadata.contains("original_recording_time: 2026-06-25T17:16:03.339709124+02:00\n"),
+            "{metadata}"
+        );
+        assert!(
+            !metadata.contains("original_recording_time_zone"),
+            "{metadata}"
+        );
+        assert!(
+            row0.message.ends_with(", UTC_offset_secs 7200)"),
+            "{}",
+            row0.message
         );
     }
 

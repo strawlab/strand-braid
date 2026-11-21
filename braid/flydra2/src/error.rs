@@ -26,11 +26,6 @@ pub enum Error {
         source: csv::Error,
     },
     #[error("{source}")]
-    GetTimezone {
-        #[from]
-        source: iana_time_zone::GetTimezoneError,
-    },
-    #[error("{source}")]
     SerdeJson {
         #[from]
         source: serde_json::Error,

@@ -45,7 +45,7 @@ async fn test_min_two_rays_needed() {
 
     braid_offline::kalmanize(
         data_src,
-        output_braidz,
+        output_braidz.clone(),
         None,
         tracking_params,
         opts,
@@ -57,6 +57,29 @@ async fn test_min_two_rays_needed() {
     )
     .await
     .unwrap();
+
+    // The retracked file says when and in which time zone the recording was
+    // made, as the original does, and not when and where it was retracked.
+    // The original is from before the time zone name was stored in the
+    // metadata, where the retracked file now has it.
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(&output_braidz).unwrap()).unwrap();
+    let mut read = |fname: &str| {
+        let mut buf = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name(fname).unwrap(), &mut buf).unwrap();
+        buf
+    };
+    let metadata = read(braid_types::BRAID_METADATA_YML_FNAME);
+    assert!(
+        metadata.contains(
+            "original_recording_time: 2020-10-13T14:07:07.634848276+02:00\n\
+             original_recording_time_zone: Europe/Berlin\n"
+        ),
+        "{metadata}"
+    );
+    let textlog = read(braid_types::TEXTLOG_CSV_FNAME);
+    let row0 = textlog.lines().nth(1).unwrap();
+    assert!(row0.starts_with("1602590827.634848"), "{row0}");
+    assert!(row0.ends_with("time_tzname0 Europe/Berlin)\""), "{row0}");
 }
 
 #[tokio::test]

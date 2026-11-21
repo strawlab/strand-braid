@@ -197,7 +197,6 @@ hyper-util = { version = "0.1.4", features = [
     "server-auto",
     "tokio",
 ] }
-iana-time-zone = "0.1.44"
 if-addrs = "0.11.0"
 image = { version = "0.25.6", default-features = false, features = [
     "bmp",

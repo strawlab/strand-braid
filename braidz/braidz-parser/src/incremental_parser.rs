@@ -124,8 +124,9 @@ const MAX_TEXTLOG_DELAY: jiff::SignedDuration = jiff::SignedDuration::from_secs(
 /// only if both of these hold:
 ///
 /// - The textlog was written at `recording_time`. A file made later from a
-///   recording (by retracking, say) keeps the recording time but has a new
-///   textlog, which names the time zone of the computer it was made on.
+///   recording (by retracking, say) keeps the recording time. Its textlog
+///   now does as well, but up to 1.0.0-rc.6 that had the time of retracking
+///   and named the time zone of the retracking computer.
 /// - The time zone has the UTC offset of `recording_time` at that time. The
 ///   name was found by a different library call than the offset (it does not
 ///   heed the `TZ` environment variable, for one), so the two can disagree.

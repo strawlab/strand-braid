@@ -28,10 +28,10 @@
 * For a `.braidz` file from before this, the time zone name is taken from
   the first line of `textlog.csv`, where Braid has long written it, and
   reported as `original_recording_time_zone`. This is done only if the
-  textlog was written at the recording time (in a retracked file it names the
-  time zone of the retracking computer) and that time zone has, at the
-  recording time, the UTC offset stored in the file. The two can differ, e.g.
-  if Braid was run with the `TZ` environment variable set.
+  textlog was written at the recording time (in a file retracked before this
+  change it names the time zone of the retracking computer) and that time
+  zone has, at the recording time, the UTC offset stored in the file. The two
+  can differ, e.g. if Braid was run with the `TZ` environment variable set.
   A file with no `braid_metadata.yml` has no stored offset. If its textlog
   names a time zone, `original_recording_time` is now reported with the offset
   of that time zone and no longer with that of the computer reading the file.
@@ -45,6 +45,12 @@
 
 ### Changed
 
+* The first line of `textlog.csv` in a `.braidz` file made from a recording
+  (by `braid-offline-retrack` or `flytrax-csv-to-braidz`) has the time and the
+  time zone of that recording, as `braid_metadata.yml` has. It had the time at
+  which the file was made and the time zone of the computer it was made on.
+  If the time zone of the recording is not known by name, the line gives the
+  UTC offset of the recording time (`UTC_offset_secs`) and no `time_tzname0`.
 * A file being written is now named `<name>.partial`, and gets its own name
   only once it is complete. A name without `.partial` therefore always belongs
   to a finished file.

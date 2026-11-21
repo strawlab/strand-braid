@@ -226,9 +226,13 @@ name its time zone, and in files saved by Braid 1.0.0-rc.6 and earlier. The
 first line of `textlog.csv` in those older files has the name as
 `time_tzname0`. The readers in this repository (e.g. `braidz-cli`) report that
 name as `original_recording_time_zone` if the textlog was written at the
-recording time and the time zone has the stored UTC offset at that time. A file
-made later from a recording, e.g. by retracking, has a new textlog which names
-the time zone of the computer it was made on. That name is not used.
+recording time and the time zone has the stored UTC offset at that time.
+
+A file made from a recording, e.g. by retracking, has the recording time and
+time zone of the original, in `braid_metadata.yml` and in the first line of
+`textlog.csv`. Braid 1.0.0-rc.6 and earlier instead wrote the time of
+retracking and the time zone of the retracking computer to the textlog. That
+name is not used.
 
 #### `data2d_distorted` table
 
