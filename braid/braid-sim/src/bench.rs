@@ -335,12 +335,14 @@ pub async fn run_once(
     )?;
 
     std::fs::create_dir_all(out_braid_dir)?;
+    let now = jiff::ZonedDateTime::now();
     coord_processor
         .braidz_write_tx
         .send(flydra2::SaveToDiskMsg::StartSavingCsv(
             flydra2::StartSavingCsvConfig {
                 out_dir: out_braid_dir.to_path_buf(),
-                local: Some(strand_datetime_conversion::now_fixed_offset()),
+                local: Some(strand_datetime_conversion::fixed_offset(&now)),
+                local_time_zone: strand_datetime_conversion::iana_time_zone_name(&now),
                 git_rev: "braid-sim-bench".to_string(),
                 fps: Some(fps as f32),
                 per_cam_data: Default::default(),

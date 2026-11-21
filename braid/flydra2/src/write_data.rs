@@ -109,6 +109,7 @@ impl WritingState {
         let output_dirname = cfg.out_dir;
         let if_interrupted = cfg.if_interrupted;
         let local = cfg.local;
+        let local_time_zone = cfg.local_time_zone;
         let git_revision = cfg.git_rev;
         let fps = cfg.fps;
         let per_cam_data = cfg.per_cam_data;
@@ -146,6 +147,7 @@ impl WritingState {
                         schema: BRAID_SCHEMA, // BraidMetadataSchemaTag
                         git_revision: git_revision.clone(),
                         original_recording_time: local.clone(),
+                        original_recording_time_zone: local_time_zone,
                         save_empty_data2d,
                         saving_program_name: parts.saving_program_name,
                         ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
@@ -773,6 +775,7 @@ mod test {
                 schema: BRAID_SCHEMA,
                 git_revision: "".into(),
                 original_recording_time: None,
+                original_recording_time_zone: None,
                 save_empty_data2d: false,
                 saving_program_name: parts.saving_program_name,
                 ptp_utc_offset_secs: parts.ptp_utc_offset_secs,
@@ -820,6 +823,7 @@ mod test {
         let start_cfg = StartSavingCsvConfig {
             out_dir: braid_root.clone(),
             local: None,
+            local_time_zone: None,
             git_rev: "<test>".into(),
             fps: None,
             per_cam_data,
@@ -855,6 +859,64 @@ mod test {
             .unwrap_or_else(|e| panic!("reading {}: {e}", saved.display()));
         std::mem::drop(ws);
         buf
+    }
+
+    /// The metadata of a new recording has the recording time with its UTC
+    /// offset, as plain RFC 3339, and beside it the name of the time zone.
+    #[test]
+    fn recording_time_zone_is_saved_in_metadata() {
+        let root = tempfile::tempdir().unwrap();
+        let braid_root = root.path().join("test.braid");
+
+        let berlin = jiff::tz::TimeZone::get("Europe/Berlin").unwrap();
+        let ts: jiff::Timestamp = "2026-06-25T15:16:03.339709124Z".parse().unwrap();
+        // As `jiff::ZonedDateTime::now()` on a computer in this time zone.
+        let local = ts.to_zoned_datetime(berlin);
+
+        let start_cfg = StartSavingCsvConfig {
+            out_dir: braid_root.clone(),
+            local: Some(strand_datetime_conversion::fixed_offset(&local)),
+            local_time_zone: strand_datetime_conversion::iana_time_zone_name(&local),
+            git_rev: "<test>".into(),
+            fps: None,
+            per_cam_data: Default::default(),
+            print_stats: false,
+            save_performance_histograms: false,
+            if_interrupted: Default::default(),
+        };
+        let cam_manager = ConnectedCamerasManager::new(
+            &None,
+            std::collections::BTreeSet::new(),
+            Arc::new(AtomicBool::new(true)),
+            Arc::new(AtomicBool::new(true)),
+            None,
+            None,
+        );
+
+        // Held alive: dropping a `WritingState` zips the directory into a
+        // .braidz and removes it, taking the file we want to inspect with it.
+        let ws = WritingState::new(
+            start_cfg,
+            cam_manager.sample(),
+            &None,
+            Arc::new(braid_types::default_tracking_params_full_3d()),
+            true,
+            BraidMetadataBuilder::saving_program_name("t"),
+        )
+        .unwrap();
+
+        let saved = braid_root.join(braid_types::BRAID_METADATA_YML_FNAME);
+        let buf = std::fs::read_to_string(&saved)
+            .unwrap_or_else(|e| panic!("reading {}: {e}", saved.display()));
+        std::mem::drop(ws);
+
+        assert!(
+            buf.contains(
+                "original_recording_time: 2026-06-25T17:16:03.339709124+02:00\n\
+                 original_recording_time_zone: Europe/Berlin\n"
+            ),
+            "{buf}"
+        );
     }
 
     /// The saved file must name every parameter, even the ones the user left at
@@ -934,6 +996,7 @@ mod test {
             let cfg = StartSavingCsvConfig {
                 out_dir: braid_root.clone(),
                 local: None,
+                local_time_zone: None,
                 git_rev: "<impossible git rev>".into(),
                 fps: None,
                 per_cam_data: Default::default(),
@@ -991,6 +1054,7 @@ mod test {
         let cfg = StartSavingCsvConfig {
             out_dir: braid_root.clone(),
             local: None,
+            local_time_zone: None,
             git_rev: "<impossible git rev>".into(),
             fps: None,
             per_cam_data: Default::default(),
@@ -1095,6 +1159,7 @@ mod test {
             let cfg = StartSavingCsvConfig {
                 out_dir: braid_root.clone(),
                 local: None,
+                local_time_zone: None,
                 git_rev: "<impossible git rev>".into(),
                 fps: None,
                 per_cam_data: Default::default(),

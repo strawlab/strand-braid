@@ -4,6 +4,7 @@ metadata:
   schema: 1
   git_revision: f801a2d7ae24e7138a463ea8be9dd6c5d5919254
   original_recording_time: 2020-11-04T17:41:58.039288607+01:00
+  original_recording_time_zone: Europe/Berlin
   save_empty_data2d: true
   saving_program_name: ''
 cam_info:

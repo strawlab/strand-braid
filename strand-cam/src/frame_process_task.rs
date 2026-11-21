@@ -1288,6 +1288,10 @@ pub(crate) async fn frame_process_task<'a>(
                                             strand_cam_csv_config_types::FullCfgFview2_0_26 {
                                                 app: save_cfg,
                                                 camera: camera_cfg.clone(),
+                                                created_at_time_zone:
+                                                    strand_datetime_conversion::iana_time_zone_name(
+                                                        &local,
+                                                    ),
                                                 created_at: local,
                                                 csv_rate_limit: rate_limit,
                                                 object_detection_cfg,
@@ -1557,6 +1561,8 @@ pub(crate) async fn frame_process_task<'a>(
                                 let cfg = flydra2::StartSavingCsvConfig {
                                     out_dir: my_dir.clone(),
                                     local: Some(strand_datetime_conversion::fixed_offset(&local)),
+                                    local_time_zone:
+                                        strand_datetime_conversion::iana_time_zone_name(&local),
                                     git_rev: env!("GIT_HASH").to_string(),
                                     fps: expected_fps,
                                     per_cam_data,

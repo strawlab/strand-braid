@@ -690,7 +690,12 @@ pub enum IfSavingInterrupted {
 #[derive(Debug)]
 pub struct StartSavingCsvConfig {
     pub out_dir: std::path::PathBuf,
+    /// When the recording started, with the UTC offset of the recording
+    /// computer.
     pub local: Option<jiff::ZonedDateTime>,
+    /// The IANA name of the time zone of `local`, e.g. `Europe/Berlin`, if
+    /// known. See [strand_datetime_conversion::iana_time_zone_name].
+    pub local_time_zone: Option<String>,
     pub git_rev: String,
     pub fps: Option<f32>,
     pub per_cam_data: BTreeMap<RawCamName, braid_types::PerCamSaveData>,

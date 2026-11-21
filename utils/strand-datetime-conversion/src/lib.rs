@@ -13,6 +13,9 @@
 //!   over the years store e.g. `2020-11-04T17:41:58.039288607+01:00`, which
 //!   has no time zone annotation in square brackets and is therefore not what
 //!   the serde implementation of [jiff::ZonedDateTime] reads or writes.
+//! - Name the time zone of a datetime ([iana_time_zone_name]) so it can be
+//!   stored next to such a string, and check a stored name against a stored
+//!   UTC offset ([time_zone_matches_offset]).
 //! - Format filenames with templates written for `chrono` ([format_compat])
 //!   and display datetimes as `chrono` did ([display_compat]).
 
@@ -99,17 +102,42 @@ pub fn f64_to_datetime(timestamp_f64: f64) -> Timestamp {
     Timestamp::new(secs, nsecs).unwrap()
 }
 
-/// The current time in the system time zone, with the time zone replaced by
-/// its present UTC offset.
-pub fn now_fixed_offset() -> ZonedDateTime {
-    fixed_offset(&ZonedDateTime::now())
-}
-
 /// Replace the time zone of `dt` with the fixed UTC offset in effect at `dt`.
 ///
 /// The instant and the civil (wall clock) time are unchanged.
 pub fn fixed_offset(dt: &ZonedDateTime) -> ZonedDateTime {
     dt.with_time_zone(TimeZone::fixed(dt.offset()))
+}
+
+/// The IANA name of the time zone of `dt`, e.g. `Europe/Berlin`.
+///
+/// This is for a `dt` in the system time zone, as [ZonedDateTime::now] and
+/// [to_local] return. It is `None` when the system time zone has no IANA name
+/// (it could not be found or is given as a POSIX rule in the `TZ` environment
+/// variable) and for a fixed UTC offset other than zero.
+///
+/// Do not use this on a parsed datetime: an offset of zero is the time zone
+/// `UTC` here, which says more than a parsed `+00:00` does.
+///
+/// Our files store this name next to the datetime, which is itself stored
+/// with only its UTC offset. See [time_zone_matches_offset] to check a pair
+/// read from a file.
+pub fn iana_time_zone_name(dt: &ZonedDateTime) -> Option<String> {
+    dt.time_zone().iana_name().map(str::to_string)
+}
+
+/// Whether the time zone `name` has, at the instant `dt`, the UTC offset of
+/// `dt`.
+///
+/// This is `false` if `name` is not in the time zone database of this
+/// computer. Old names are dropped from the database over the years, so
+/// `false` does not show that `name` was wrong when it was written.
+///
+/// Where a time zone name and a datetime come from different sources (e.g.
+/// the name from `textlog.csv` and the datetime from `braid_metadata.yml` in
+/// a `.braidz` file), the name is only to be believed if this is `true`.
+pub fn time_zone_matches_offset(name: &str, dt: &ZonedDateTime) -> bool {
+    TimeZone::get(name).is_ok_and(|tz| tz.to_offset(dt.timestamp()) == dt.offset())
 }
 
 /// Express the instant `ts` with the UTC offset `offset`.
@@ -343,6 +371,42 @@ mod tests {
         }
         let dt = parse_rfc3339("2022-11-03 15:56:04 -0530").unwrap();
         assert_eq!(to_rfc3339(&dt), "2022-11-03T15:56:04-05:30");
+    }
+
+    #[test]
+    fn test_iana_time_zone_name() {
+        let berlin = TimeZone::get("Europe/Berlin").unwrap();
+        let ts: Timestamp = "2026-06-25T15:16:03Z".parse().unwrap();
+        let dt = ts.to_zoned_datetime(berlin);
+        assert_eq!(iana_time_zone_name(&dt).as_deref(), Some("Europe/Berlin"));
+        // The name is not part of what is written.
+        assert_eq!(to_rfc3339(&dt), "2026-06-25T17:16:03+02:00");
+
+        assert_eq!(iana_time_zone_name(&fixed_offset(&dt)), None);
+        assert_eq!(
+            iana_time_zone_name(&ts.to_zoned_datetime(TimeZone::unknown())),
+            None
+        );
+    }
+
+    #[test]
+    fn test_time_zone_matches_offset() {
+        let summer = parse_rfc3339("2026-06-25T17:16:03+02:00").unwrap();
+        let winter = parse_rfc3339("2020-11-04T17:41:58.039288607+01:00").unwrap();
+        for dt in [&summer, &winter] {
+            assert!(time_zone_matches_offset("Europe/Berlin", dt));
+            assert!(!time_zone_matches_offset("UTC", dt));
+            assert!(!time_zone_matches_offset("America/New_York", dt));
+            assert!(!time_zone_matches_offset("Mars/Olympus", dt));
+            assert!(!time_zone_matches_offset("", dt));
+        }
+        // The same offset, but only for part of the year.
+        assert!(time_zone_matches_offset("Africa/Johannesburg", &summer));
+        assert!(!time_zone_matches_offset("Africa/Johannesburg", &winter));
+
+        let utc = parse_rfc3339("2026-06-25T15:16:03+00:00").unwrap();
+        assert!(time_zone_matches_offset("UTC", &utc));
+        assert!(!time_zone_matches_offset("Europe/Berlin", &utc));
     }
 
     #[test]

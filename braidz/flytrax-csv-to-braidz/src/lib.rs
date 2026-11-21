@@ -277,6 +277,7 @@ where
             original_recording_time: Some(strand_datetime_conversion::fixed_offset(
                 &cfg.created_at,
             )),
+            original_recording_time_zone: cfg.created_at_time_zone.clone(),
             save_empty_data2d: false, // We do filtering below, but is this correct?
             saving_program_name: env!("CARGO_PKG_NAME").to_string(),
             ptp_utc_offset_secs: None,

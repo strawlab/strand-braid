@@ -210,6 +210,26 @@ Archive:  20191119_114103.NOT-A-VALID-BRAIDZ
 The most important tables in the `.braidz` file are `kalman_estimates`, with the
 3D tracking results, and `data2d_distorted`, with the 2D camera detections.
 
+#### `braid_metadata.yml`
+
+`original_recording_time` is when the recording started, as an RFC 3339 time
+with the UTC offset of the recording computer, e.g.
+`2026-06-25T17:16:03.339709124+02:00`. `original_recording_time_zone` is the
+name of that computer's time zone in the IANA time zone database, e.g.
+`Europe/Berlin`. The offset gives the local time of day at the start of the
+recording. The name additionally gives it for the rest of the recording when
+that runs through a change to or from daylight saving time, and says where the
+offset is from.
+
+`original_recording_time_zone` is absent if the recording computer could not
+name its time zone, and in files saved by Braid 1.0.0-rc.6 and earlier. The
+first line of `textlog.csv` in those older files has the name as
+`time_tzname0`. The readers in this repository (e.g. `braidz-cli`) report that
+name as `original_recording_time_zone` if the textlog was written at the
+recording time and the time zone has the stored UTC offset at that time. A file
+made later from a recording, e.g. by retracking, has a new textlog which names
+the time zone of the computer it was made on. That name is not used.
+
 #### `data2d_distorted` table
 
 The `data2d_distorted` table contains the raw (2D) camera detections and is

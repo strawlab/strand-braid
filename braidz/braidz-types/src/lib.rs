@@ -20,6 +20,24 @@ pub struct BraidMetadata {
     /// RFC 3339 string, e.g. `2020-11-04T17:41:58.039288607+01:00`.
     #[serde(default, with = "strand_datetime_conversion::rfc3339::option")]
     pub original_recording_time: Option<jiff::ZonedDateTime>,
+    /// The IANA name of the time zone of the recording computer when the
+    /// recording started, e.g. `Europe/Berlin`.
+    ///
+    /// [Self::original_recording_time] has the UTC offset then in effect.
+    /// This says which time zone that offset belongs to, and so also what the
+    /// offset is at other times in the recording, e.g. after a change to or
+    /// from daylight saving time.
+    ///
+    /// `None` if the recording computer could not name its time zone. Files
+    /// saved before this field existed do not store it. For those,
+    /// `braidz-parser` fills it in with the name it finds in `textlog.csv`,
+    /// provided the textlog was written at the recording time and that time
+    /// zone has the UTC offset of [Self::original_recording_time] then.
+    ///
+    /// The name is as the recording computer gave it. It may be missing from
+    /// the time zone database of the computer reading the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_recording_time_zone: Option<String>,
     pub save_empty_data2d: bool,
     /// The name of the saving program.
     ///
@@ -221,5 +239,31 @@ save_empty_data2d: true
             written.contains("original_recording_time: 2020-11-04T17:41:58.039288607+01:00"),
             "{written}"
         );
+
+        // This file predates the time zone name, and none is written for it.
+        assert_eq!(md.original_recording_time_zone, None);
+        assert!(
+            !written.contains("original_recording_time_zone"),
+            "{written}"
+        );
+    }
+
+    #[test]
+    fn recording_time_zone_is_stored_next_to_recording_time() {
+        let yaml = "schema: 3
+git_revision: 5e9d3b9ac39cecc5328ffd71890f321c9c1addce
+original_recording_time: 2026-06-25T17:16:03.339709124+02:00
+original_recording_time_zone: Europe/Berlin
+save_empty_data2d: true
+saving_program_name: braid
+";
+        let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
+        assert_eq!(
+            md.original_recording_time_zone.as_deref(),
+            Some("Europe/Berlin")
+        );
+        // The datetime itself stays plain RFC 3339, which is what readers
+        // from before this field existed (and other software) can parse.
+        assert_eq!(serde_yaml::to_string(&md).unwrap(), yaml);
     }
 }

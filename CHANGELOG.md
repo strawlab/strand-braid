@@ -16,6 +16,25 @@
   neither UTC nor TAI (such as a camera that has become grandmaster) is
   reported there, instead of Braid dropping every frame with "Is time running
   backwards?".
+* The name of the recording computer's time zone, e.g. `Europe/Berlin`, is
+  saved in `.braidz` files as `original_recording_time_zone` in
+  `braid_metadata.yml`, and in the header of the CSV files of Strand Camera's
+  object detection (`flytrax*.csv`) as `created_at_time_zone`.
+  `flytrax-csv-to-braidz` and `braid-offline-retrack` carry it to the files
+  they write. The times beside it (`original_recording_time`, `created_at`)
+  are unchanged: RFC 3339 with the UTC offset, which older versions and other
+  software read as before. The name is left out if the computer cannot name
+  its time zone.
+* For a `.braidz` file from before this, the time zone name is taken from
+  the first line of `textlog.csv`, where Braid has long written it, and
+  reported as `original_recording_time_zone`. This is done only if the
+  textlog was written at the recording time (in a retracked file it names the
+  time zone of the retracking computer) and that time zone has, at the
+  recording time, the UTC offset stored in the file. The two can differ, e.g.
+  if Braid was run with the `TZ` environment variable set.
+  A file with no `braid_metadata.yml` has no stored offset. If its textlog
+  names a time zone, `original_recording_time` is now reported with the offset
+  of that time zone and no longer with that of the computer reading the file.
 * `braid-offline-retrack --keep-braid-dir-on-fail` keeps the `.braid` directory
   in which the output was being assembled when tracking fails, for inspection.
   Without it the directory is deleted (see "Changed").
