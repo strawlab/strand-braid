@@ -168,11 +168,11 @@ dependencies = [
 name = "ads-webasm"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "csv",
  "gloo-events 0.3.0",
  "gloo-file 0.4.0",
  "gloo-timers 0.4.0",
+ "jiff 1.0.1",
  "js-sys",
  "libflate",
  "qrcode",
@@ -183,6 +183,7 @@ dependencies = [
  "strand-bui-backend-session-types",
  "strand-cam-bui-types",
  "strand-cam-enum-iter",
+ "strand-datetime-conversion",
  "strand-http-video-streaming-types",
  "textured-tri-mesh",
  "uuid",
@@ -198,7 +199,7 @@ name = "ads-webasm-example"
 version = "0.1.0"
 dependencies = [
  "ads-webasm",
- "chrono",
+ "jiff 1.0.1",
  "js-sys",
  "serde",
  "serde_yaml",
@@ -439,9 +440,10 @@ dependencies = [
 name = "apriltag-detection-writer"
 version = "0.1.0"
 dependencies = [
- "chrono",
+ "jiff 1.0.1",
  "serde",
  "serde_yaml",
+ "strand-datetime-conversion",
 ]
 
 [[package]]
@@ -466,12 +468,12 @@ dependencies = [
  "ads-apriltag",
  "apriltag-detection-writer",
  "camino",
- "chrono",
  "clap",
  "convert-image",
  "csv",
  "download-verify",
  "eyre",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "pending-file",
  "serde",
@@ -1189,9 +1191,9 @@ dependencies = [
 name = "bg-movie-writer"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "ffmpeg-rewriter",
  "ffmpeg-writer",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "mp4-writer",
  "nvenc",
@@ -1517,12 +1519,12 @@ dependencies = [
  "bundle-adj",
  "cam-geom",
  "camino",
- "chrono",
  "clap",
  "download-verify",
  "env-tracing-logger",
  "eyre",
  "flydra-mvg",
+ "jiff 1.0.1",
  "levenberg-marquardt-sparse",
  "nalgebra 0.35.0",
  "opencv-ros-camera",
@@ -1662,7 +1664,6 @@ dependencies = [
  "braid-types",
  "braidz-parser",
  "braidz-types",
- "chrono",
  "clap",
  "convert-image",
  "csv",
@@ -1676,6 +1677,7 @@ dependencies = [
  "frame-source",
  "futures",
  "indicatif 0.17.11",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "mp4-writer",
  "nalgebra 0.35.0",
@@ -1685,6 +1687,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strand-cam-remote-control",
+ "strand-datetime-conversion",
  "strand-dynamic-frame",
  "tagger",
  "tempfile",
@@ -1710,7 +1713,6 @@ dependencies = [
  "braid-types",
  "build-util",
  "bytes",
- "chrono",
  "clap",
  "cookie",
  "cookie_store",
@@ -1725,6 +1727,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "include_dir",
+ "jiff 1.0.1",
  "preferences-serde1",
  "semver",
  "serde_json",
@@ -1760,14 +1763,15 @@ dependencies = [
  "braid-types",
  "braidz-parser",
  "cam-geom",
- "chrono",
  "clap",
  "eyre",
  "flydra-mvg",
  "flydra2",
+ "jiff 1.0.1",
  "nalgebra 0.35.0",
  "opencv-ros-camera",
  "serde",
+ "strand-datetime-conversion",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -1776,14 +1780,14 @@ dependencies = [
 
 [[package]]
 name = "braid-triggerbox"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "214762ad6c8857a5c90c22be465943fb9f1097db495b330732c7688e4431abd4"
+checksum = "35ae1c3c1c5cde1f7fa2238dcd0ac4bee0cc2173f8b9eb3662f85ebae8520cea"
 dependencies = [
  "anyhow",
  "braid-triggerbox-comms",
- "chrono",
  "crc",
+ "jiff 1.0.1",
  "log",
  "lstsq",
  "nalgebra 0.35.0",
@@ -1809,12 +1813,12 @@ dependencies = [
  "axum-token-auth",
  "base64 0.22.1",
  "bytes",
- "chrono",
  "cookie",
  "csv",
  "eyre",
  "flydra-feature-detector-types",
  "http 1.5.0",
+ "jiff 1.0.1",
  "num-integer",
  "ordered-float 4.6.0",
  "percent-encoding",
@@ -1862,8 +1866,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "braid-types",
- "chrono",
  "csv",
+ "jiff 1.0.1",
 ]
 
 [[package]]
@@ -1873,10 +1877,10 @@ dependencies = [
  "anyhow",
  "braid-types",
  "braidz-parser",
- "chrono",
  "clap",
  "download-verify",
  "env-tracing-logger",
+ "jiff 1.0.1",
  "serde_yaml",
  "tabled",
  "tracing",
@@ -1948,7 +1952,6 @@ dependencies = [
  "braid-mvg",
  "braid-types",
  "braidz-types",
- "chrono",
  "csv",
  "csv-eof",
  "download-verify",
@@ -1957,6 +1960,7 @@ dependencies = [
  "groupby",
  "hdrhistogram",
  "image",
+ "jiff 1.0.1",
  "libflate",
  "ordered-float 4.6.0",
  "regex",
@@ -1998,10 +2002,11 @@ version = "0.1.0"
 dependencies = [
  "braid-mvg",
  "braid-types",
- "chrono",
+ "jiff 1.0.1",
  "regex",
  "serde",
  "serde_yaml",
+ "strand-datetime-conversion",
 ]
 
 [[package]]
@@ -2100,7 +2105,6 @@ name = "burn-timestamps"
 version = "0.1.0"
 dependencies = [
  "camino",
- "chrono",
  "clap",
  "env-tracing-logger",
  "eyre",
@@ -2109,6 +2113,7 @@ dependencies = [
  "font-drawing",
  "frame-source",
  "indicatif 0.17.11",
+ "jiff 1.0.1",
  "rusttype",
  "strand-dynamic-frame",
  "ttf-firacode",
@@ -2274,12 +2279,13 @@ name = "camcal"
 version = "0.1.0"
 dependencies = [
  "checkerboard-calibrate",
- "chrono",
  "eyre",
+ "jiff 1.0.1",
  "nalgebra 0.35.0",
  "opencv-ros-camera",
  "serde",
  "serde_yaml",
+ "strand-datetime-conversion",
 ]
 
 [[package]]
@@ -2435,8 +2441,8 @@ name = "ci2"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
  "dyn-clone",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "strand-cam-types",
  "strand-dynamic-frame",
@@ -2473,9 +2479,9 @@ name = "ci2-pylon"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
  "ci2",
  "ci2-pylon-types",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "pylon-shimload",
  "rlimit",
@@ -2497,13 +2503,13 @@ version = "0.1.0"
 dependencies = [
  "braid-sim",
  "braid-types",
- "chrono",
  "ci2",
  "ci2-pylon-types",
  "eyre",
  "flydra-feature-detector",
  "flydra-feature-detector-types",
  "flydra-mvg",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "strand-dynamic-frame",
 ]
@@ -2541,9 +2547,9 @@ name = "ci2-vimba"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
  "ci2",
  "ci2-vimba-types",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "strand-dynamic-frame",
  "tempfile",
@@ -2564,8 +2570,8 @@ name = "ci2-webcam"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
  "ci2",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "nokhwa",
  "strand-dynamic-frame",
@@ -3160,13 +3166,13 @@ dependencies = [
 name = "create-timelapse"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "clap",
  "env-tracing-logger",
  "eyre",
  "frame-source",
  "h264-reader",
  "indicatif 0.17.11",
+ "jiff 1.0.1",
  "mp4-writer",
  "pending-file",
  "strand-cam-remote-control",
@@ -4972,7 +4978,7 @@ name = "env-tracing-logger"
 version = "0.1.0"
 dependencies = [
  "ansi_term",
- "chrono",
+ "jiff 1.0.1",
  "time",
  "tracing",
  "tracing-subscriber",
@@ -5006,7 +5012,7 @@ dependencies = [
  "anstream",
  "anstyle",
  "env_filter",
- "jiff",
+ "jiff 0.2.37",
  "log",
 ]
 
@@ -5220,7 +5226,6 @@ checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 name = "ffmpeg-rewriter"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "convert-image",
  "env-tracing-logger",
  "eyre",
@@ -5229,6 +5234,7 @@ dependencies = [
  "frame-source",
  "glob",
  "image",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "mp4",
  "mp4-writer",
@@ -5238,6 +5244,7 @@ dependencies = [
  "serde_json",
  "srt-writer",
  "strand-cam-remote-control",
+ "strand-datetime-conversion",
  "strand-dynamic-frame",
  "tempfile",
  "test-log",
@@ -5371,13 +5378,13 @@ version = "0.1.0"
 dependencies = [
  "braid-types",
  "cast",
- "chrono",
  "download-verify",
  "env_logger",
  "eyre",
  "fastfreeimage",
  "flydra-feature-detector-types",
  "fmf",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "parry-geom",
  "parry2d-f64",
@@ -5435,7 +5442,6 @@ dependencies = [
  "build-util",
  "cam-geom",
  "camino",
- "chrono",
  "convert-image",
  "csv",
  "dyn-clone",
@@ -5447,8 +5453,8 @@ dependencies = [
  "futures",
  "hdrhistogram",
  "http-body",
- "iana-time-zone",
  "include_dir",
+ "jiff 1.0.1",
  "libflate",
  "machine-vision-formats",
  "nalgebra 0.35.0",
@@ -5520,7 +5526,6 @@ dependencies = [
  "braidz-parser",
  "braidz-types",
  "camino",
- "chrono",
  "clap",
  "csv",
  "download-verify",
@@ -5531,6 +5536,7 @@ dependencies = [
  "flytrax-apriltags-calibration",
  "glob",
  "image",
+ "jiff 1.0.1",
  "opencv-ros-camera",
  "serde",
  "serde_yaml",
@@ -5551,7 +5557,7 @@ name = "fmf"
 version = "0.1.0"
 dependencies = [
  "byteorder",
- "chrono",
+ "jiff 1.0.1",
  "libflate",
  "machine-vision-formats",
  "strand-datetime-conversion",
@@ -5564,13 +5570,13 @@ name = "fmf-cli"
 version = "1.0.0-rc.6"
 dependencies = [
  "anyhow",
- "chrono",
  "clap",
  "convert-image",
  "env_logger",
  "fmf",
  "glob",
  "image",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "pending-file",
  "strand-dynamic-frame",
@@ -5733,12 +5739,12 @@ name = "frame-source"
 version = "0.1.0"
 dependencies = [
  "bytes",
- "chrono",
  "eyre",
  "fmf",
  "glob",
  "h264-reader",
  "indicatif 0.17.11",
+ "jiff 1.0.1",
  "kamadak-exif",
  "machine-vision-formats",
  "memchr",
@@ -5748,6 +5754,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strand-cam-remote-control",
+ "strand-datetime-conversion",
  "strand-dynamic-frame",
  "thiserror 2.0.21",
  "tiff 0.9.1",
@@ -5766,10 +5773,10 @@ dependencies = [
  "byteorder",
  "cam-geom",
  "camcal",
- "chrono",
  "csv",
  "dlt",
  "image",
+ "jiff 1.0.1",
  "nalgebra 0.35.0",
  "ncollide-geom",
  "ncollide2d-updated",
@@ -5779,6 +5786,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "simple-obj-parse",
+ "strand-datetime-conversion",
  "textured-tri-mesh",
  "thiserror 2.0.21",
  "tracing",
@@ -5791,10 +5799,10 @@ dependencies = [
  "anyhow",
  "braid-mvg",
  "cam-geom",
- "chrono",
  "clap",
  "env_logger",
  "freemovr-calibration",
+ "jiff 1.0.1",
  "nalgebra 0.35.0",
  "tracing",
 ]
@@ -5804,10 +5812,11 @@ name = "freemovr-calibration-webapp"
 version = "0.1.0"
 dependencies = [
  "ads-webasm",
- "chrono",
  "freemovr-calibration",
+ "jiff 1.0.1",
  "js-sys",
  "serde",
+ "strand-datetime-conversion",
  "tracing",
  "wasm-bindgen",
  "wasm-logger",
@@ -7585,9 +7594,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ab1baf72f08796de0260609515130699b890ac25f30e610ad894bc5856cafdb"
 dependencies = [
  "defmt",
- "jiff-core",
- "jiff-static",
- "jiff-tzdb-platform",
+ "jiff-core 0.1.1",
+ "jiff-static 0.2.37",
+ "jiff-tzdb-platform 0.1.3",
+ "js-sys",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "wasm-bindgen",
+ "windows-link",
+]
+
+[[package]]
+name = "jiff"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed5d126d72eb017f10b302e73bdeca446bea405ee449af4d9e7866d6b082d83e"
+dependencies = [
+ "jiff-core 1.0.1",
+ "jiff-static 1.0.1",
+ "jiff-tzdb-platform 1.0.0",
  "js-sys",
  "log",
  "portable-atomic",
@@ -7608,15 +7635,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff-core"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6b46a105a9874634dd96231021526bf24ca04955a5998c59a9c7666e634b7b8"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "jiff-static"
 version = "0.2.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "378268a1116ad67ae6228701118ac9f491d78fda38a40a1f1a9e1348de6f7212"
 dependencies = [
- "jiff-core",
+ "jiff-core 0.1.1",
  "proc-macro2",
  "quote 1.0.47",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0127e9bde3c6130d6169e7d8d68676e4be69c4bf7573c308b6f960a5089c428"
+dependencies = [
+ "jiff-core 1.0.1",
+ "proc-macro2",
+ "quote 1.0.47",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -7626,12 +7674,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "142bd39932ad231f10513df9ab62661fead8719872150b7ad02a2df79f4e141e"
 
 [[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
 name = "jiff-tzdb-platform"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "875a5a69ac2bab1a891711cf5eccbec1ce0341ea805560dcd90b7a2e925132e8"
 dependencies = [
- "jiff-tzdb",
+ "jiff-tzdb 0.1.8",
+]
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb 1.0.0",
 ]
 
 [[package]]
@@ -8518,7 +8581,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bitstream-io 1.10.0",
- "chrono",
+ "jiff 1.0.1",
 ]
 
 [[package]]
@@ -8526,9 +8589,10 @@ name = "mkv-strand-reader"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
  "clap",
+ "jiff 1.0.1",
  "mkv-parser-kit",
+ "strand-datetime-conversion",
  "thiserror 2.0.21",
 ]
 
@@ -8585,12 +8649,12 @@ name = "mp4-bframe-doctor"
 version = "1.0.0-rc.6"
 dependencies = [
  "camino",
- "chrono",
  "clap",
  "env-tracing-logger",
  "eyre",
  "frame-source",
  "h264-reader",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "mp4-writer",
  "pending-file",
@@ -8604,18 +8668,19 @@ name = "mp4-misp-inserter"
 version = "1.0.0-rc.6"
 dependencies = [
  "camino",
- "chrono",
  "clap",
  "env-tracing-logger",
  "eyre",
  "ffmpeg-writer",
  "frame-source",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "mp4-writer",
  "serde",
  "serde_json",
  "srt-writer",
  "strand-cam-remote-control",
+ "strand-datetime-conversion",
  "strand-dynamic-frame",
  "tempfile",
  "tracing",
@@ -8625,7 +8690,6 @@ dependencies = [
 name = "mp4-writer"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "clap",
  "convert-image",
  "dynlink-cuda",
@@ -8636,6 +8700,7 @@ dependencies = [
  "frame-source",
  "h264-reader",
  "image",
+ "jiff 1.0.1",
  "less-avc",
  "less-avc-wrapper",
  "machine-vision-formats",
@@ -8645,6 +8710,7 @@ dependencies = [
  "rusttype",
  "serde_json",
  "strand-cam-remote-control",
+ "strand-datetime-conversion",
  "strand-dynamic-frame",
  "tempfile",
  "thiserror 2.0.21",
@@ -11200,7 +11266,7 @@ dependencies = [
  "cfg_aliases",
  "crossbeam",
  "futures",
- "jiff",
+ "jiff 0.2.37",
  "re_async",
  "re_error",
  "re_log",
@@ -11227,7 +11293,7 @@ dependencies = [
  "crossbeam",
  "egui 0.37.0",
  "futures",
- "jiff",
+ "jiff 0.2.37",
  "parking_lot",
  "re_agent",
  "re_agent_ui",
@@ -11261,7 +11327,7 @@ dependencies = [
  "cfg_aliases",
  "egui 0.37.0",
  "image",
- "jiff",
+ "jiff 0.2.37",
  "pulldown-cmark",
  "re_agent",
  "re_async",
@@ -11284,7 +11350,7 @@ dependencies = [
  "crossbeam",
  "directories 6.0.0",
  "ehttp",
- "jiff",
+ "jiff 0.2.37",
  "re_build_info",
  "re_error",
  "re_log",
@@ -11328,7 +11394,7 @@ dependencies = [
  "arrow",
  "egui 0.37.0",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "re_format",
  "re_span",
  "re_tracing",
@@ -11412,7 +11478,7 @@ dependencies = [
  "hmac",
  "http 1.5.0",
  "indicatif 0.18.6",
- "jiff",
+ "jiff 0.2.37",
  "jsonwebtoken",
  "parking_lot",
  "rand 0.9.5",
@@ -11494,7 +11560,7 @@ dependencies = [
  "anyhow",
  "cargo_metadata",
  "glob",
- "jiff",
+ "jiff 0.2.37",
  "re_workspace_hack",
  "sha2 0.10.9",
  "unindent",
@@ -11570,7 +11636,7 @@ dependencies = [
  "ehttp",
  "futures",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "re_arrow_util",
  "re_async",
  "re_backoff",
@@ -11872,7 +11938,7 @@ dependencies = [
  "egui_extras",
  "egui_plot",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "re_arrow_ui",
  "re_capabilities",
  "re_chunk_store",
@@ -11941,7 +12007,7 @@ dependencies = [
  "egui_table",
  "futures",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "nohash-hasher",
  "ordered-float 5.5.0",
  "re_analytics",
@@ -11992,7 +12058,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "opentelemetry",
  "opentelemetry-proto",
  "parking_lot",
@@ -12098,7 +12164,7 @@ checksum = "967dba20065111e5d9b2701c9160a8763ac9917cd7578291a77250f41ca7eed0"
 dependencies = [
  "half 2.7.1",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "num-traits",
  "re_int",
  "re_log",
@@ -12377,7 +12443,7 @@ dependencies = [
  "ehttp",
  "futures",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "js-sys",
  "lz4_flex",
  "parking_lot",
@@ -12438,7 +12504,7 @@ dependencies = [
  "fixed",
  "half 2.7.1",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "natord",
  "nohash-hasher",
  "num-derive",
@@ -12669,7 +12735,7 @@ dependencies = [
  "arrow",
  "http 1.5.0",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "lz4_flex",
  "opentelemetry",
  "prost",
@@ -12854,7 +12920,7 @@ dependencies = [
  "http 1.5.0",
  "http-body",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "opentelemetry",
  "opentelemetry-proto",
  "quiver",
@@ -13115,7 +13181,7 @@ dependencies = [
  "http-body",
  "infer",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "nohash-hasher",
  "opentelemetry",
  "parking_lot",
@@ -13359,7 +13425,7 @@ dependencies = [
  "egui_extras",
  "getrandom 0.3.4",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "notify",
  "nucleo-matcher",
  "num-traits",
@@ -13853,7 +13919,7 @@ dependencies = [
  "glam 0.33.12",
  "image",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "js-sys",
  "num-traits",
  "objc2 0.6.4",
@@ -14438,7 +14504,7 @@ dependencies = [
  "indexmap 2.14.2",
  "indicatif 0.18.6",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.37",
  "libc",
  "log",
  "mcap",
@@ -15324,7 +15390,7 @@ dependencies = [
  "hex",
  "indexmap 1.9.3",
  "indexmap 2.14.2",
- "jiff",
+ "jiff 0.2.37",
  "schemars 0.9.0",
  "schemars 1.2.2",
  "serde_core",
@@ -15461,12 +15527,12 @@ name = "show-timestamps"
 version = "1.0.0-rc.6"
 dependencies = [
  "camino",
- "chrono",
  "clap",
  "env-tracing-logger",
  "eyre",
  "frame-source",
  "indicatif 0.17.11",
+ "jiff 1.0.1",
  "serde",
  "serde_json",
  "srt-writer",
@@ -15827,13 +15893,13 @@ name = "strand-bui-backend-session"
 version = "0.1.0"
 dependencies = [
  "axum",
- "chrono",
  "cookie_store",
  "http 1.5.0",
  "http-body-util",
  "hyper",
  "hyper-util",
  "if-addrs",
+ "jiff 1.0.1",
  "serde",
  "serde_json",
  "strand-bui-backend-session-types",
@@ -15869,7 +15935,6 @@ dependencies = [
  "build-util",
  "byteorder",
  "camcal",
- "chrono",
  "ci2",
  "ci2-async",
  "ci2-pylon",
@@ -15901,6 +15966,7 @@ dependencies = [
  "http-body",
  "imops",
  "include_dir",
+ "jiff 1.0.1",
  "json-lines",
  "libflate",
  "lstsq",
@@ -15966,7 +16032,7 @@ dependencies = [
 name = "strand-cam-bui-types"
 version = "0.1.0"
 dependencies = [
- "chrono",
+ "jiff 1.0.1",
  "serde",
 ]
 
@@ -15974,11 +16040,12 @@ dependencies = [
 name = "strand-cam-csv-config-types"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "eyre",
  "flydra-feature-detector-types",
+ "jiff 1.0.1",
  "serde",
  "serde_yaml",
+ "strand-datetime-conversion",
 ]
 
 [[package]]
@@ -16027,14 +16094,15 @@ dependencies = [
  "approx",
  "camcal",
  "camino",
- "chrono",
  "clap",
  "download-verify",
  "env-tracing-logger",
  "eyre",
  "glob",
  "image",
+ "jiff 1.0.1",
  "strand-cam-storetype",
+ "strand-datetime-conversion",
  "tempfile",
  "tracing",
  "zip",
@@ -16059,11 +16127,12 @@ dependencies = [
 name = "strand-cam-remote-control"
 version = "0.1.0"
 dependencies = [
- "chrono",
+ "jiff 1.0.1",
  "serde",
  "strand-cam-bui-types",
  "strand-cam-enum-iter",
  "strand-cam-types",
+ "strand-datetime-conversion",
 ]
 
 [[package]]
@@ -16093,7 +16162,6 @@ dependencies = [
 name = "strand-convert"
 version = "1.0.0-rc.6"
 dependencies = [
- "chrono",
  "clap",
  "convert-image",
  "download-verify",
@@ -16103,12 +16171,14 @@ dependencies = [
  "ffmpeg-writer",
  "frame-source",
  "indicatif 0.17.11",
+ "jiff 1.0.1",
  "mp4-writer",
  "nvenc",
  "ordered-float 4.6.0",
  "pending-file",
  "serde_json",
  "strand-cam-remote-control",
+ "strand-datetime-conversion",
  "strand-dynamic-frame",
  "tempfile",
  "tiff-decoder",
@@ -16121,7 +16191,9 @@ dependencies = [
 name = "strand-datetime-conversion"
 version = "0.1.0"
 dependencies = [
- "chrono",
+ "jiff 1.0.1",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -16138,12 +16210,13 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "chrono",
  "convert-image",
  "event-stream-types",
  "http-body",
+ "jiff 1.0.1",
  "serde_json",
  "strand-bui-backend-session-types",
+ "strand-datetime-conversion",
  "strand-dynamic-frame",
  "strand-http-video-streaming-types",
  "thiserror 2.0.21",
@@ -17539,7 +17612,7 @@ version = "0.1.0"
 dependencies = [
  "byteorder",
  "cast",
- "chrono",
+ "jiff 1.0.1",
  "machine-vision-formats",
  "strand-datetime-conversion",
  "strand-dynamic-frame",
@@ -17934,13 +18007,13 @@ name = "video2rrd"
 version = "0.2.0"
 dependencies = [
  "camino",
- "chrono",
  "clap",
  "convert-image",
  "env-tracing-logger",
  "eyre",
  "frame-source",
  "indicatif 0.17.11",
+ "jiff 1.0.1",
  "opencv-ros-camera",
  "pending-file",
  "re_build_info",
@@ -17948,6 +18021,7 @@ dependencies = [
  "re_sdk",
  "re_sdk_types",
  "serde_yaml",
+ "strand-datetime-conversion",
  "tempfile",
  "tracing",
  "undistort-image",
@@ -19158,7 +19232,7 @@ dependencies = [
 name = "write-debian-changelog"
 version = "1.0.0-rc.6"
 dependencies = [
- "chrono",
+ "jiff 1.0.1",
 ]
 
 [[package]]
