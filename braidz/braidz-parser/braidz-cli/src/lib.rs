@@ -28,22 +28,27 @@ pub struct Opt {
     #[arg(short, long)]
     pub frame_by_frame: bool,
 
-    /// timezone for times of day: `file` (the UTC offset stored in the
-    /// file), `local` (this computer's timezone), `utc`, or a fixed UTC
-    /// offset such as `+02:00`
+    /// timezone for times of day: `file` (the timezone of the recording
+    /// computer as stored in the file, or else its UTC offset when the
+    /// recording started), `local` (this computer's timezone), `utc`, a
+    /// timezone name such as `Europe/Berlin`, or a fixed UTC offset such as
+    /// `+02:00`
     #[arg(long, default_value = "file", allow_hyphen_values = true)]
     pub timezone: DisplayTimezone,
 }
 
 /// The timezone in which times of day are shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DisplayTimezone {
-    /// The UTC offset of the recording computer when the recording started,
-    /// as stored in the file.
+    /// The timezone of the recording computer, as stored in the file. For a
+    /// file which does not name it, the UTC offset of the recording computer
+    /// when the recording started.
     File,
     /// The timezone of the computer running `braidz-cli`.
     Local,
     Utc,
+    /// A timezone in the IANA time zone database, e.g. `Europe/Berlin`.
+    Named(jiff::tz::TimeZone),
     Fixed(jiff::tz::Offset),
 }
 
@@ -54,12 +59,15 @@ impl std::str::FromStr for DisplayTimezone {
             "file" => Ok(Self::File),
             "local" => Ok(Self::Local),
             "utc" => Ok(Self::Utc),
-            _ => parse_utc_offset(s).map(Self::Fixed).ok_or_else(|| {
-                format!(
-                    "expected `file`, `local`, `utc` or a UTC offset such as `+02:00`, \
-                    not `{s}`"
-                )
-            }),
+            _ => parse_utc_offset(s)
+                .map(Self::Fixed)
+                .or_else(|| jiff::tz::TimeZone::get(s).ok().map(Self::Named))
+                .ok_or_else(|| {
+                    format!(
+                        "expected `file`, `local`, `utc`, a timezone name such as \
+                        `Europe/Berlin` or a UTC offset such as `+02:00`, not `{s}`"
+                    )
+                }),
         }
     }
 }
@@ -83,6 +91,38 @@ fn display_utc_offset(offset: jiff::tz::Offset) -> String {
     } else {
         format!("{sign}{h:02}:{m:02}:{s:02}")
     }
+}
+
+/// The timezone of the recording computer, if the file names one which can
+/// be used here.
+///
+/// `name` is what the file stores as the name of that timezone and
+/// `recording_time` when the recording started, with the UTC offset of the
+/// recording computer. The timezone is used only if this computer knows it
+/// and it has that UTC offset at that time. Otherwise the offset is all we
+/// can rely on.
+fn recording_timezone(
+    name: Option<&str>,
+    recording_time: Option<&jiff::ZonedDateTime>,
+) -> Option<jiff::tz::TimeZone> {
+    let recording_time = recording_time?;
+    let tz = jiff::tz::TimeZone::get(name?).ok()?;
+    (tz.to_offset(recording_time.timestamp()) == recording_time.offset()).then_some(tz)
+}
+
+const LOCAL_DESCRIPTION: &str = "in this computer's timezone";
+
+/// How the header of the frame-by-frame table describes a named timezone.
+fn named_timezone_description(tz: &jiff::tz::TimeZone) -> String {
+    match tz.iana_name() {
+        Some(name) => format!("in the timezone {name}"),
+        None => "in an unnamed timezone".to_string(),
+    }
+}
+
+/// How the header of the frame-by-frame table describes a fixed UTC offset.
+fn utc_offset_description(offset: jiff::tz::Offset) -> String {
+    format!("at UTC offset {}", display_utc_offset(offset))
 }
 
 /// Print the summary of `opt.input`, and any tables requested in `opt`, to
@@ -109,44 +149,45 @@ pub fn run<W: Write>(opt: &Opt, out: &mut W) -> anyhow::Result<()> {
     }
 
     if opt.frame_by_frame {
-        let file_offset = archive
-            .metadata
-            .original_recording_time
-            .as_ref()
-            .map(|t| t.offset());
-        match (opt.timezone, file_offset) {
-            (DisplayTimezone::File, Some(offset)) | (DisplayTimezone::Fixed(offset), _) => {
-                let offset_str = display_utc_offset(offset);
-                writeln!(out, "Times of day are at UTC offset {offset_str}.")?;
-                let tz = jiff::tz::TimeZone::fixed(offset);
-                frame_by_frame::write_frame_by_frame(&mut archive, &tz, out)?;
-            }
-            (DisplayTimezone::File, None) => {
-                tracing::warn!(
-                    "{} does not store the recording's timezone; showing times of day \
-                    in this computer's timezone.",
-                    opt.input.display()
+        let recording_time = archive.metadata.original_recording_time.as_ref();
+        let (tz, description) = match &opt.timezone {
+            DisplayTimezone::File => {
+                let named = recording_timezone(
+                    archive.metadata.original_recording_time_zone.as_deref(),
+                    recording_time,
                 );
-                writeln!(out, "Times of day are in this computer's timezone.")?;
-                frame_by_frame::write_frame_by_frame(
-                    &mut archive,
-                    &jiff::tz::TimeZone::system(),
-                    out,
-                )?;
+                match (named, recording_time) {
+                    (Some(tz), _) => {
+                        let description = named_timezone_description(&tz);
+                        (tz, description)
+                    }
+                    (None, Some(recording_time)) => {
+                        let offset = recording_time.offset();
+                        (
+                            jiff::tz::TimeZone::fixed(offset),
+                            utc_offset_description(offset),
+                        )
+                    }
+                    (None, None) => {
+                        tracing::warn!(
+                            "{} does not store the recording's timezone; showing times of day \
+                            in this computer's timezone.",
+                            opt.input.display()
+                        );
+                        (jiff::tz::TimeZone::system(), LOCAL_DESCRIPTION.to_string())
+                    }
+                }
             }
-            (DisplayTimezone::Local, _) => {
-                writeln!(out, "Times of day are in this computer's timezone.")?;
-                frame_by_frame::write_frame_by_frame(
-                    &mut archive,
-                    &jiff::tz::TimeZone::system(),
-                    out,
-                )?;
-            }
-            (DisplayTimezone::Utc, _) => {
-                writeln!(out, "Times of day are in UTC.")?;
-                frame_by_frame::write_frame_by_frame(&mut archive, &jiff::tz::TimeZone::UTC, out)?;
-            }
-        }
+            DisplayTimezone::Local => (jiff::tz::TimeZone::system(), LOCAL_DESCRIPTION.to_string()),
+            DisplayTimezone::Utc => (jiff::tz::TimeZone::UTC, "in UTC".to_string()),
+            DisplayTimezone::Named(tz) => (tz.clone(), named_timezone_description(tz)),
+            DisplayTimezone::Fixed(offset) => (
+                jiff::tz::TimeZone::fixed(*offset),
+                utc_offset_description(*offset),
+            ),
+        };
+        writeln!(out, "Times of day are {description}.")?;
+        frame_by_frame::write_frame_by_frame(&mut archive, &tz, out)?;
     }
 
     Ok(())
@@ -169,7 +210,37 @@ mod tests {
         assert_eq!(super::display_utc_offset(minus530), "-05:30");
         assert_eq!(super::display_utc_offset(plus2), "+02:00");
         assert_eq!(parse("-05:30"), Ok(DisplayTimezone::Fixed(minus530)));
-        let err = parse("Europe/Berlin").unwrap_err();
-        assert!(err.contains("`Europe/Berlin`"), "{err}");
+        let berlin = jiff::tz::TimeZone::get("Europe/Berlin").unwrap();
+        assert_eq!(parse("Europe/Berlin"), Ok(DisplayTimezone::Named(berlin)));
+        let err = parse("Mars/Olympus").unwrap_err();
+        assert!(err.contains("`Mars/Olympus`"), "{err}");
+    }
+
+    #[test]
+    fn recording_timezone_must_agree_with_utc_offset() {
+        use super::recording_timezone;
+        let parse = |s: &str| -> jiff::ZonedDateTime {
+            let ts: jiff::Timestamp = s.parse().unwrap();
+            let offset = jiff::fmt::temporal::Pieces::parse(s)
+                .unwrap()
+                .to_numeric_offset()
+                .unwrap();
+            ts.to_zoned_datetime(jiff::tz::TimeZone::fixed(offset))
+        };
+        let winter = parse("2020-11-04T17:41:58+01:00");
+
+        let tz = recording_timezone(Some("Europe/Berlin"), Some(&winter)).unwrap();
+        assert_eq!(tz.iana_name(), Some("Europe/Berlin"));
+        // This is what the name is for: a time after the change to daylight
+        // saving time has the offset of that time, not of the recording start.
+        let summer: jiff::Timestamp = "2021-06-01T12:00:00Z".parse().unwrap();
+        assert_eq!(tz.to_offset(summer).seconds(), 2 * 3600);
+
+        // A name which disagrees with the stored offset, or is not known
+        // here, is not used.
+        assert!(recording_timezone(Some("America/New_York"), Some(&winter)).is_none());
+        assert!(recording_timezone(Some("Mars/Olympus"), Some(&winter)).is_none());
+        assert!(recording_timezone(None, Some(&winter)).is_none());
+        assert!(recording_timezone(Some("Europe/Berlin"), None).is_none());
     }
 }

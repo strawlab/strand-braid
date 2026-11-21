@@ -11,8 +11,8 @@ const SHA256SUM: &str = "d9e742336cf924f378e49055f3a709e52817ed90385c4f777f44395
 
 /// Expected start of `--frame-by-frame` output for [FNAME].
 ///
-/// Times of day are in the timezone stored in the file, so this does not
-/// depend on the machine running the test.
+/// Times of day are in the timezone of the recording (the file names it in
+/// its textlog), so this does not depend on the machine running the test.
 const SNAPSHOT: &str = "tests/snapshots/20201104_174158.txt";
 /// Set this environment variable to rewrite [SNAPSHOT] instead of checking it.
 const UPDATE_ENV_VAR: &str = "BRAIDZ_CLI_UPDATE_SNAPSHOT";
@@ -144,10 +144,14 @@ fn timezone_option() {
         String::from_utf8(output.stdout).unwrap()
     };
 
-    // The file was recorded at UTC+01:00.
+    // The file was recorded in Europe/Berlin, at UTC+01:00.
     let default = run(&[]);
-    assert!(default.contains("Times of day are at UTC offset +01:00."));
+    assert!(default.contains("Times of day are in the timezone Europe/Berlin."));
     assert_eq!(first_time_of_day(&default), "17:41:58.035798072");
+
+    let named = run(&["--timezone", "America/New_York"]);
+    assert!(named.contains("Times of day are in the timezone America/New_York."));
+    assert_eq!(first_time_of_day(&named), "11:41:58.035798072");
 
     let utc = run(&["--timezone", "utc"]);
     assert!(utc.contains("Times of day are in UTC."));
@@ -158,7 +162,7 @@ fn timezone_option() {
     assert_eq!(first_time_of_day(&fixed), "11:41:58.035798072");
 
     let output = braidz_cli()
-        .args(["--timezone", "Europe/Berlin", &test_file()])
+        .args(["--timezone", "Mars/Olympus", &test_file()])
         .output()
         .unwrap();
     assert!(!output.status.success());

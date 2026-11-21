@@ -57,7 +57,7 @@ kalman_estimates_summary:
 reconstruct_latency_usec_summary: null
 reprojection_distance_100x_pixels_summary: null
 
-Times of day are at UTC offset +01:00.
+Times of day are in the timezone Europe/Berlin.
 ┌────────┬──────────────────────────────────────────────────────────────┬───────────────────────────┬────────────────────────────────────┐
 │ frame  │ data2d_distorted_rows                                        │ data_association          │ kalman_estimates                   │
 ├────────┼──────────────────────────────────────────────────────────────┼───────────────────────────┼────────────────────────────────────┤

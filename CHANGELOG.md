@@ -48,6 +48,12 @@
 
 ### Changed
 
+* `braidz-cli --frame-by-frame` shows times of day in the time zone of the
+  recording, where the file names it (see `original_recording_time_zone`
+  above). Times after a change to or from daylight saving time during a
+  recording are then right. It showed every time at the UTC offset of the
+  start of the recording, as it still does for a file which names no time
+  zone. `--timezone` also takes a time zone name such as `Europe/Berlin`.
 * The first line of `textlog.csv` in a `.braidz` file made from a recording
   (by `braid-offline-retrack` or `flytrax-csv-to-braidz`) has the time and the
   time zone of that recording, as `braid_metadata.yml` has. It had the time at
