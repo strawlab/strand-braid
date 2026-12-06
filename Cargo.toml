@@ -210,7 +210,7 @@ itertools = "0.14"
 jiff = { version = "1.0.1", features = ["serde", "js"] }
 js-sys = "0.3.77"
 json-lines = { version = "0.1.0", features = ["codec"] }
-less-avc = "0.1.4"
+less-avc = "0.1.6"
 levenberg-marquardt-sparse = { version = "0.2", features = ["tracing"] }
 libflate = "2.1.0"
 log = "0.4.28"
