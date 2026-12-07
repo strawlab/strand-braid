@@ -138,6 +138,7 @@ fn export_rrd(opt: Opt) -> eyre::Result<()> {
                         strand_cam_remote_control::Mp4Codec::H264OpenH264(
                             strand_cam_remote_control::OpenH264Options {
                                 debug: false,
+                                error_if_cropped: false,
                                 preset: OpenH264Preset::AllFrames,
                             },
                         )

@@ -12,6 +12,7 @@ strand-dynamic-frame.workspace = true
 y4m-writer.workspace = true
 thiserror.workspace = true
 y4m.workspace = true
+machine-vision-formats.workspace = true
 
 [dev-dependencies]
 strand-dynamic-frame = { workspace = true, features = ["convert-image"] }
@@ -25,4 +26,3 @@ image.workspace = true
 
 font-drawing.workspace = true
 
-machine-vision-formats.workspace = true

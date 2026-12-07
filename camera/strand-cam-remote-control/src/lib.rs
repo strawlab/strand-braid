@@ -117,8 +117,14 @@ pub enum Mp4Codec {
     H264NvEnc(NvidiaH264Options),
     /// Encode data with OpenH264.
     H264OpenH264(OpenH264Options),
-    /// Encode data with LessAVC.
+    /// Encode data with LessAVC. This is lossless for Mono8 input. Color input
+    /// is converted to YCbCr 4:2:0, which any H.264 decoder can read.
     H264LessAvc,
+    /// Encode data with LessAVC, storing RGB8 input losslessly as 4:4:4 RGB
+    /// (High 4:4:4 Predictive profile). Only some decoders, such as ffmpeg,
+    /// can read this; openh264, web browsers and most hardware decoders
+    /// cannot. Other input is stored as with [`Mp4Codec::H264LessAvc`].
+    H264LessAvcLosslessRgb,
     /// Data is already encoded as a raw H264 stream.
     H264RawStream,
 }
@@ -130,6 +136,14 @@ pub struct OpenH264Options {
     pub debug: bool,
     /// Encoding preset configuration
     pub preset: OpenH264Preset,
+    /// Return an error for a frame with an odd width or height.
+    ///
+    /// H.264 with 4:2:0 chroma, which is what OpenH264 writes, cannot store
+    /// an odd width or height. By default (`false`), the last column or row
+    /// of such a frame is dropped without notice: a 659x494 frame is saved
+    /// as 658x494.
+    #[serde(default)]
+    pub error_if_cropped: bool,
 }
 
 impl OpenH264Options {

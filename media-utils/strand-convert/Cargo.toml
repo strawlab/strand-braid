@@ -33,3 +33,5 @@ download-verify.workspace = true
 tempfile.workspace = true
 zip.workspace = true
 tracing-test.workspace = true
+fmf.workspace = true
+machine-vision-formats.workspace = true

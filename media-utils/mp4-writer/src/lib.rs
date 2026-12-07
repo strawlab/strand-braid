@@ -88,6 +88,11 @@ pub enum Error {
     },
     #[error("y4m-writer error {0}")]
     Y4mWriterError(#[from] y4m_writer::Error),
+    #[error(
+        "OpenH264 would crop the {width}x{height} frame to an even width and height \
+         (error_if_cropped is set)"
+    )]
+    OpenH264WouldCrop { width: u32, height: u32 },
 }
 
 #[cfg(feature = "nv-encode")]
@@ -399,7 +404,8 @@ where
 
                 match &cfg.codec {
                     strand_cam_remote_control::Mp4Codec::H264RawStream => {}
-                    strand_cam_remote_control::Mp4Codec::H264LessAvc => {}
+                    strand_cam_remote_control::Mp4Codec::H264LessAvc
+                    | strand_cam_remote_control::Mp4Codec::H264LessAvcLosslessRgb => {}
                     strand_cam_remote_control::Mp4Codec::H264OpenH264(_) => {}
                     #[cfg(not(feature = "nv-encode"))]
                     strand_cam_remote_control::Mp4Codec::H264NvEnc(_) => {
@@ -517,9 +523,17 @@ where
                         // metadata,
                         h264_parser,
                     },
-                    strand_cam_remote_control::Mp4Codec::H264LessAvc => {
+                    strand_cam_remote_control::Mp4Codec::H264LessAvc
+                    | strand_cam_remote_control::Mp4Codec::H264LessAvcLosslessRgb => {
+                        let rgb_encoding = if cfg.codec
+                            == strand_cam_remote_control::Mp4Codec::H264LessAvcLosslessRgb
+                        {
+                            less_avc_wrapper::RgbEncoding::LosslessRgb444
+                        } else {
+                            less_avc_wrapper::RgbEncoding::YCbCr420
+                        };
                         MyEncoder::LessH264(LessEncoderWrapper {
-                            encoder: Default::default(),
+                            encoder: less_avc_wrapper::WrappedLessEncoder::new(rgb_encoding),
                             h264_parser,
                             first_timestamp: timestamp,
                         })
@@ -543,6 +557,7 @@ where
                                 )?,
                                 h264_parser,
                                 first_timestamp: timestamp,
+                                error_if_cropped: opts.error_if_cropped,
                             }))
                         }
                         #[cfg(not(feature = "openh264"))]
@@ -807,6 +822,13 @@ where
         #[cfg(feature = "openh264")]
         (MyEncoder::OpenH264(encoder), Some(state_inner)) => {
             // todo: bitrate, keyframes, timestamp check and duration finding.
+
+            // OpenH264 encodes 4:2:0, which cannot store an odd width or
+            // height. It drops the last column or row of such a frame.
+            let (width, height) = (raw_frame.width(), raw_frame.height());
+            if encoder.error_if_cropped && (width % 2 == 1 || height % 2 == 1) {
+                return Err(Error::OpenH264WouldCrop { width, height });
+            }
 
             let y4m =
                 y4m_writer::encode_y4m_dynamic_frame(raw_frame, y4m::Colorspace::C420paldv, None)?;
@@ -1081,6 +1103,8 @@ struct OpenH264Encoder {
     encoder: openh264::encoder::Encoder,
     h264_parser: H264Parser,
     first_timestamp: jiff::Timestamp,
+    /// See `OpenH264Options::error_if_cropped`.
+    error_if_cropped: bool,
 }
 
 #[cfg(feature = "openh264")]

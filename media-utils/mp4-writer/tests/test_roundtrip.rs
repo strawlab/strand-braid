@@ -72,6 +72,7 @@ fn test_save_then_read_with_ffmpeg() -> Result<()> {
                     strand_cam_remote_control::OpenH264Options {
                         preset,
                         debug: false,
+                        error_if_cropped: false,
                     }
                 });
                 #[cfg(not(feature = "nv-encode"))]

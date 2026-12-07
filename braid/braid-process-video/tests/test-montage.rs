@@ -82,13 +82,16 @@ fn get_files(
     dirname: &str,
     max_num_frames: Option<usize>,
 ) -> anyhow::Result<Valid<BraidRetrackVideoConfig>> {
+    // Each test writes to a directory of its own: `do_config` checks that no
+    // temporary file is left beside the outputs, and the tests run in
+    // parallel.
     let output = vec![
         OutputConfig::Video(VideoOutputConfig {
-            filename: format!("scratch/rendered/{}.mp4", dirname),
+            filename: format!("scratch/rendered/{dirname}/{dirname}.mp4"),
             video_options: Default::default(),
         }),
         OutputConfig::Braidz(BraidzOutputConfig {
-            filename: format!("scratch/rendered/{dirname}.braidz"),
+            filename: format!("scratch/rendered/{dirname}/{dirname}.braidz"),
         }),
     ];
     get_files_with_output(dirname, max_num_frames, output)
