@@ -2950,6 +2950,7 @@ impl FinalMp4RecordingConfig {
                 Some(Mp4Codec::H264OpenH264(
                     strand_cam_remote_control::OpenH264Options {
                         debug: false,
+                        error_if_cropped: false,
                         preset,
                     },
                 ))

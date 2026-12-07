@@ -136,6 +136,14 @@ pub struct OpenH264Options {
     pub debug: bool,
     /// Encoding preset configuration
     pub preset: OpenH264Preset,
+    /// Return an error for a frame with an odd width or height.
+    ///
+    /// H.264 with 4:2:0 chroma, which is what OpenH264 writes, cannot store
+    /// an odd width or height. By default (`false`), the last column or row
+    /// of such a frame is dropped without notice: a 659x494 frame is saved
+    /// as 658x494.
+    #[serde(default)]
+    pub error_if_cropped: bool,
 }
 
 impl OpenH264Options {

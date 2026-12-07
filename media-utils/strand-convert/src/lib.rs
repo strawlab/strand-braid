@@ -686,6 +686,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
                 strand_cam_remote_control::OpenH264Options {
                     preset,
                     debug: false,
+                    error_if_cropped: false,
                 }
             });
             (Some(codec), None)

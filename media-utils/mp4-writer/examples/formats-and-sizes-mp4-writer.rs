@@ -60,6 +60,7 @@ fn main() -> eyre::Result<()> {
                     strand_cam_remote_control::OpenH264Options {
                         preset,
                         debug: false,
+                        error_if_cropped: false,
                     }
                 });
                 #[cfg(not(feature = "nv-encode"))]
