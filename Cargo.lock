@@ -8003,9 +8003,9 @@ dependencies = [
 
 [[package]]
 name = "less-avc"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7df4e93ee0791bea98e60f024103d8648642d4496c632db290a16fab41bb9bf"
+checksum = "a7f7c09269df2d2613fcb4829bc834002713892cda3aa0c03bc24cb8f451ed14"
 dependencies = [
  "bitvec",
  "memchr",
@@ -8634,7 +8634,7 @@ dependencies = [
 [[package]]
 name = "mp4"
 version = "0.14.0"
-source = "git+https://github.com/strawlab/mp4-rust?rev=9e413b9e32cc92908c2110f7b15ecc3c02d2b7ba#9e413b9e32cc92908c2110f7b15ecc3c02d2b7ba"
+source = "git+https://github.com/strawlab/mp4-rust?rev=356c587c96046fb6950feda1af336104bf2e7962#356c587c96046fb6950feda1af336104bf2e7962"
 dependencies = [
  "byteorder",
  "bytes",
@@ -15323,10 +15323,11 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.151"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash 0.2.0",
  "indexmap 2.14.2",
  "itoa",
  "memchr",
@@ -16169,9 +16170,11 @@ dependencies = [
  "eyre",
  "ffmpeg-rewriter",
  "ffmpeg-writer",
+ "fmf",
  "frame-source",
  "indicatif 0.17.11",
  "jiff 1.0.1",
+ "machine-vision-formats",
  "mp4-writer",
  "nvenc",
  "ordered-float 4.6.0",
