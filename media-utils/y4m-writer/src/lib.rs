@@ -671,6 +671,11 @@ where
     Ok(result)
 }
 
+/// Convert to planar YUV 4:2:0 without padding.
+///
+/// The chroma planes have half the luma width and height, rounded down. H.264
+/// with 4:2:0 chroma cannot store an odd width or height, and the OpenH264
+/// encoder drops the last column or row of such a frame.
 fn generic_to_c420paldv<FMT>(frame: &dyn HasRowChunksExact<FMT>) -> Result<Y4MFrame>
 where
     FMT: PixelFormat,
@@ -718,8 +723,12 @@ where
 
     let u_size = u_plane.len();
     let v_size = v_plane.len();
-    debug_assert!(y_size == 4 * u_size);
-    debug_assert!(u_size == v_size);
+    // Chroma has half the luma width and height, rounded down. So with an odd
+    // width or height, the last luma column or row has no chroma of its own,
+    // as in `mono8_into_yuv420_planar`.
+    debug_assert_eq!(y_size, h * width);
+    debug_assert_eq!(u_size, (h / 2) * (width / 2));
+    debug_assert_eq!(u_size, v_size);
 
     // final copy
     let mut final_buf = vec![EMPTY_BYTE; y_size + u_size + v_size];
@@ -880,4 +889,37 @@ where
         forced_block_size,
         y4m::Colorspace::C420paldv,
     )
+}
+
+#[cfg(test)]
+mod odd_size_tests {
+    use super::*;
+    use machine_vision_formats::PixFmt;
+    use strand_dynamic_frame::DynamicFrame;
+
+    /// Color frames with an odd width or height convert to 4:2:0. (A montage of
+    /// five 659 pixel wide cameras is 3345 pixels wide.)
+    #[test]
+    fn color_to_yuv420_with_odd_sizes() {
+        for (width, height) in [(32u32, 16u32), (33, 16), (32, 17), (33, 17), (1, 1)] {
+            let (w, h) = (width as usize, height as usize);
+            // Uniform gray, so that every sample has a known value.
+            let buf = vec![128u8; w * h * 3];
+            let frame = DynamicFrame::from_buf(width, height, w * 3, buf, PixFmt::RGB8).unwrap();
+            let y4m = encode_y4m_dynamic_frame(&frame, y4m::Colorspace::C420paldv, None).unwrap();
+
+            assert_eq!((y4m.width(), y4m.height()), (width, height));
+            assert_eq!(y4m.y_stride(), w);
+            assert_eq!(y4m.u_stride(), w / 2);
+            assert_eq!(y4m.y_plane_data().len(), w * h);
+            assert_eq!(y4m.u_plane_data().len(), (w / 2) * (h / 2));
+            assert_eq!(y4m.v_plane_data().len(), (w / 2) * (h / 2));
+
+            let y0 = y4m.y_plane_data()[0];
+            assert!(y4m.y_plane_data().iter().all(|y| *y == y0));
+            for chroma in y4m.u_plane_data().iter().chain(y4m.v_plane_data()) {
+                assert!((127..=129).contains(chroma), "{width}x{height}: {chroma}");
+            }
+        }
+    }
 }
