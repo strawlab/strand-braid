@@ -62,8 +62,12 @@ impl Default for VersionChecker {
 impl VersionChecker {
     /// Build a version checker with its own HTTPS client.
     pub fn new() -> Self {
+        // Name the provider explicitly: it offers post-quantum key exchange, and
+        // the process-wide default is ambiguous when another crate in the build
+        // also enables rustls' `ring` feature.
         let https = hyper_rustls::HttpsConnectorBuilder::new()
-            .with_webpki_roots()
+            .with_provider_and_webpki_roots(rustls::crypto::aws_lc_rs::default_provider())
+            .expect("aws-lc-rs supports the default TLS protocol versions")
             .https_only()
             .enable_http1()
             .build();
