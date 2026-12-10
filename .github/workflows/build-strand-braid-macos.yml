@@ -89,15 +89,18 @@ jobs:
           rustc --version
 
       # trunk builds the Yew/WASM frontends from the strand-cam / braid-run build
-      # scripts. Download the prebuilt aarch64 macOS binary and put it on PATH
-      # ($HOME/.cargo/bin is already on PATH).
+      # scripts. Download the prebuilt aarch64 macOS binary and put it on PATH.
+      # The macos-26 image installs rustup with Homebrew, so $HOME/.cargo/bin
+      # need not exist or be on PATH: create it and add it.
       - name: Install trunk
         shell: bash
         run: |
           curl --location --remote-name https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-aarch64-apple-darwin.tar.gz
           tar xzf trunk-aarch64-apple-darwin.tar.gz
+          mkdir -p "$HOME/.cargo/bin"
           mv trunk "$HOME/.cargo/bin/"
-          trunk --version
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/trunk" --version
 
       # Populate the cargo cache with the FULL dependency graph BEFORE the build.
       # The strand-cam and braid-run build scripts invoke `trunk`, whose nested
