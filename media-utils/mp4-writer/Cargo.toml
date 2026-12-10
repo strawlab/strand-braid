@@ -36,6 +36,9 @@ serde_json.workspace = true
 env-tracing-logger.workspace = true
 eyre.workspace = true
 image.workspace = true
+# An MP4 parser which shares no code with the `mp4` crate we write with, to
+# check the files we write. `strict`: a box it does not know is an error.
+mp4-atom = { workspace = true, features = ["strict"] }
 ttf-firacode.workspace = true
 rusttype.workspace = true
 tempfile.workspace = true

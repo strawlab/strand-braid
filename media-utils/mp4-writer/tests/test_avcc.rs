@@ -12,6 +12,8 @@ use machine_vision_formats::PixFmt;
 use strand_cam_remote_control::{Mp4Codec, Mp4RecordingConfig};
 use strand_dynamic_frame::DynamicFrameOwned;
 
+mod common;
+
 const WIDTH: u32 = 32;
 const HEIGHT: u32 = 16;
 
@@ -94,6 +96,30 @@ fn check(codec: Mp4Codec, pixfmt: PixFmt, profile_idc: u8, ext: Option<[u8; 4]>)
         ]
     });
     assert_eq!(read_ext, ext, "{what}");
+
+    // And as read by a parser which shares no code with the one which wrote
+    // it.
+    let (moov, _) = common::parse_independently(&std::fs::read(&path)?);
+    let stsd = &common::only_track(&moov).mdia.minf.stbl.stsd;
+    let [mp4_atom::Codec::Avc1(avc1)] = stsd.codecs.as_slice() else {
+        panic!(
+            "{what}: expected one avc1 sample entry, found {:?}",
+            stsd.codecs
+        );
+    };
+    let avcc = &avc1.avcc;
+    assert_eq!(avcc.avc_profile_indication, profile_idc, "{what}");
+    assert_eq!(avcc.length_size, 4, "{what}");
+    let independent_ext = avcc.ext.as_ref().map(|e| {
+        assert!(e.sequence_parameter_sets_ext.is_empty());
+        [
+            e.chroma_format | 0xFC,
+            (e.bit_depth_luma - 8) | 0xF8,
+            (e.bit_depth_chroma - 8) | 0xF8,
+            0,
+        ]
+    });
+    assert_eq!(independent_ext, ext, "{what}");
     Ok(())
 }
 
