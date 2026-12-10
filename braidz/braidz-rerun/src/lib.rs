@@ -650,7 +650,10 @@ impl BraidzLoader {
 
         // Send the messages in the memory store.
         for msg in memory_store.take().into_iter() {
-            let data = re_importer::ImportedData::LogMsg(NAME.into(), msg);
+            let data = re_importer::ImportedData::LogMsg {
+                importer_name: NAME.into(),
+                msg,
+            };
             if tx.send(data).is_err() {
                 break; // The other end has decided to hang up, not our problem.
             }

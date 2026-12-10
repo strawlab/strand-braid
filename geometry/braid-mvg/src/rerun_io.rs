@@ -49,7 +49,7 @@ fn rr_translation_and_rotation<R: RealField>(
     re_sdk_types::components::Translation3D,
     re_sdk_types::components::RotationQuat,
 ) {
-    use re_sdk_types::{components::RotationQuat, datatypes::Quaternion};
+    use re_sdk_types::{components::RotationQuat, encodings::Quaternion};
     let r = &extrinsics.pose().rotation.coords;
     // convert from nalgebra to rerun
     let rquat = RotationQuat(Quaternion::from_xyzw([
@@ -59,7 +59,7 @@ fn rr_translation_and_rotation<R: RealField>(
         r.w.f32(),
     ]));
     let t = extrinsics.translation();
-    let translation = re_sdk_types::datatypes::Vec3D([t[0].f32(), t[1].f32(), t[2].f32()]).into();
+    let translation = re_sdk_types::encodings::Vec3D([t[0].f32(), t[1].f32(), t[2].f32()]).into();
     (translation, rquat)
 }
 
@@ -234,7 +234,7 @@ pub fn cam_geom_to_rr_pinhole_archetype<R: RealField>(
             (i.fx().f32(), i.fy().f32()),
             (i.cx().f32(), i.cy().f32()),
         );
-    let resolution: re_sdk_types::datatypes::Vec2D = (width as f32, height as f32).into();
+    let resolution: re_sdk_types::encodings::Vec2D = (width as f32, height as f32).into();
     Ok(re_sdk_types::archetypes::Pinhole::new(image_from_camera).with_resolution(resolution))
 }
 
@@ -257,7 +257,7 @@ fn opencv_intrinsics<R: RealField>(
 impl<R: RealField + Copy> crate::Camera<R> {
     /// return [re_sdk_types::components::Resolution]
     fn rr_resolution_component(&self) -> re_sdk_types::components::Resolution {
-        re_sdk_types::components::Resolution(re_sdk_types::datatypes::Vec2D::new(
+        re_sdk_types::components::Resolution(re_sdk_types::encodings::Vec2D::new(
             self.width() as f32,
             self.height() as f32,
         ))

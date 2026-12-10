@@ -296,7 +296,7 @@ pub async fn new_model_server(
                             }
                             (SendType::Birth(row), _tdpt) | (SendType::Update(row), _tdpt) => {
                                 let obj_id = format!("/obj/{}", row.obj_id);
-                                let position = re_sdk_types::datatypes::Vec3D::new(
+                                let position = re_sdk_types::encodings::Vec3D::new(
                                     row.x as f32,
                                     row.y as f32,
                                     row.z as f32,
