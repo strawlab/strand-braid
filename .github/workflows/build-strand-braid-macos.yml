@@ -11,10 +11,9 @@ name: Build strand-braid macOS package
 # bundled README documents the `xattr -dr com.apple.quarantine` workaround.
 #
 # The proprietary camera SDKs (Basler Pylon, Allied Vision Vimba) are loaded at
-# runtime via dlopen, so they are NOT needed to build these binaries. Unlike the
-# Windows build, the macOS Pylon C-ABI shim already exists, so it is bundled
-# unconditionally (see the "Bundle Pylon shim" step) and the Basler backend
-# works out of the box -- the Windows shim gating does not apply here.
+# runtime via dlopen, so they are NOT needed to build these binaries. The macOS
+# Pylon C-ABI shim is bundled unconditionally (see the "Bundle Pylon shim"
+# step), so the Basler backend works out of the box.
 #
 # Target is Apple Silicon only (aarch64-apple-darwin). An Intel (x86_64) build
 # would need a separate x86_64 Pylon shim and its own runner (macos-15-intel).
@@ -204,9 +203,8 @@ jobs:
           ls -lh build/licenses
 
       # Bundle the macOS Pylon C-ABI shim so the Basler backend works out of the
-      # box. It is loaded at runtime via dlopen; unlike the Windows shim it
-      # already exists, so it is downloaded unconditionally (with --fail, so a
-      # broken URL fails the build rather than silently shipping without it).
+      # box. It is loaded at runtime via dlopen, and downloaded with --fail so
+      # a broken URL fails the build rather than silently shipping without it.
       - name: Bundle Pylon shim
         shell: bash
         env:
