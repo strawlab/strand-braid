@@ -2,6 +2,13 @@
 
 ### Added
 
+* The Windows `.zip` bundles the Basler Pylon shim
+  (`pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`), so the `pylon` camera
+  backend works on Windows once Pylon 7.3.0.27189 is installed.
+* Strand Camera uses a Pylon shim library found in the same folder as its
+  executable, as the Windows and macOS `.zip` packages ship it. Previously the
+  `PYLON_CABI` environment variable had to be set for those packages. An
+  explicit `PYLON_CABI` still takes precedence.
 * `PtpSync` triggering takes a `utc_offset_secs` setting: how many seconds the
   PTP grandmaster's timescale runs ahead of UTC. The default, 0, is right for
   `ptpd` and for `ptp4l` with software timestamping, which send UTC; use 37 for

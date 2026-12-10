@@ -18,5 +18,8 @@ machine-vision-formats.workspace = true
 strand-dynamic-frame.workspace = true
 ci2-pylon-types.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 rlimit = "0.6"

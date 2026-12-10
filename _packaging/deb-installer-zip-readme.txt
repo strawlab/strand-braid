@@ -19,6 +19,10 @@ the PYLON_CABI environment variable. See "Selecting or upgrading the Pylon
 version" in the User Guide:
 https://strawlab.github.io/strand-braid/installation.html
 
+Pylon itself is not part of this package, and Basler AG neither supports this
+software nor accepts liability for it: see licenses/PYLON-SHIM-NOTICE.txt
+(installed as /usr/share/doc/strand-braid/licenses/PYLON-SHIM-NOTICE.txt).
+
 ### Vimba (Allied Vision Technology cameras)
 
 To use Allied Vision Technology (AVT) cameras making use of AVT's Vimba drivers,

@@ -113,6 +113,34 @@ fn init_process() {
     }
 }
 
+/// Point `pylon-shimload` at a Pylon shim bundled next to this executable.
+///
+/// The portable zip packages ship the shim beside `strand-cam`. An explicit
+/// `PYLON_CABI` (from the environment or a `.env` file) always wins; with no
+/// bundled shim, `pylon-shimload` falls back to the system library search (as
+/// used by the `.deb`, which installs a `libpylon-cabi.so` symlink).
+fn use_bundled_pylon_shim() {
+    if std::env::var_os(ci2_pylon::SHIM_ENV_VAR).is_some() {
+        return;
+    }
+    if let Some(shim) = ci2_pylon::find_bundled_shim() {
+        // Like the `RUST_LOG` default in `init_process`, this runs early in
+        // startup, before the async runtime and the camera threads exist.
+        unsafe { std::env::set_var(ci2_pylon::SHIM_ENV_VAR, shim) };
+    }
+}
+
+/// The shim library `pylon-shimload` will ask the operating system for: the
+/// value of `PYLON_CABI` or, without one, the platform's plain library name,
+/// which is looked up in the system's library search path.
+fn pylon_shim_to_load() -> PathBuf {
+    use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+    match std::env::var_os(ci2_pylon::SHIM_ENV_VAR) {
+        Some(shim) => PathBuf::from(shim),
+        None => PathBuf::from(format!("{DLL_PREFIX}pylon-cabi{DLL_SUFFIX}")),
+    }
+}
+
 /// Build the `clap` command, using `app_name` as the displayed program name.
 ///
 /// The derive default would use the crate name; the merged binary is invoked
@@ -145,8 +173,15 @@ pub fn cli_main_dispatch(app_name: &'static str) -> Result<()> {
 
     let cli = parse_cli(app_name);
 
+    if cli.show_pylon_shim {
+        use_bundled_pylon_shim();
+        println!("{}", pylon_shim_to_load().display());
+        return Ok(());
+    }
+
     match cli.camera_backend {
         CameraBackend::Pylon => {
+            use_bundled_pylon_shim();
             let module: &'static ci2_pylon::WrappedModule =
                 Box::leak(Box::new(ci2_pylon::new_module()?));
             let guard = ci2_pylon::make_singleton_guard(&module)?;
@@ -261,6 +296,11 @@ pub struct CliArgs {
     /// Print the camera list as JSON. Requires `--list-cameras`.
     #[arg(long, requires = "list_cameras")]
     json: bool,
+
+    /// Print the Pylon shim library the Pylon backend would load and exit,
+    /// without loading it (so no Pylon installation is needed).
+    #[arg(long)]
+    show_pylon_shim: bool,
 
     /// Path to a file with camera settings which will be loaded.
     #[arg(long)]
@@ -602,6 +642,16 @@ mod tests {
     fn list_cameras_flag() {
         assert!(parse_cli_args(&["--list-cameras"]).unwrap().list_cameras);
         assert!(!parse_cli_args(&[]).unwrap().list_cameras);
+    }
+
+    #[test]
+    fn show_pylon_shim_flag() {
+        assert!(
+            parse_cli_args(&["--show-pylon-shim"])
+                .unwrap()
+                .show_pylon_shim
+        );
+        assert!(!parse_cli_args(&[]).unwrap().show_pylon_shim);
     }
 
     #[test]

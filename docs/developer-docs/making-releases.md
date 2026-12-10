@@ -22,43 +22,68 @@ calibration tools, the media utilities, etc.).
 | Windows (x86_64) | portable `.zip` of `.exe` files | **Blocked** — builds on every push, but tag/release publishing is gated (see below). |
 | macOS (Apple Silicon) | portable `.zip` of unsigned binaries | **Published on tag** — automated; unsigned (see below). |
 
-### Windows: release publishing is gated on the Pylon shim
+### Windows: portable .zip with the Pylon shim
 
 The Windows workflow
 ([`build-strand-braid-windows.yml`](../../.github/workflows/build-strand-braid-windows.yml))
-builds a portable `.zip` on every push and PR, but **tag (release) builds are
-deliberately blocked** until a Windows build of the public Pylon C-ABI shim DLL
-exists.
+builds a portable `.zip` on every push and PR and, on tag pushes, publishes
+`strand-braid-windows-x86_64-<version>.zip` to the GitHub Release.
 
-The Basler/Pylon backend loads that shim at runtime. On Linux the `.deb` bundles
-a precompiled `libpylon-cabi-*.so` (downloaded from `strawlab.org`); no
-equivalent Windows `.dll` has been built yet. Rather than publish a Windows
-release that silently lacks Basler support, the workflow's "Require Pylon shim
-on release builds" step fails the build on tags whenever the
-`PYLON_CABI_WIN_URL` repository variable is unset.
+The Basler/Pylon backend loads the public Pylon C-ABI shim at runtime. The build
+bundles `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll` (hosted next to the
+Linux `.so` under `https://strawlab.org/assets/libpylon-cabi/precompiled/`)
+unconditionally, exactly as the `.deb` bundles the Linux shim. Windows DLLs do
+not carry a `lib` prefix, so neither does this file name. The download is
+checked against a SHA-256 pinned in the workflow.
 
-**To unblock Windows releases:**
+The GitHub runner has no Pylon runtime, so the workflow cannot open a camera.
+It checks what it can without one:
 
-1. Build the Windows `libpylon-cabi` DLL and host it alongside the Linux `.so`
-   under `https://strawlab.org/assets/libpylon-cabi/precompiled/`.
-2. Set the `PYLON_CABI_WIN_URL` repository variable (Settings → Secrets and
-   variables → Actions → Variables) to that URL.
-3. Remove the "Require Pylon shim on release builds" guard step (the "Bundle
-   Pylon shim" and "Assemble release zip" steps already pick the DLL up).
+- the shim exports `pylon_shim_get_api` and reports the ABI generation the
+  workspace's `pylon-shimload` expects;
+- `strand-cam.exe`, run from the assembled folder, tries to load the bundled
+  shim by its full path (the load then fails for want of the Pylon runtime).
 
-Until then, Windows `.zip`s attached to a release would be incomplete, so no tag
-should be expected to publish one.
+A real test against a Pylon runtime on Windows has to be done by hand: install
+Pylon 7.3.0.27189, unzip the artifact, and run
+`strand-cam.exe --camera-backend pylon --list-cameras` (set `PYLON_CAMEMU=1`
+for an emulated camera).
+
+**To update the Windows shim** (new Pylon version or new shim ABI generation):
+build the DLL from the `libpylon-cabi` directory of
+[`pylon-shimload`](https://github.com/strawlab/pylon-shimload), host it under
+the URL above, and update `PYLON_CABI_SHIM`, `PYLON_CABI_URL` and
+`PYLON_CABI_SHA256` in the workflow, plus the file name in
+`_packaging/windows-installer-zip-readme.txt` and the User Guide's
+`installation.md`.
+
+### The Pylon shim notice
+
+Every package bundles a Pylon C-ABI shim, which is compiled against Basler's
+pylon. Basler's pylon End-User License Agreement (`License.txt` in a pylon
+installation, section 3.1.1) allows distributing such a "Derivative" on
+conditions which include displaying a copyright notice for pylon and
+explicitly excluding Basler, its affiliates and its suppliers from liability.
+
+[`_packaging/PYLON-SHIM-NOTICE.txt`](../../_packaging/PYLON-SHIM-NOTICE.txt)
+carries both. `gen-strand-braid-third-party-licenses.sh` copies it into the
+`licenses` directory of every package, each packaging job fails if it is
+missing, and the three `README.txt` files point to it. This is our reading of
+the agreement, not legal advice, and it does not address the agreement's
+other conditions (such as the terms the Derivative is licensed under).
+
+Pylon itself must never be put into a package: the agreement does not permit
+distributing it.
 
 ### macOS: portable, unsigned .zip (Apple Silicon)
 
 The macOS workflow
 ([`build-strand-braid-macos.yml`](../../.github/workflows/build-strand-braid-macos.yml))
-builds Apple-Silicon (`aarch64-apple-darwin`) binaries on a `macos-14` runner
+builds Apple-Silicon (`aarch64-apple-darwin`) binaries on a `macos-15` runner
 and, on tag pushes, publishes a portable `strand-braid-macos-aarch64-<version>.zip`
 to the GitHub Release — mirroring the Windows workflow.
 
-Unlike Windows, the macOS Pylon C-ABI shim already exists, so the Basler backend
-is not a blocker: the build bundles
+As on Windows, the build bundles the macOS Pylon C-ABI shim,
 `libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib` (hosted next to the Linux
 `.so` under `https://strawlab.org/assets/libpylon-cabi/precompiled/`)
 unconditionally, exactly as the `.deb` bundles the Linux shim.

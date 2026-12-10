@@ -48,4 +48,12 @@ fi
 OUTPUT_DIR="${1:-licenses}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-exec "$HERE/gen-third-party-licenses.sh" "$OUTPUT_DIR" "${CRATES[@]}"
+"$HERE/gen-third-party-licenses.sh" "$OUTPUT_DIR" "${CRATES[@]}"
+
+# Every strand-braid package bundles a Pylon C-ABI shim, which was compiled
+# against Basler's pylon. Basler's pylon EULA makes distributing such a
+# "Derivative" conditional on, among other things, a copyright notice for pylon
+# and an explicit exclusion of Basler's liability. This notice carries both,
+# and ships wherever the license files ship. See "The Pylon shim notice" in
+# docs/developer-docs/making-releases.md.
+cp "$HERE/PYLON-SHIM-NOTICE.txt" "$OUTPUT_DIR/"

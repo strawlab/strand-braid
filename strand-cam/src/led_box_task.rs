@@ -26,6 +26,8 @@ fn open_port(serial_device: &str) -> Result<tokio_serial::SerialStream> {
     use tokio_serial::SerialPortBuilderExt;
 
     info!("opening LED box \"{serial_device}\"");
+    // Only `set_exclusive` below, which is Unix-only, needs `mut`.
+    #[cfg_attr(not(unix), expect(unused_mut))]
     let mut port = tokio_serial::new(serial_device, strand_led_box_comms::BAUD_RATE)
         .open_native_async()
         .wrap_err_with(|| format!("Failed opening LED box \"{serial_device}\""))?;
