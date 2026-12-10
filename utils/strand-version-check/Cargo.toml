@@ -20,7 +20,14 @@ hyper-rustls = { version = "0.27.3", default-features = false, features = [
     "native-tokio",
     "http1",
     "logging",
-    "ring",
+    "aws-lc-rs",
+] }
+# aws-lc-rs (unlike ring) supports post-quantum key exchange (X25519MLKEM768).
+rustls = { version = "0.23.48", default-features = false, features = [
+    "aws_lc_rs",
+    "prefer-post-quantum",
+    "std",
+    "tls12",
 ] }
 
 [dev-dependencies]
