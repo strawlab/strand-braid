@@ -17,7 +17,7 @@ name: Build strand-braid macOS package
 # works out of the box -- the Windows shim gating does not apply here.
 #
 # Target is Apple Silicon only (aarch64-apple-darwin). An Intel (x86_64) build
-# would need a separate x86_64 Pylon shim and its own runner (macos-13).
+# would need a separate x86_64 Pylon shim and its own runner (macos-15-intel).
 
 on:
   push:
@@ -36,8 +36,9 @@ concurrency:
 
 jobs:
   strand-braid-macos:
-    # macos-14 (and macos-latest) are Apple Silicon (aarch64) runners.
-    runs-on: macos-14
+    # macos-latest is an Apple Silicon (aarch64) runner. A pinned image stops
+    # working when GitHub retires it, as macos-14 did on 2026-11-02.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
         with:
