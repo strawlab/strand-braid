@@ -61,6 +61,54 @@ fn to_name(info: &pylon_shimload::DeviceInfo) -> String {
     format!("{}-{}", vendor, serial)
 }
 
+/// Name of the environment variable `pylon-shimload` reads to find the shim.
+pub const SHIM_ENV_VAR: &str = "PYLON_CABI";
+
+/// Find a Pylon C-ABI shim library bundled next to the running executable.
+///
+/// The portable (zip) packages ship the shim under its descriptive name (e.g.
+/// `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`), which the operating
+/// system's library search does not find by itself. The caller is expected to
+/// set [SHIM_ENV_VAR] to the returned path, unless the user already set it.
+pub fn find_bundled_shim() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    find_shim_in_dir(exe.parent()?)
+}
+
+/// Find a file named like a shim library for this platform in `dir`.
+///
+/// Matches the plain name (`libpylon-cabi.so`, `pylon-cabi.dll`) and the
+/// descriptive ones (`libpylon-cabi-v1-...so`, `pylon-cabi-v1-...dll`). If
+/// several match, the first in name order is returned.
+fn find_shim_in_dir(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+    let stem = format!("{DLL_PREFIX}pylon-cabi");
+    let mut found: Vec<_> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| {
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else {
+                return false;
+            };
+            name.strip_prefix(&stem)
+                .and_then(|rest| rest.strip_suffix(DLL_SUFFIX))
+                .is_some_and(|middle| middle.is_empty() || middle.starts_with('-'))
+        })
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .collect();
+    found.sort();
+    if found.len() > 1 {
+        tracing::warn!(
+            "several Pylon shim libraries in {}, using {}",
+            dir.display(),
+            found[0].display()
+        );
+    }
+    found.into_iter().next()
+}
+
 pub fn new_module() -> ci2::Result<WrappedModule> {
     Ok(WrappedModule {})
 }
@@ -1263,5 +1311,42 @@ mod tests {
                 pixfmt
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod shim_discovery_tests {
+    use super::find_shim_in_dir;
+    use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+
+    fn touch(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+        let path = dir.join(name);
+        std::fs::write(&path, b"").unwrap();
+        path
+    }
+
+    #[test]
+    fn finds_descriptive_and_plain_names_only() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(find_shim_in_dir(dir.path()), None);
+
+        // Near misses: wrong suffix, wrong stem, and a longer stem.
+        touch(dir.path(), &format!("{DLL_PREFIX}pylon-cabi-v1.txt"));
+        touch(dir.path(), &format!("{DLL_PREFIX}other-cabi{DLL_SUFFIX}"));
+        touch(
+            dir.path(),
+            &format!("{DLL_PREFIX}pylon-cabinet{DLL_SUFFIX}"),
+        );
+        assert_eq!(find_shim_in_dir(dir.path()), None);
+
+        let plain = touch(dir.path(), &format!("{DLL_PREFIX}pylon-cabi{DLL_SUFFIX}"));
+        assert_eq!(find_shim_in_dir(dir.path()), Some(plain.clone()));
+
+        // The descriptive name sorts first ('-' < '.'), so it wins.
+        let descriptive = touch(
+            dir.path(),
+            &format!("{DLL_PREFIX}pylon-cabi-v1-os-arch-pylon_1.2.3.4{DLL_SUFFIX}"),
+        );
+        assert_eq!(find_shim_in_dir(dir.path()), Some(descriptive));
     }
 }

@@ -113,6 +113,23 @@ fn init_process() {
     }
 }
 
+/// Point `pylon-shimload` at a Pylon shim bundled next to this executable.
+///
+/// The portable zip packages ship the shim beside `strand-cam`. An explicit
+/// `PYLON_CABI` (from the environment or a `.env` file) always wins; with no
+/// bundled shim, `pylon-shimload` falls back to the system library search (as
+/// used by the `.deb`, which installs a `libpylon-cabi.so` symlink).
+fn use_bundled_pylon_shim() {
+    if std::env::var_os(ci2_pylon::SHIM_ENV_VAR).is_some() {
+        return;
+    }
+    if let Some(shim) = ci2_pylon::find_bundled_shim() {
+        // Like the `RUST_LOG` default in `init_process`, this runs early in
+        // startup, before the async runtime and the camera threads exist.
+        unsafe { std::env::set_var(ci2_pylon::SHIM_ENV_VAR, shim) };
+    }
+}
+
 /// Build the `clap` command, using `app_name` as the displayed program name.
 ///
 /// The derive default would use the crate name; the merged binary is invoked
@@ -147,6 +164,7 @@ pub fn cli_main_dispatch(app_name: &'static str) -> Result<()> {
 
     match cli.camera_backend {
         CameraBackend::Pylon => {
+            use_bundled_pylon_shim();
             let module: &'static ci2_pylon::WrappedModule =
                 Box::leak(Box::new(ci2_pylon::new_module()?));
             let guard = ci2_pylon::make_singleton_guard(&module)?;
