@@ -2508,6 +2508,7 @@ dependencies = [
  "pylon-shimload",
  "rlimit",
  "strand-dynamic-frame",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -4259,7 +4260,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users 0.5.3",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -10917,9 +10918,9 @@ dependencies = [
 
 [[package]]
 name = "pylon-shimload"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb31d6f02136a3ff8d7b4e2495a5942908702461ff004e06397e13a83d35fdb4"
+checksum = "044b088a5a96e6c805fe972c3d9b401df51dc1b607b9f74c67176d235aca8382"
 dependencies = [
  "libloading 0.9.0",
 ]
