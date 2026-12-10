@@ -12,6 +12,7 @@ programs are self-contained `.exe` files that run in place.
 * `braid.exe` / `braid-run.exe` - multi-camera 3D acquisition and tracking
 * various analysis and calibration tools (braidz-cli, braid-process-video,
   flytrax-csv-to-braidz, braid-april-cal-cli, strand-convert, ...)
+* `pylon-cabi-*.dll`          - the Basler/Pylon C-ABI shim (see below)
 * `licenses\`                 - third-party license notices
 
 ## Setup
@@ -64,12 +65,16 @@ https://www.alliedvision.com/en/products/vimba-sdk/ . The Vimba backend loads
 Install the Basler Pylon runtime for Windows from
 https://www.baslerweb.com/en/sales-support/downloads/software-downloads/ .
 
-In addition, the Pylon backend loads a small public "Pylon C-ABI shim" DLL at
-runtime. If a `libpylon-cabi-*.dll` file is present in this folder (next to
-`strand-cam.exe`), it is used automatically; otherwise set the `PYLON_CABI`
-environment variable to the full path of a matching shim DLL. See "Selecting or
-upgrading the Pylon version" in the User Guide:
+The Pylon backend loads a small public "Pylon C-ABI shim" DLL at runtime. The
+shim bundled in this folder next to `strand-cam.exe`
+(`pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`) was built for Pylon
+7.3.0.27189 and is used automatically, so install that Pylon version. The shim
+also needs the Microsoft Visual C++ Redistributable (x64).
+
+To use a different Pylon version, install the matching Pylon runtime and set the
+`PYLON_CABI` environment variable to the full path of a shim DLL built for it.
+See "Selecting or upgrading the Pylon version" in the User Guide:
 https://strawlab.github.io/strand-braid/installation.html
 
-If no Pylon shim is available, the other backends (webcam, vimba, sim) still
-work normally -- only `--camera-backend pylon` requires it.
+If the Pylon runtime is not installed, the other backends (webcam, vimba, sim)
+still work normally -- only `--camera-backend pylon` requires it.

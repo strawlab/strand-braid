@@ -109,18 +109,30 @@ with a `libpylon-cabi.so` symlink in `/usr/lib` so the dynamic loader finds it
 automatically — no environment variable or other configuration is needed. For
 most users this is all you need, and you can skip the rest of this section.
 
+The portable Windows and macOS `.zip` packages bundle their shim in the same
+folder as `strand-cam`, which finds it there automatically:
+
+| Package | Bundled shim | Built against Pylon |
+|---|---|---|
+| Linux `.deb` | `libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so` | `7.3.0.27189` |
+| Windows `.zip` | `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll` | `7.3.0.27189` |
+| macOS `.zip` | `libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib` | `7.3.1.9` |
+
 ### Using a different Pylon version
 
 To run against a different Pylon version, you need two matching pieces:
 
 1. **The Pylon runtime**, installed from Basler (for example into `/opt/pylon`).
-   Install the Basler `.deb` for the version you want exactly as described under
-   the Pylon prerequisite above, just with the version of your choice.
+   On Linux, install the Basler `.deb` for the version you want exactly as
+   described under the Pylon prerequisite above, just with the version of your
+   choice. On Windows and macOS, use Basler's installer for that version.
 2. **A shim built against that same Pylon version.** Pre-compiled shims are
    published at
    <https://strawlab.org/assets/libpylon-cabi/precompiled/>, with names like
-   `libpylon-cabi-v1-linux-x86_64-pylon_<VERSION>.so`. Download the one whose
-   `<VERSION>` matches the Pylon runtime you installed. (The shim can also be
+   `libpylon-cabi-v1-linux-x86_64-pylon_<VERSION>.so` (on Windows,
+   `pylon-cabi-v1-windows-x86_64-pylon_<VERSION>.dll`, without the `lib`
+   prefix). Download the one for your platform whose `<VERSION>` matches the
+   Pylon runtime you installed. (The shim can also be
    built from source from the
    [`pylon-shimload`](https://crates.io/crates/pylon-shimload) project if a
    pre-built one is not available.)
@@ -134,9 +146,9 @@ To run against a different Pylon version, you need two matching pieces:
 > specific shim ABI generation (currently `v1`). Use a shim with the matching
 > ABI generation; a mismatch is reported with a clear error at startup.
 
-Once you have downloaded the shim, point `PYLON_CABI` at it. `pylon-shimload`
-checks `PYLON_CABI` before falling back to the bundled shim, so your value
-always takes precedence. The most direct way is to set it on the command line
+Once you have downloaded the shim, point `PYLON_CABI` at it. `PYLON_CABI` is
+checked before falling back to the bundled shim, so your value always takes
+precedence. The most direct way is to set it on the command line
 for a single run:
 
 ```ignore
@@ -149,6 +161,14 @@ file (for example `~/.bashrc`):
 ```ignore
 export PYLON_CABI=/path/to/libpylon-cabi-v1-linux-x86_64-pylon_<VERSION>.so
 ```
+
+On Windows, set it in PowerShell for the current session:
+
+```ignore
+$env:PYLON_CABI = "C:\path\to\pylon-cabi-v1-windows-x86_64-pylon_<VERSION>.dll"
+```
+
+or persistently under "Edit environment variables for your account".
 
 `PYLON_CABI` is read from the process environment, so make sure it is set
 wherever the software is launched — including non-interactive contexts such as a
