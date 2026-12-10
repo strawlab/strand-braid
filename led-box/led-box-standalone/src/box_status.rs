@@ -96,6 +96,8 @@ pub async fn handle_box(
 
     info!("connecting to {device_name}");
 
+    // Only `set_exclusive` below, which is Unix-only, needs `mut`.
+    #[cfg_attr(not(unix), expect(unused_mut))]
     let mut port = tokio_serial::new(&device_name, strand_led_box_comms::BAUD_RATE)
         .open_native_async()
         .unwrap();
