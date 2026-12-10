@@ -191,7 +191,13 @@ jobs:
           set -euo pipefail
           status=0
           for pkg in braid-run strand-cam; do
-            outputs=$(find target/release/build -maxdepth 2 -name output -path "*/$pkg-*" || true)
+            # Cargo 1.100 keeps a build script's stdout in
+            # build/<pkg>/<hash>/run/stdout; older cargo used
+            # build/<pkg>-<hash>/output. Accept either.
+            outputs=$( {
+              find "target/release/build/$pkg" -mindepth 3 -maxdepth 3 -path '*/run/stdout' 2>/dev/null
+              find target/release/build -maxdepth 2 -name output -path "*/$pkg-*" 2>/dev/null
+            } || true)
             if [ -z "$outputs" ]; then
               echo "::error::no build-script output found for $pkg"
               status=1
