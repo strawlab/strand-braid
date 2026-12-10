@@ -272,7 +272,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --connect-timeout 30 --retry 3 --retry-connrefused \
+          # --ipv4 as in the .deb packaging action; --retry-all-errors so that
+          # a connect timeout is retried too.
+          curl --fail --ipv4 --connect-timeout 30 --retry 5 --retry-all-errors \
             -L -o "build/${PYLON_CABI_SHIM}" "${PYLON_CABI_URL}"
           echo "${PYLON_CABI_SHA256}  build/${PYLON_CABI_SHIM}" | sha256sum -c
 

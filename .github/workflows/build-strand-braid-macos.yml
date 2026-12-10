@@ -211,7 +211,9 @@ jobs:
           PYLON_CABI_SHIM: libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib
           PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib
         run: |
-          curl --fail --connect-timeout 30 --retry 3 --retry-connrefused \
+          # --ipv4 as in the .deb packaging action; --retry-all-errors so that
+          # a connect timeout is retried too.
+          curl --fail --ipv4 --connect-timeout 30 --retry 5 --retry-all-errors \
             -L -o "build/${PYLON_CABI_SHIM}" "${PYLON_CABI_URL}"
 
       - name: Assemble release zip
