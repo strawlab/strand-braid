@@ -340,6 +340,11 @@ jobs:
             echo "ERROR: build produced no Pylon shim DLL in $OUTDIR." >&2
             exit 1
           fi
+          # The shim may only be distributed together with its notice.
+          if [ ! -f "$OUTDIR/licenses/PYLON-SHIM-NOTICE.txt" ]; then
+            echo "ERROR: licenses/PYLON-SHIM-NOTICE.txt is missing from $OUTDIR." >&2
+            exit 1
+          fi
           ls -lh "$OUTDIR/"
           # 7-Zip is preinstalled on windows-latest and on PATH as `7z`.
           7z a -tzip "${OUTDIR}.zip" "$OUTDIR" >/dev/null

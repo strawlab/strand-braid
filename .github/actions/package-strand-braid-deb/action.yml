@@ -241,6 +241,17 @@ runs:
         cp -a _packaging/strand-braid/licenses "$OUTDIR/"
         ls -lh "$OUTDIR/"
         dpkg --contents "$OUTDIR"/*.deb
+        # The Pylon shim may only be distributed together with its notice, both
+        # beside the .deb in the zip and inside the .deb itself.
+        if [ ! -f "$OUTDIR/licenses/PYLON-SHIM-NOTICE.txt" ]; then
+          echo "ERROR: licenses/PYLON-SHIM-NOTICE.txt is missing from $OUTDIR." >&2
+          exit 1
+        fi
+        if ! dpkg --contents "$OUTDIR"/*.deb \
+            | grep -q 'usr/share/doc/strand-braid/licenses/PYLON-SHIM-NOTICE.txt$'; then
+          echo "ERROR: PYLON-SHIM-NOTICE.txt is missing from the .deb." >&2
+          exit 1
+        fi
         # Zip the directory; the zip name records the target platform (the .deb
         # name does not).
         zip -r "${OUTDIR}.zip" "$OUTDIR"

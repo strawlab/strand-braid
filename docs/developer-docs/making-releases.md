@@ -57,6 +57,24 @@ the URL above, and update `PYLON_CABI_SHIM`, `PYLON_CABI_URL` and
 `_packaging/windows-installer-zip-readme.txt` and the User Guide's
 `installation.md`.
 
+### The Pylon shim notice
+
+Every package bundles a Pylon C-ABI shim, which is compiled against Basler's
+pylon. Basler's pylon End-User License Agreement (`License.txt` in a pylon
+installation, section 3.1.1) allows distributing such a "Derivative" on
+conditions which include displaying a copyright notice for pylon and
+explicitly excluding Basler, its affiliates and its suppliers from liability.
+
+[`_packaging/PYLON-SHIM-NOTICE.txt`](../../_packaging/PYLON-SHIM-NOTICE.txt)
+carries both. `gen-strand-braid-third-party-licenses.sh` copies it into the
+`licenses` directory of every package, each packaging job fails if it is
+missing, and the three `README.txt` files point to it. This is our reading of
+the agreement, not legal advice, and it does not address the agreement's
+other conditions (such as the terms the Derivative is licensed under).
+
+Pylon itself must never be put into a package: the agreement does not permit
+distributing it.
+
 ### macOS: portable, unsigned .zip (Apple Silicon)
 
 The macOS workflow

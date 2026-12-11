@@ -13,7 +13,8 @@ programs are self-contained `.exe` files that run in place.
 * various analysis and calibration tools (braidz-cli, braid-process-video,
   flytrax-csv-to-braidz, braid-april-cal-cli, strand-convert, ...)
 * `pylon-cabi-*.dll`          - the Basler/Pylon C-ABI shim (see below)
-* `licenses\`                 - third-party license notices
+* `licenses\`                 - third-party license notices, and
+                                `PYLON-SHIM-NOTICE.txt` about the Pylon shim
 
 ## Setup
 
@@ -70,6 +71,9 @@ shim bundled in this folder next to `strand-cam.exe`
 (`pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`) was built for Pylon
 7.3.0.27189 and is used automatically, so install that Pylon version. The shim
 also needs the Microsoft Visual C++ Redistributable (x64).
+
+Pylon itself is not part of this package, and Basler AG neither supports this
+software nor accepts liability for it: see `licenses\PYLON-SHIM-NOTICE.txt`.
 
 To use a different Pylon version, install the matching Pylon runtime and set the
 `PYLON_CABI` environment variable to the full path of a shim DLL built for it.

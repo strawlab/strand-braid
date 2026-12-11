@@ -1,0 +1,44 @@
+Notice about the bundled Basler pylon shim library
+==================================================
+
+This package contains a "Pylon C-ABI shim": a small library in a file named
+`libpylon-cabi-*` (Linux, macOS) or `pylon-cabi-*` (Windows). Strand Camera
+and Braid load it to operate Basler cameras. The shim was compiled against
+the Basler pylon Camera Software Suite and loads it when it runs. Its source
+code is in the `libpylon-cabi` directory of
+https://github.com/strawlab/pylon-shimload .
+
+pylon itself is NOT part of this package. To use Basler cameras you must
+obtain pylon from Basler AG (https://www.baslerweb.com/) and accept Basler's
+pylon End-User License Agreement, which governs your use of pylon. Under that
+agreement pylon may only be used to operate Basler camera products.
+
+
+Copyright and trademarks
+------------------------
+
+The pylon Camera Software Suite, including its libraries and header files, is
+Copyright (c) Basler AG. All rights reserved. Nothing in this package grants
+any right in pylon.
+
+"Basler" and "pylon", and any Basler logos, are names and trademarks of
+Basler AG. They are used here only to say which cameras and which software
+the shim works with. This package is not a Basler product and is not
+endorsed by, sponsored by or affiliated with Basler AG.
+
+The shim itself is Copyright (c) the pylon-shimload authors and is licensed
+under the MIT license or the Apache License, Version 2.0, at your option.
+
+
+No liability and no support from Basler
+---------------------------------------
+
+Basler AG, its affiliates and its suppliers are excluded from all liability
+for any costs, losses or damages, and from any obligation to provide remedial
+actions, that may result from the use or the distribution of this package,
+including the shim.
+
+Basler AG gives no warranty for this package and provides no support,
+service, upgrades or other assistance for it. Please do not contact Basler
+about it. Direct questions and bug reports to the Strand Camera and Braid
+developers at https://github.com/strawlab/strand-braid/issues .

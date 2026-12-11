@@ -16,7 +16,8 @@ Intel Macs.
 * various analysis and calibration tools (braidz-cli, braid-process-video,
   flytrax-csv-to-braidz, braid-april-cal-cli, strand-convert, ...)
 * `libpylon-cabi-*.dylib` - the Basler/Pylon C-ABI shim (see below)
-* `licenses/`             - third-party license notices
+* `licenses/`             - third-party license notices, and
+                            `PYLON-SHIM-NOTICE.txt` about the Pylon shim
 
 ## Setup
 
@@ -73,6 +74,9 @@ matching shim (`libpylon-cabi-*.dylib`) is bundled in this folder next to
 environment variable to the full path of a shim dylib. See "Selecting or
 upgrading the Pylon version" in the User Guide:
 https://strawlab.github.io/strand-braid/installation.html
+
+Pylon itself is not part of this package, and Basler AG neither supports this
+software nor accepts liability for it: see `licenses/PYLON-SHIM-NOTICE.txt`.
 
 If the Pylon runtime is not installed, the webcam and sim backends still work
 normally -- only `--camera-backend pylon` requires it.
