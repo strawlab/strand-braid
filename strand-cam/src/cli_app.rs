@@ -130,6 +130,17 @@ fn use_bundled_pylon_shim() {
     }
 }
 
+/// The shim library `pylon-shimload` will ask the operating system for: the
+/// value of `PYLON_CABI` or, without one, the platform's plain library name,
+/// which is looked up in the system's library search path.
+fn pylon_shim_to_load() -> PathBuf {
+    use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+    match std::env::var_os(ci2_pylon::SHIM_ENV_VAR) {
+        Some(shim) => PathBuf::from(shim),
+        None => PathBuf::from(format!("{DLL_PREFIX}pylon-cabi{DLL_SUFFIX}")),
+    }
+}
+
 /// Build the `clap` command, using `app_name` as the displayed program name.
 ///
 /// The derive default would use the crate name; the merged binary is invoked
@@ -161,6 +172,12 @@ pub fn cli_main_dispatch(app_name: &'static str) -> Result<()> {
     init_process();
 
     let cli = parse_cli(app_name);
+
+    if cli.show_pylon_shim {
+        use_bundled_pylon_shim();
+        println!("{}", pylon_shim_to_load().display());
+        return Ok(());
+    }
 
     match cli.camera_backend {
         CameraBackend::Pylon => {
@@ -279,6 +296,11 @@ pub struct CliArgs {
     /// Print the camera list as JSON. Requires `--list-cameras`.
     #[arg(long, requires = "list_cameras")]
     json: bool,
+
+    /// Print the Pylon shim library the Pylon backend would load and exit,
+    /// without loading it (so no Pylon installation is needed).
+    #[arg(long)]
+    show_pylon_shim: bool,
 
     /// Path to a file with camera settings which will be loaded.
     #[arg(long)]
@@ -620,6 +642,16 @@ mod tests {
     fn list_cameras_flag() {
         assert!(parse_cli_args(&["--list-cameras"]).unwrap().list_cameras);
         assert!(!parse_cli_args(&[]).unwrap().list_cameras);
+    }
+
+    #[test]
+    fn show_pylon_shim_flag() {
+        assert!(
+            parse_cli_args(&["--show-pylon-shim"])
+                .unwrap()
+                .show_pylon_shim
+        );
+        assert!(!parse_cli_args(&[]).unwrap().show_pylon_shim);
     }
 
     #[test]
