@@ -205,16 +205,21 @@ jobs:
       # Bundle the macOS Pylon C-ABI shim so the Basler backend works out of the
       # box. It is loaded at runtime via dlopen, and downloaded with --fail so
       # a broken URL fails the build rather than silently shipping without it.
+      # The SHA-256 check fails the build if the hosted file is not the one
+      # pinned here. When the shim is updated, update the SHA-256 too.
       - name: Bundle Pylon shim
         shell: bash
         env:
           PYLON_CABI_SHIM: libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib
           PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib
+          PYLON_CABI_SHA256: 352cabae6563011f5fd5da05f8752d0e32c7ef132cc0b75c09d9cdc29dd62523
         run: |
+          set -euo pipefail
           # --ipv4 as in the .deb packaging action; --retry-all-errors so that
           # a connect timeout is retried too.
           curl --fail --ipv4 --connect-timeout 30 --retry 5 --retry-all-errors \
             -L -o "build/${PYLON_CABI_SHIM}" "${PYLON_CABI_URL}"
+          echo "${PYLON_CABI_SHA256}  build/${PYLON_CABI_SHIM}" | shasum -a 256 -c
 
       - name: Assemble release zip
         id: assemble

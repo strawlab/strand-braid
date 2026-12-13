@@ -207,13 +207,18 @@ runs:
       # The Basler Pylon C-ABI shim. Loaded at runtime via dlopen; downloaded
       # here only so it can be installed into /usr/lib/strand-braid/ alongside a
       # stable libpylon-cabi.so symlink (see
-      # _packaging/strand-braid/debian/strand-braid.links).
+      # _packaging/strand-braid/debian/strand-braid.links). The SHA-256 check
+      # fails the build if the hosted file is not the one pinned here. When the
+      # shim is updated, update the SHA-256 too.
       env:
         PYLON_CABI_SHIM: libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so
         PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so
+        PYLON_CABI_SHA256: 7f5a3effb53dfe34e9a448a03d0f7fc7ada5028c6a8bed75a6505bc788321aa0
       run: |
+        set -euo pipefail
         curl --fail --ipv4 --connect-timeout 30 --retry 3 --retry-connrefused \
           -L -o "build/${PYLON_CABI_SHIM}" "${PYLON_CABI_URL}"
+        echo "${PYLON_CABI_SHA256}  build/${PYLON_CABI_SHIM}" | sha256sum -c
 
     - name: Build .deb
       shell: bash

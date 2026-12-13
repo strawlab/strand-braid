@@ -49,13 +49,19 @@ Pylon 7.3.0.27189, unzip the artifact, and run
 `strand-cam.exe --camera-backend pylon --list-cameras` (set `PYLON_CAMEMU=1`
 for an emulated camera).
 
-**To update the Windows shim** (new Pylon version or new shim ABI generation):
-build the DLL from the `libpylon-cabi` directory of
+**To update the Windows shim** (new Pylon version, new shim ABI generation, or
+a rebuilt shim): build the DLL with `libpylon-cabi/Dockerfile.windows` in
 [`pylon-shimload`](https://github.com/strawlab/pylon-shimload), host it under
-the URL above, and update `PYLON_CABI_SHIM`, `PYLON_CABI_URL` and
-`PYLON_CABI_SHA256` in the workflow, plus the file name in
-`_packaging/windows-installer-zip-readme.txt` and the User Guide's
+the URL above, and update `PYLON_CABI_SHA256` in the workflow. If the file
+name changes, also update `PYLON_CABI_SHIM` and `PYLON_CABI_URL`, plus the file
+name in `_packaging/windows-installer-zip-readme.txt` and the User Guide's
 `installation.md`.
+
+The Linux and macOS shims are pinned in the same way. Their SHA-256 values are
+in `.github/actions/package-strand-braid-deb/action.yml` and `.gitlab-ci.yml`
+(Linux) and in `.github/workflows/build-strand-braid-macos.yml` (macOS). A
+shim that is replaced under the same file name fails these builds until its
+SHA-256 is updated.
 
 ### The Pylon shim notice
 
@@ -86,7 +92,8 @@ to the GitHub Release — mirroring the Windows workflow.
 As on Windows, the build bundles the macOS Pylon C-ABI shim,
 `libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib` (hosted next to the Linux
 `.so` under `https://strawlab.org/assets/libpylon-cabi/precompiled/`)
-unconditionally, exactly as the `.deb` bundles the Linux shim.
+unconditionally, exactly as the `.deb` bundles the Linux shim. The download is
+checked against a SHA-256 pinned in the workflow.
 
 The binaries are shipped **unsigned / un-notarized**. macOS Gatekeeper
 quarantines downloaded binaries, so the bundled

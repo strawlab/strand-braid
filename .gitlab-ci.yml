@@ -732,7 +732,9 @@ smoke_test_camemu:
     # Install the Basler Pylon SDK, required at runtime for camera emulation.
     - _packaging/install-pylon-linux.sh
     # Download the Basler Pylon C-ABI shim, loaded by strand-cam at runtime.
+    # The SHA-256 is the same as in .github/actions/package-strand-braid-deb.
     - curl --fail -L -o /tmp/libpylon-cabi.so "https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so"
+    - echo "7f5a3effb53dfe34e9a448a03d0f7fc7ada5028c6a8bed75a6505bc788321aa0  /tmp/libpylon-cabi.so" | sha256sum -c
     - STRAND_BRAID_TARGET_DIR=$CI_PROJECT_DIR/build PYLON_CABI=/tmp/libpylon-cabi.so smoke-tests/braid-camemu.sh
 
 test_user_guide:
