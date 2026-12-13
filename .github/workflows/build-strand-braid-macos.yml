@@ -210,9 +210,9 @@ jobs:
       - name: Bundle Pylon shim
         shell: bash
         env:
-          PYLON_CABI_SHIM: libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib
-          PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib
-          PYLON_CABI_SHA256: 352cabae6563011f5fd5da05f8752d0e32c7ef132cc0b75c09d9cdc29dd62523
+          PYLON_CABI_SHIM: libpylon-cabi-v1-macos-universal-pylon_7.3.1.9.dylib
+          PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-macos-universal-pylon_7.3.1.9.dylib
+          PYLON_CABI_SHA256: 722e5fba2aadfbbad0fdec004e539729098070c9026dc358ce523687bbbb7dd6
         run: |
           set -euo pipefail
           # --ipv4 as in the .deb packaging action; --retry-all-errors so that

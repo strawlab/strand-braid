@@ -90,7 +90,7 @@ and, on tag pushes, publishes a portable `strand-braid-macos-aarch64-<version>.z
 to the GitHub Release — mirroring the Windows workflow.
 
 As on Windows, the build bundles the macOS Pylon C-ABI shim,
-`libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib` (hosted next to the Linux
+`libpylon-cabi-v1-macos-universal-pylon_7.3.1.9.dylib` (hosted next to the Linux
 `.so` under `https://strawlab.org/assets/libpylon-cabi/precompiled/`)
 unconditionally, exactly as the `.deb` bundles the Linux shim. The download is
 checked against a SHA-256 pinned in the workflow.

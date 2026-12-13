@@ -116,7 +116,7 @@ folder as `strand-cam`, which finds it there automatically:
 |---|---|---|
 | Linux `.deb` | `libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so` | `7.3.0.27189` |
 | Windows `.zip` | `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll` | `7.3.0.27189` |
-| macOS `.zip` | `libpylon-cabi-v1-macos-aarch64-pylon_7.3.1.9.dylib` | `7.3.1.9` |
+| macOS `.zip` | `libpylon-cabi-v1-macos-universal-pylon_7.3.1.9.dylib` | `7.3.1.9` |
 
 ### Using a different Pylon version
 
