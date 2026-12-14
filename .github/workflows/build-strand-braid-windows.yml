@@ -15,10 +15,6 @@ name: Build strand-braid Windows package
 # shim DLL, which is downloaded, checked and bundled unconditionally (see the
 # "Bundle Pylon shim" step and the checks after it), as the .deb and macOS
 # builds do with their shims.
-#
-# Note: the auto-generated "Downloads" table in build-strand-braid-deb.yml only
-# lists the Debian and Ubuntu zips; the Windows zip is attached to the same
-# GitHub Release but is not (yet) added to that table.
 
 on:
   push:
@@ -91,8 +87,9 @@ jobs:
       # windows-latest ships rustup + a stable toolchain, but one which trails
       # a new Rust release by days to weeks, and this repository uses the latest
       # one. Update it, and add the wasm target used by the Yew/WASM frontends.
-      # The x86_64-pc-windows-msvc baseline ISA (target-cpu=sandybridge) is set
-      # in .cargo/config.toml, so we deliberately do NOT set a RUSTFLAGS env var
+      # The x86_64-pc-windows-msvc baseline ISA (target-cpu=sandybridge) and
+      # the static C runtime (target-feature=+crt-static) are set in
+      # .cargo/config.toml, so we deliberately do NOT set a RUSTFLAGS env var
       # here (that would override, not merge with, the config entry).
       - name: Install the latest stable Rust and its wasm target
         shell: bash
@@ -237,6 +234,16 @@ jobs:
           ./build/strand-cam.exe --version
           ./build/braid-run.exe --version
 
+      # The programs are linked with the static C runtime (`+crt-static` in
+      # .cargo/config.toml) so that they start on a machine without the
+      # Microsoft Visual C++ Redistributable. Nothing else would notice if that
+      # stopped being so -- this runner has the redistributable, as does nearly
+      # every developer's machine -- so read each program's import table.
+      - name: Check that no program needs the Visual C++ Redistributable
+        shell: bash
+        run: |
+          python _packaging/check-windows-static-crt.py build/*.exe
+
       # On tag (release) builds, insist that the embedded git hash is present.
       # build-util falls back to a placeholder when git is unavailable, so a
       # broken build no longer crashes at startup -- but a release with no real
@@ -348,6 +355,9 @@ jobs:
           ls -lh "$OUTDIR/"
           # 7-Zip is preinstalled on windows-latest and on PATH as `7z`.
           7z a -tzip "${OUTDIR}.zip" "$OUTDIR" >/dev/null
+          # Write the zip's SHA-256 beside it, as <zip>.sha256, to be published
+          # with it. It is computed here, from the very file that is uploaded.
+          _packaging/write-sha256.sh "${OUTDIR}.zip"
           echo "outdir=$OUTDIR" >> "$GITHUB_OUTPUT"
           echo "zip=${OUTDIR}.zip" >> "$GITHUB_OUTPUT"
 
@@ -381,9 +391,43 @@ jobs:
           name: strand-braid-windows-x86_64
           path: ${{ steps.assemble.outputs.outdir }}
 
-      # On tag pushes, publish the .zip to the GitHub Release.
+      # On tag pushes, publish the .zip and its checksum file to the GitHub
+      # Release.
       - name: Publish to GitHub Release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.assemble.outputs.zip }}
+          files: |
+            ${{ steps.assemble.outputs.zip }}
+            ${{ steps.assemble.outputs.zip }}.sha256
+
+  # On tag pushes, once this workflow's files are on the GitHub Release, rewrite
+  # the "Downloads" table at the top of the release notes, so users see the
+  # downloads without having to expand the collapsed "Assets" section. The
+  # table is generated from the files actually attached to the release.
+  #
+  # The Linux, Windows and macOS packaging workflows each end with this job, so
+  # the table gains rows as they finish. The job reads the release notes and
+  # writes them back, so two of them must not run at once: they share a
+  # concurrency group, which is per repository, not per workflow. (GitHub
+  # keeps at most one job waiting in a group. Should all three arrive within
+  # the seconds one takes, the second is cancelled in favour of the third,
+  # which lists the files of all three. That workflow run then shows as
+  # cancelled although its packages were published.)
+  update-release-notes:
+    name: Add download table to release notes
+    needs: [strand-braid-windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-notes-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Rewrite the download table in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: _packaging/update-release-downloads.sh update

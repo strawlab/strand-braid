@@ -2,6 +2,10 @@
 
 ### Added
 
+* Releases have experimental packages for Windows (x86_64) and macOS (Apple
+  Silicon): a portable `.zip` each, without an installer. They are new and
+  much less tested than the Linux packages; see "Installation" in the User
+  Guide. Both are listed in the **Downloads** table of the release notes.
 * The Windows `.zip` bundles the Basler Pylon shim
   (`pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`), so the `pylon` camera
   backend works on Windows once Pylon 7.3.0.27189 is installed.
@@ -63,6 +67,12 @@
   web browsers and most hardware decoders cannot read it, which is why the
   default `less-avc` encoder still stores color as 4:2:0. The MP4 writer offers
   the same as `Mp4Codec::H264LessAvcLosslessRgb`.
+* The Windows programs do not need the Microsoft Visual C++ Redistributable
+  to be installed: the C runtime is part of each program. (The Basler Pylon
+  shim does need the redistributable.)
+* Each `.zip` of a release has a checksum file beside it, `<name>.zip.sha256`,
+  with which a download can be checked: `sha256sum -c <name>.zip.sha256` (on
+  macOS, `shasum -a 256 -c <name>.zip.sha256`).
 
 ### Changed
 
@@ -159,6 +169,10 @@
 * `braid-offline-retrack` no longer writes a truncated `.braidz` file, which
   looked complete, when the input data could not be read to its end. It
   previously wrote one and then panicked.
+* `strand-cam` finds the Pylon shim beside it, and `braid-run` the `strand-cam`
+  beside it, also when the program was started through a symbolic link in
+  another directory, as a package manager may install it. On macOS and Windows
+  they looked only in the directory of the link.
 
 ### Removed
 

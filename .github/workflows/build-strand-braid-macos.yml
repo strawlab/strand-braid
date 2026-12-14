@@ -15,8 +15,9 @@ name: Build strand-braid macOS package
 # Pylon C-ABI shim is bundled unconditionally (see the "Bundle Pylon shim"
 # step), so the Basler backend works out of the box.
 #
-# Target is Apple Silicon only (aarch64-apple-darwin). An Intel (x86_64) build
-# would need a separate x86_64 Pylon shim and its own runner (macos-15-intel).
+# Target is Apple Silicon only (aarch64-apple-darwin). The bundled shim is a
+# universal library which also serves Intel (x86_64), so an Intel build would
+# need only its own build of the programs (e.g. on a macos-15-intel runner).
 
 on:
   push:
@@ -246,6 +247,9 @@ jobs:
           fi
           ls -lh "$OUTDIR/"
           zip -r "${OUTDIR}.zip" "$OUTDIR"
+          # Write the zip's SHA-256 beside it, as <zip>.sha256, to be published
+          # with it. It is computed here, from the very file that is uploaded.
+          _packaging/write-sha256.sh "${OUTDIR}.zip"
           echo "outdir=$OUTDIR" >> "$GITHUB_OUTPUT"
           echo "zip=${OUTDIR}.zip" >> "$GITHUB_OUTPUT"
 
@@ -254,9 +258,43 @@ jobs:
           name: strand-braid-macos-aarch64
           path: ${{ steps.assemble.outputs.outdir }}
 
-      # On tag pushes, publish the .zip to the GitHub Release.
+      # On tag pushes, publish the .zip and its checksum file to the GitHub
+      # Release.
       - name: Publish to GitHub Release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.assemble.outputs.zip }}
+          files: |
+            ${{ steps.assemble.outputs.zip }}
+            ${{ steps.assemble.outputs.zip }}.sha256
+
+  # On tag pushes, once this workflow's files are on the GitHub Release, rewrite
+  # the "Downloads" table at the top of the release notes, so users see the
+  # downloads without having to expand the collapsed "Assets" section. The
+  # table is generated from the files actually attached to the release.
+  #
+  # The Linux, Windows and macOS packaging workflows each end with this job, so
+  # the table gains rows as they finish. The job reads the release notes and
+  # writes them back, so two of them must not run at once: they share a
+  # concurrency group, which is per repository, not per workflow. (GitHub
+  # keeps at most one job waiting in a group. Should all three arrive within
+  # the seconds one takes, the second is cancelled in favour of the third,
+  # which lists the files of all three. That workflow run then shows as
+  # cancelled although its packages were published.)
+  update-release-notes:
+    name: Add download table to release notes
+    needs: [strand-braid-macos]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-notes-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Rewrite the download table in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: _packaging/update-release-downloads.sh update

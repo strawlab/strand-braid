@@ -70,9 +70,14 @@ pub const SHIM_ENV_VAR: &str = "PYLON_CABI";
 /// `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`), which the operating
 /// system's library search does not find by itself. The caller is expected to
 /// set [SHIM_ENV_VAR] to the returned path, unless the user already set it.
+///
+/// If the executable was started through a symbolic link, as a package manager
+/// may install it, the shim is also looked for beside the file the link points
+/// to (see [exe_dirs::dirs]).
 pub fn find_bundled_shim() -> Option<std::path::PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    find_shim_in_dir(exe.parent()?)
+    exe_dirs::dirs()
+        .iter()
+        .find_map(|dir| find_shim_in_dir(dir))
 }
 
 /// Find a file named like a shim library for this platform in `dir`.

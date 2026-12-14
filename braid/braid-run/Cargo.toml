@@ -53,6 +53,7 @@ strand-bui-backend-session.workspace = true
 strand-cam-remote-control.workspace = true
 strand-datetime-conversion.workspace = true
 env-tracing-logger.workspace = true
+exe-dirs.workspace = true
 event-stream-types.workspace = true
 flydra-mvg.workspace = true
 braid-types = { workspace = true, features = [

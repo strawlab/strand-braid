@@ -17,6 +17,7 @@ pylon-shimload.workspace = true
 machine-vision-formats.workspace = true
 strand-dynamic-frame.workspace = true
 ci2-pylon-types.workspace = true
+exe-dirs.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

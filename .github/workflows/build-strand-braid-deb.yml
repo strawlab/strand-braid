@@ -159,70 +159,33 @@ jobs:
           platform-version: ${{ matrix.platform-version }}
           distribution: ${{ matrix.distribution }}
 
-  # On tag pushes, once every .zip has been published to the GitHub Release,
-  # prepend a download table to the release notes so users see the assets
-  # without having to expand the collapsed "Assets" section. The table is
-  # generated from the assets actually attached to the release, so it stays in
-  # sync with whatever the build jobs uploaded.
+  # On tag pushes, once this workflow's files are on the GitHub Release, rewrite
+  # the "Downloads" table at the top of the release notes, so users see the
+  # downloads without having to expand the collapsed "Assets" section. The
+  # table is generated from the files actually attached to the release.
+  #
+  # The Linux, Windows and macOS packaging workflows each end with this job, so
+  # the table gains rows as they finish. The job reads the release notes and
+  # writes them back, so two of them must not run at once: they share a
+  # concurrency group, which is per repository, not per workflow. (GitHub
+  # keeps at most one job waiting in a group. Should all three arrive within
+  # the seconds one takes, the second is cancelled in favour of the third,
+  # which lists the files of all three. That workflow run then shows as
+  # cancelled although its packages were published.)
   update-release-notes:
     name: Add download table to release notes
     needs: [strand-braid-deb, strand-braid-deb-container]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-notes-${{ github.ref }}
+      cancel-in-progress: false
     steps:
-      - name: Prepend download table to release body
+      - uses: actions/checkout@v6
+
+      - name: Rewrite the download table in the release notes
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          base_url="https://github.com/${REPO}/releases/download/${TAG}"
-
-          # Map release asset names to user-facing platform labels. Keep this
-          # in sync with the build matrices above.
-          platform_label() {
-            case "$1" in
-              strand-braid-ubuntu-2004-*) echo "Ubuntu 20.04 (Focal)" ;;
-              strand-braid-ubuntu-2204-*) echo "Ubuntu 22.04 (Jammy)" ;;
-              strand-braid-ubuntu-2404-*) echo "Ubuntu 24.04 (Noble)" ;;
-              strand-braid-ubuntu-2604-*) echo "Ubuntu 26.04 (Resolute)" ;;
-              strand-braid-debian-trixie-*) echo "Debian 13 (Trixie)" ;;
-              *) echo "Unknown" ;;
-            esac
-          }
-
-          # Build the table, wrapped in HTML-comment markers. The markers let a
-          # re-run replace (rather than duplicate) the table while preserving any
-          # release notes added below it.
-          table_file="$(mktemp)"
-          {
-            echo "<!-- BEGIN DOWNLOAD TABLE (auto-generated) -->"
-            echo "## Downloads"
-            echo
-            echo "| Download | Platform |"
-            echo "| :--- | :--- |"
-            gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' \
-              | grep -E '^strand-braid-(ubuntu|debian)-.*\.zip$' \
-              | sort \
-              | while read -r zip; do
-                  echo "| [\`${zip}\`](${base_url}/${zip}) | $(platform_label "$zip") |"
-                done
-            echo "<!-- END DOWNLOAD TABLE (auto-generated) -->"
-          } > "$table_file"
-
-          # Current body, with any previously auto-generated table stripped out
-          # and leading blank lines trimmed.
-          rest_file="$(mktemp)"
-          gh release view "$TAG" --repo "$REPO" --json body --jq .body \
-            | sed '/<!-- BEGIN DOWNLOAD TABLE/,/<!-- END DOWNLOAD TABLE/d' \
-            | sed '/./,$!d' > "$rest_file"
-
-          body_file="$(mktemp)"
-          cat "$table_file" > "$body_file"
-          if [ -s "$rest_file" ]; then
-            printf '\n\n' >> "$body_file"
-            cat "$rest_file" >> "$body_file"
-          fi
-
-          gh release edit "$TAG" --repo "$REPO" --notes-file "$body_file"
+        run: _packaging/update-release-downloads.sh update

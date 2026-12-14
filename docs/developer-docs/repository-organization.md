@@ -147,6 +147,7 @@
  - download-verify (utils/download-verify) - download files from URLs and verify their SHA-256 hash
  - env-tracing-logger (utils/env-tracing-logger) - initialize a tracing subscriber configured from environment variables
  - env-tracing-logger-sample (utils/env-tracing-logger/env-tracing-logger-sample) - sample program demonstrating env-tracing-logger usage
+ - exe-dirs (utils/exe-dirs) - find the files installed beside the running program, also when it was started through a symbolic link
  - groupby (utils/groupby) - group sorted iterators by key with lookahead buffering
  - license-check (utils/license-check) - CLI program to check (or add) SPDX license headers on workspace .rs files
  - pending-file (utils/pending-file) - write a file beside its destination and move it into place only once it is complete

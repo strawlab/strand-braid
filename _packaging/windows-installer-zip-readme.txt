@@ -5,6 +5,13 @@ This zip contains portable Windows (64-bit) builds of the Strand Camera
 software, plus the related command-line tools. There is no installer: the
 programs are self-contained `.exe` files that run in place.
 
+## Experimental
+
+This package is experimental: it is new and much less tested than the Linux
+packages. Linux is the platform on which this software is mainly developed and
+used.
+Please report problems at https://github.com/strawlab/strand-braid/issues .
+
 ## Contents
 
 * `strand-cam.exe`            - single-camera acquisition and tracking
@@ -19,10 +26,13 @@ programs are self-contained `.exe` files that run in place.
 ## Setup
 
 Unzip this folder to a location of your choice (for example
-`C:\strand-braid`). So that `braid-run.exe` can find and launch `strand-cam.exe`
-(it looks for it next to itself and on `PATH`), and so that you can invoke the
-tools by name, add that folder to your `PATH`, or run the programs by their full
-path.
+`C:\strand-braid`) and keep its files together: `braid-run.exe` starts the
+`strand-cam.exe` which is in the same folder, and `strand-cam.exe` loads the
+Pylon shim from there. So that you can invoke the tools by name, add that folder
+to your `PATH`, or run the programs by their full path.
+
+A symbolic link to a program, placed in another folder, works too: the program
+then also looks in the folder of the file the link points to.
 
 ## Running
 
@@ -70,7 +80,8 @@ The Pylon backend loads a small public "Pylon C-ABI shim" DLL at runtime. The
 shim bundled in this folder next to `strand-cam.exe`
 (`pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`) was built for Pylon
 7.3.0.27189 and is used automatically, so install that Pylon version. The shim
-also needs the Microsoft Visual C++ Redistributable (x64).
+also needs the Microsoft Visual C++ Redistributable (x64). (The programs in this
+zip do not need it themselves, so the other backends work without it.)
 
 Pylon itself is not part of this package, and Basler AG neither supports this
 software nor accepts liability for it: see `licenses\PYLON-SHIM-NOTICE.txt`.
