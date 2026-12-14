@@ -1,5 +1,8 @@
+# `+crt-static` links the Microsoft C runtime into each program, so that the
+# programs start on a machine without the "Microsoft Visual C++ Redistributable"
+# (which is what installs `vcruntime140.dll`).
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-cpu=sandybridge"]
+rustflags = ["-C", "target-cpu=sandybridge", "-C", "target-feature=+crt-static"]
 
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "target-cpu=sandybridge"]

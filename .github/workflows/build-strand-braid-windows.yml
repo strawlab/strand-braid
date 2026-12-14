@@ -91,8 +91,9 @@ jobs:
       # windows-latest ships rustup + a stable toolchain, but one which trails
       # a new Rust release by days to weeks, and this repository uses the latest
       # one. Update it, and add the wasm target used by the Yew/WASM frontends.
-      # The x86_64-pc-windows-msvc baseline ISA (target-cpu=sandybridge) is set
-      # in .cargo/config.toml, so we deliberately do NOT set a RUSTFLAGS env var
+      # The x86_64-pc-windows-msvc baseline ISA (target-cpu=sandybridge) and
+      # the static C runtime (target-feature=+crt-static) are set in
+      # .cargo/config.toml, so we deliberately do NOT set a RUSTFLAGS env var
       # here (that would override, not merge with, the config entry).
       - name: Install the latest stable Rust and its wasm target
         shell: bash
@@ -236,6 +237,16 @@ jobs:
         run: |
           ./build/strand-cam.exe --version
           ./build/braid-run.exe --version
+
+      # The programs are linked with the static C runtime (`+crt-static` in
+      # .cargo/config.toml) so that they start on a machine without the
+      # Microsoft Visual C++ Redistributable. Nothing else would notice if that
+      # stopped being so -- this runner has the redistributable, as does nearly
+      # every developer's machine -- so read each program's import table.
+      - name: Check that no program needs the Visual C++ Redistributable
+        shell: bash
+        run: |
+          python _packaging/check-windows-static-crt.py build/*.exe
 
       # On tag (release) builds, insist that the embedded git hash is present.
       # build-util falls back to a placeholder when git is unavailable, so a

@@ -63,6 +63,9 @@
   web browsers and most hardware decoders cannot read it, which is why the
   default `less-avc` encoder still stores color as 4:2:0. The MP4 writer offers
   the same as `Mp4Codec::H264LessAvcLosslessRgb`.
+* The Windows programs do not need the Microsoft Visual C++ Redistributable
+  to be installed: the C runtime is part of each program. (The Basler Pylon
+  shim does need the redistributable.)
 
 ### Changed
 

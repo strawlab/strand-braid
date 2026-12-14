@@ -43,6 +43,16 @@ by hand, and, on tag pushes, publishes
 
 The `.exe` files are **not code-signed**; the workflow has no signing step.
 
+The programs are linked with the static Microsoft C runtime
+(`-C target-feature=+crt-static` for the `x86_64-pc-windows-msvc` target in
+[`.cargo/config.toml`](../../.cargo/config.toml)). Without it each `.exe` needs
+`VCRUNTIME140.dll`, which is not part of Windows but comes with the "Microsoft
+Visual C++ Redistributable", and does not start on a machine which lacks it.
+The workflow runs
+[`_packaging/check-windows-static-crt.py`](../../_packaging/check-windows-static-crt.py)
+on every `.exe` to check that none imports a C runtime DLL. The Pylon shim is a
+separate DLL built elsewhere and does still need the redistributable.
+
 The Basler/Pylon backend loads the public Pylon C-ABI shim at runtime. The build
 bundles `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll` (hosted next to the
 Linux `.so` under `https://strawlab.org/assets/libpylon-cabi/precompiled/`)
