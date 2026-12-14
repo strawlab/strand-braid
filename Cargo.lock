@@ -1501,6 +1501,7 @@ dependencies = [
  "clap",
  "dotenv",
  "env-tracing-logger",
+ "exe-dirs",
  "eyre",
  "toml 0.5.11",
  "tracing",
@@ -1740,6 +1741,7 @@ dependencies = [
  "cookie_store",
  "env-tracing-logger",
  "event-stream-types",
+ "exe-dirs",
  "eyre",
  "flydra-mvg",
  "flydra2",
@@ -2503,6 +2505,7 @@ dependencies = [
  "anyhow",
  "ci2",
  "ci2-pylon-types",
+ "exe-dirs",
  "jiff 1.0.1",
  "machine-vision-formats",
  "pylon-shimload",
@@ -5179,6 +5182,13 @@ dependencies = [
  "tokio-stream",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "exe-dirs"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]
