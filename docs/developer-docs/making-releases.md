@@ -135,10 +135,6 @@ also serves Intel (`x86_64`) Macs, so an Intel build would need no other shim:
 it would need its own build of the programs (on an Intel runner such as
 `macos-15-intel`, or for the `x86_64-apple-darwin` target) and its own zip.
 
-> Note: the auto-generated **Downloads** table (below) currently lists only the
-> Debian and Ubuntu `.zip`s. The Windows and macOS zips are attached to the same
-> Release but are not yet added to that table.
-
 ### Checksum files
 
 Each packaging job runs
@@ -329,13 +325,28 @@ strand-braid-macos-aarch64-1.0.0-rc.3.zip
 
 ### 8. Finalize the release notes
 
-GitHub creates the Release as part of the upload. Once all five Linux `.zip` assets
-are published, the `update-release-notes` job prepends a **Downloads** table
-(one row per Linux `.zip`, identifying each target platform; the Windows and
-macOS zips are not in it) to the top of the release body, so users see the downloads without expanding the collapsed
-"Assets" section. The table sits between `<!-- BEGIN DOWNLOAD TABLE -->` and
-`<!-- END DOWNLOAD TABLE -->` markers; re-running the workflow replaces it in
-place and leaves anything below the markers untouched.
+GitHub creates the Release as part of the first upload. Each of the three
+packaging workflows ends with an `update-release-notes` job, which runs
+[`_packaging/update-release-downloads.sh`](../../_packaging/update-release-downloads.sh)
+to put a **Downloads** table at the top of the release body, so users see the
+downloads without expanding the collapsed "Assets" section. The table has one
+row per `.zip` attached to the Release at that moment, naming its platform and
+linking its checksum file, with the Windows and macOS rows marked
+experimental. It therefore gains rows as the workflows finish, and is complete
+once the last of them has.
+
+The table sits between `<!-- BEGIN DOWNLOAD TABLE -->` and
+`<!-- END DOWNLOAD TABLE -->` markers; each run replaces it in place and leaves
+anything below the markers untouched. The three jobs share a concurrency group
+so that no two of them rewrite the release body at once.
+
+To see the table without making a release, give the script a list of file
+names:
+
+```
+printf '%s\n' strand-braid-ubuntu-2404-1.0.0.zip strand-braid-ubuntu-2404-1.0.0.zip.sha256 \
+  | _packaging/update-release-downloads.sh table https://example.org/download
+```
 
 Edit the release to add human-readable release notes *below* the table (the
 relevant `CHANGELOG.md` section is a good source) — leave the marker block
@@ -376,6 +387,7 @@ already downloaded.
 | [`.github/workflows/build-strand-braid-windows.yml`](../../.github/workflows/build-strand-braid-windows.yml) | Builds the Windows `.zip`; publishes on tags. Has its own tag/version guard. |
 | [`.github/workflows/build-strand-braid-macos.yml`](../../.github/workflows/build-strand-braid-macos.yml) | Builds the macOS `.zip`; publishes on tags. Has its own tag/version guard. |
 | [`_packaging/deb-installer-zip-readme.txt`](../../_packaging/deb-installer-zip-readme.txt), [`windows-installer-zip-readme.txt`](../../_packaging/windows-installer-zip-readme.txt), [`macos-installer-zip-readme.txt`](../../_packaging/macos-installer-zip-readme.txt) | The `README.txt` of each platform's `.zip`. |
+| [`_packaging/update-release-downloads.sh`](../../_packaging/update-release-downloads.sh) | Writes the **Downloads** table into the release notes; run at the end of each packaging workflow. |
 | [`_packaging/write-sha256.sh`](../../_packaging/write-sha256.sh) | Writes the `.sha256` checksum file published beside each `.zip`. |
 | [`_packaging/Makefile`](../../_packaging/Makefile) | Drives `dpkg-buildpackage` for the `strand-braid` package. |
 | [`utils/write-debian-changelog`](../../utils/write-debian-changelog) | Emits `debian/changelog`; its `CARGO_PKG_VERSION` is the `.deb` version. |

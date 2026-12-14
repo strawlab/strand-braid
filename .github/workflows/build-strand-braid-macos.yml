@@ -267,3 +267,34 @@ jobs:
           files: |
             ${{ steps.assemble.outputs.zip }}
             ${{ steps.assemble.outputs.zip }}.sha256
+
+  # On tag pushes, once this workflow's files are on the GitHub Release, rewrite
+  # the "Downloads" table at the top of the release notes, so users see the
+  # downloads without having to expand the collapsed "Assets" section. The
+  # table is generated from the files actually attached to the release.
+  #
+  # The Linux, Windows and macOS packaging workflows each end with this job, so
+  # the table gains rows as they finish. The job reads the release notes and
+  # writes them back, so two of them must not run at once: they share a
+  # concurrency group, which is per repository, not per workflow. (GitHub
+  # keeps at most one job waiting in a group. Should all three arrive within
+  # the seconds one takes, the second is cancelled in favour of the third,
+  # which lists the files of all three. That workflow run then shows as
+  # cancelled although its packages were published.)
+  update-release-notes:
+    name: Add download table to release notes
+    needs: [strand-braid-macos]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-notes-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Rewrite the download table in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: _packaging/update-release-downloads.sh update
