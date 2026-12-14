@@ -22,9 +22,14 @@ Intel Macs.
 ## Setup
 
 Unzip this folder to a location of your choice (for example
-`~/strand-braid`). So that `braid-run` can find and launch `strand-cam` (it
-looks for it next to itself and on `PATH`), and so that you can invoke the tools
-by name, add that folder to your `PATH`, or run the programs by their full path.
+`~/strand-braid`) and keep its files together: `braid-run` starts the
+`strand-cam` which is in the same folder, and `strand-cam` loads the Pylon shim
+from there. So that you can invoke the tools by name, and so that
+`braid <command>` finds `braid-<command>`, add that folder to your `PATH`.
+Otherwise run the programs by their full path.
+
+A symbolic link to a program, placed in another folder, works too: the program
+then also looks in the folder of the file the link points to.
 
 ### Clearing the macOS quarantine (important)
 

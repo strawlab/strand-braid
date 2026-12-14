@@ -1,0 +1,10 @@
+[package]
+name = "exe-dirs"
+version = "0.1.0"
+authors = ["Andrew Straw <strawman@astraw.com>"]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "find the files installed beside the running program, also when it was started through a symbolic link"
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -48,6 +48,23 @@ fn compute_strand_cam_args(
     Ok(args)
 }
 
+/// The Strand Camera executable named `exe_name` beside this executable.
+///
+/// If this executable was started through a symbolic link, as a package
+/// manager may install it, Strand Camera is also looked for beside the file
+/// the link points to (see [exe_dirs::dirs]). If it is in neither place, the
+/// path at which it was expected is returned, so that the error on starting it
+/// names that path.
+fn strand_cam_exe(exe_name: &str) -> std::path::PathBuf {
+    exe_dirs::find(exe_name).unwrap_or_else(|| {
+        let braid_run_exe = std::env::current_exe().unwrap();
+        braid_run_exe
+            .parent()
+            .expect("Executable must be in some directory")
+            .join(exe_name)
+    })
+}
+
 fn launch_strand_cam(
     strand_cam_set: &mut tokio::task::JoinSet<()>,
     camera: &BraidCameraConfig,
@@ -57,15 +74,12 @@ fn launch_strand_cam(
     // [braid_types::RemoteCameraInfoResponse] and thus we do not need to
     // provide much info.
 
-    let braid_run_exe = std::env::current_exe().unwrap();
-    let exe_dir = braid_run_exe
-        .parent()
-        .expect("Executable must be in some directory");
-    let exe = exe_dir.join(format!(
+    let exe_name = format!(
         "{}{}",
         camera.start_backend.strand_cam_exe_name().unwrap(),
         std::env::consts::EXE_SUFFIX
-    ));
+    );
+    let exe = strand_cam_exe(&exe_name);
     debug!("strand cam executable name: \"{}\"", exe.display());
 
     let cam_name = camera.name.clone();

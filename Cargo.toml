@@ -112,6 +112,7 @@ members = [
     "utils/build-util",
     "utils/csv-eof",
     "utils/download-verify",
+    "utils/exe-dirs",
     "utils/groupby",
     "utils/license-check",
     "utils/pending-file",
@@ -333,6 +334,7 @@ dynlink-cuda = { path = "media-utils/nvenc/dynlink-cuda" }
 dynlink-nvidia-encode = { path = "media-utils/nvenc/dynlink-nvidia-encode" }
 strand-cam-enum-iter = { path = "utils/strand-cam-enum-iter", version = "0.1.0" }
 env-tracing-logger = { path = "utils/env-tracing-logger" }
+exe-dirs = { path = "utils/exe-dirs" }
 event-stream-types = { path = "web/event-stream-types" }
 fastfreeimage = { path = "im-proc/fastfreeimage" }
 ffmpeg-rewriter = { path = "media-utils/ffmpeg-rewriter" }

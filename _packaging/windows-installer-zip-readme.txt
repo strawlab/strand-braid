@@ -19,10 +19,13 @@ programs are self-contained `.exe` files that run in place.
 ## Setup
 
 Unzip this folder to a location of your choice (for example
-`C:\strand-braid`). So that `braid-run.exe` can find and launch `strand-cam.exe`
-(it looks for it next to itself and on `PATH`), and so that you can invoke the
-tools by name, add that folder to your `PATH`, or run the programs by their full
-path.
+`C:\strand-braid`) and keep its files together: `braid-run.exe` starts the
+`strand-cam.exe` which is in the same folder, and `strand-cam.exe` loads the
+Pylon shim from there. So that you can invoke the tools by name, add that folder
+to your `PATH`, or run the programs by their full path.
+
+A symbolic link to a program, placed in another folder, works too: the program
+then also looks in the folder of the file the link points to.
 
 ## Running
 

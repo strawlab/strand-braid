@@ -162,6 +162,10 @@
 * `braid-offline-retrack` no longer writes a truncated `.braidz` file, which
   looked complete, when the input data could not be read to its end. It
   previously wrote one and then panicked.
+* `strand-cam` finds the Pylon shim beside it, and `braid-run` the `strand-cam`
+  beside it, also when the program was started through a symbolic link in
+  another directory, as a package manager may install it. On macOS and Windows
+  they looked only in the directory of the link.
 
 ### Removed
 

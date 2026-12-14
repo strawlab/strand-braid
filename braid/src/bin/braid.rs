@@ -41,18 +41,14 @@ fn is_executable_file(path: &std::path::Path) -> bool {
 }
 
 /// Discover the available `braid-<command>` subcommands by scanning the
-/// directory containing the current executable and every directory on `PATH`
-/// for executables named `braid-*`. Returns the bare command names (the part
-/// after the `braid-` prefix), sorted and de-duplicated.
+/// directory containing the current executable (and, if it was started through
+/// a symbolic link, the directory of the file the link points to) and every
+/// directory on `PATH` for executables named `braid-*`. Returns the bare
+/// command names (the part after the `braid-` prefix), sorted and
+/// de-duplicated.
 fn discover_subcommands() -> BTreeSet<String> {
     let prefix = "braid-";
-    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
-
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(parent) = exe.parent()
-    {
-        dirs.push(parent.to_path_buf());
-    }
+    let mut dirs = exe_dirs::dirs();
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
