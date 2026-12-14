@@ -4,30 +4,44 @@ This document describes how to cut a release of `strand-braid`.
 
 ## What a release is
 
-A `strand-braid` release is a set of **Debian (`.deb`) packages published to a
-[GitHub Release](https://github.com/strawlab/strand-braid/releases)** — one
-`.zip` per supported Debian or Ubuntu target, each containing the `strand-braid` `.deb`,
-a `README.txt`, and the third-party license files.
+A `strand-braid` release is a set of **`.zip` files published to a
+[GitHub Release](https://github.com/strawlab/strand-braid/releases)**, one per
+supported platform:
+
+- for each supported Debian or Ubuntu version, a `.zip` containing the
+  `strand-braid` `.deb`, a `README.txt`, and the third-party license files;
+- for Windows and for macOS, a portable `.zip` containing the programs
+  themselves, the Pylon shim, a `README.txt`, and the third-party license
+  files. There is no installer: the programs run from the unzipped folder.
 
 We do **not** publish individual crates to [crates.io](https://crates.io). The
-unit of release is the `strand-braid` Debian package, which bundles every
-shipped binary (`strand-cam`, `braid`, `braid-run`, the `braidz` tools, the
-calibration tools, the media utilities, etc.).
+unit of release is the whole `strand-braid` bundle, which holds every shipped
+binary (`strand-cam`, `braid`, `braid-run`, the `braidz` tools, the calibration
+tools, the media utilities, etc.). The Windows and macOS zips hold the same set
+of binaries as the `.deb`, with two exceptions that are only in the `.deb`:
+`flydra-feature-detector-bench`, and the desktop integration (the application
+menu entries and the `.braidz` file type).
 
 ## Platform status
 
 | Platform | Artifact | Release status |
 | :--- | :--- | :--- |
-| Ubuntu (20.04 / 22.04 / 24.04 / 26.04) | `.deb` inside a per-version `.zip` | **Published on tag** — fully automated. |
-| Windows (x86_64) | portable `.zip` of `.exe` files | **Blocked** — builds on every push, but tag/release publishing is gated (see below). |
+| Ubuntu (20.04 / 22.04 / 24.04 / 26.04) and Debian 13 | `.deb` inside a per-version `.zip` | **Published on tag** — fully automated. |
+| Windows (x86_64) | portable `.zip` of unsigned `.exe` files | **Published on tag** — automated; unsigned (see below). |
 | macOS (Apple Silicon) | portable `.zip` of unsigned binaries | **Published on tag** — automated; unsigned (see below). |
+
+The three kinds of artifact are built by three separate workflows, each of which
+runs on a tag push and attaches its own files to the same GitHub Release.
 
 ### Windows: portable .zip with the Pylon shim
 
 The Windows workflow
 ([`build-strand-braid-windows.yml`](../../.github/workflows/build-strand-braid-windows.yml))
-builds a portable `.zip` on every push and PR and, on tag pushes, publishes
+builds a portable `.zip` on pushes to `main`, on pull requests and when started
+by hand, and, on tag pushes, publishes
 `strand-braid-windows-x86_64-<version>.zip` to the GitHub Release.
+
+The `.exe` files are **not code-signed**; the workflow has no signing step.
 
 The Basler/Pylon backend loads the public Pylon C-ABI shim at runtime. The build
 bundles `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll` (hosted next to the
@@ -85,8 +99,8 @@ distributing it.
 
 The macOS workflow
 ([`build-strand-braid-macos.yml`](../../.github/workflows/build-strand-braid-macos.yml))
-builds Apple-Silicon (`aarch64-apple-darwin`) binaries on a `macos-15` runner
-and, on tag pushes, publishes a portable `strand-braid-macos-aarch64-<version>.zip`
+builds Apple-Silicon (`aarch64-apple-darwin`) binaries on a `macos-latest`
+runner and, on tag pushes, publishes a portable `strand-braid-macos-aarch64-<version>.zip`
 to the GitHub Release — mirroring the Windows workflow.
 
 As on Windows, the build bundles the macOS Pylon C-ABI shim,
@@ -102,8 +116,10 @@ documents the one-time `xattr -dr com.apple.quarantine <dir>` workaround. Adding
 Developer-ID signing + notarization later (an Apple Developer account plus
 signing secrets) would remove that friction.
 
-Only Apple Silicon is built; an Intel (`x86_64`) build would need a `macos-13`
-runner and a separate `x86_64` Pylon shim.
+Only Apple Silicon is built. The bundled shim is a universal library which
+also serves Intel (`x86_64`) Macs, so an Intel build would need no other shim:
+it would need its own build of the programs (on an Intel runner such as
+`macos-15-intel`, or for the `x86_64-apple-darwin` target) and its own zip.
 
 > Note: the auto-generated **Downloads** table (below) currently lists only the
 > Debian and Ubuntu `.zip`s. The Windows and macOS zips are attached to the same
@@ -166,8 +182,9 @@ what sets the version of the published `.deb`.
 The release **tag name must equal that version, with no prefix** — e.g. the tag
 `1.0.0-rc.3` for version `1.0.0-rc.3`. The tag names the published release `.zip`
 files; the workspace version names the `.deb` inside them. To stop these from
-drifting, the packaging action verifies `tag == workspace version` on tag builds
-and fails the build if they disagree.
+drifting, the `.deb` packaging action and the Windows and macOS workflows each
+verify `tag == workspace version` on tag builds and fail the build if they
+disagree.
 
 (Older tags in this repo such as `strand-cam/0.10.1` predate this whole-project
 release scheme and are per-crate; new releases use the bare-version tag.)
@@ -253,13 +270,23 @@ git push origin 1.0.0-rc.3
 
 ### 7. Watch the build
 
-Open the
-[Actions tab](https://github.com/strawlab/strand-braid/actions/workflows/build-strand-braid-deb.yml)
-and confirm all five Linux jobs pass. If the tag and workspace version disagree,
-the "Verify tag matches workspace version" step fails early — fix the version (step 2),
-delete and recreate the tag, and push again.
+Open the [Actions tab](https://github.com/strawlab/strand-braid/actions) and
+confirm that the three packaging workflows pass for the tag:
 
-On success a GitHub Release for the tag holds five Linux `.zip` assets:
+- [Build strand-braid Debian packages](https://github.com/strawlab/strand-braid/actions/workflows/build-strand-braid-deb.yml)
+  (five Linux jobs),
+- [Build strand-braid Windows package](https://github.com/strawlab/strand-braid/actions/workflows/build-strand-braid-windows.yml),
+- [Build strand-braid macOS package](https://github.com/strawlab/strand-braid/actions/workflows/build-strand-braid-macos.yml).
+
+If the tag and workspace version disagree, the "Verify tag matches workspace
+version" step of each fails early — fix the version (step 2), delete and
+recreate the tag, and push again.
+
+The workflows are independent: if one fails, the others still attach their
+files, and the Release is then missing a platform until the failed workflow is
+re-run.
+
+On success a GitHub Release for the tag holds seven `.zip` assets:
 
 ```
 strand-braid-ubuntu-2004-1.0.0-rc.3.zip
@@ -267,14 +294,16 @@ strand-braid-ubuntu-2204-1.0.0-rc.3.zip
 strand-braid-ubuntu-2404-1.0.0-rc.3.zip
 strand-braid-ubuntu-2604-1.0.0-rc.3.zip
 strand-braid-debian-trixie-1.0.0-rc.3.zip
+strand-braid-windows-x86_64-1.0.0-rc.3.zip
+strand-braid-macos-aarch64-1.0.0-rc.3.zip
 ```
 
 ### 8. Finalize the release notes
 
 GitHub creates the Release as part of the upload. Once all five Linux `.zip` assets
 are published, the `update-release-notes` job prepends a **Downloads** table
-(one row per `.zip`, identifying each target platform) to the top of the
-release body, so users see the downloads without expanding the collapsed
+(one row per Linux `.zip`, identifying each target platform; the Windows and
+macOS zips are not in it) to the top of the release body, so users see the downloads without expanding the collapsed
 "Assets" section. The table sits between `<!-- BEGIN DOWNLOAD TABLE -->` and
 `<!-- END DOWNLOAD TABLE -->` markers; re-running the workflow replaces it in
 place and leaves anything below the markers untouched.
@@ -315,5 +344,8 @@ already downloaded.
 | [`CHANGELOG.md`](../../CHANGELOG.md) | Human-facing change history. |
 | [`.github/workflows/build-strand-braid-deb.yml`](../../.github/workflows/build-strand-braid-deb.yml) | Triggers the Debian and Ubuntu builds; publishes on tags. |
 | [`.github/actions/package-strand-braid-deb/action.yml`](../../.github/actions/package-strand-braid-deb/action.yml) | The build/package/publish steps, plus the tag/version guard. |
+| [`.github/workflows/build-strand-braid-windows.yml`](../../.github/workflows/build-strand-braid-windows.yml) | Builds the Windows `.zip`; publishes on tags. Has its own tag/version guard. |
+| [`.github/workflows/build-strand-braid-macos.yml`](../../.github/workflows/build-strand-braid-macos.yml) | Builds the macOS `.zip`; publishes on tags. Has its own tag/version guard. |
+| [`_packaging/deb-installer-zip-readme.txt`](../../_packaging/deb-installer-zip-readme.txt), [`windows-installer-zip-readme.txt`](../../_packaging/windows-installer-zip-readme.txt), [`macos-installer-zip-readme.txt`](../../_packaging/macos-installer-zip-readme.txt) | The `README.txt` of each platform's `.zip`. |
 | [`_packaging/Makefile`](../../_packaging/Makefile) | Drives `dpkg-buildpackage` for the `strand-braid` package. |
 | [`utils/write-debian-changelog`](../../utils/write-debian-changelog) | Emits `debian/changelog`; its `CARGO_PKG_VERSION` is the `.deb` version. |

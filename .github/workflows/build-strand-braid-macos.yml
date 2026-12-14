@@ -15,8 +15,9 @@ name: Build strand-braid macOS package
 # Pylon C-ABI shim is bundled unconditionally (see the "Bundle Pylon shim"
 # step), so the Basler backend works out of the box.
 #
-# Target is Apple Silicon only (aarch64-apple-darwin). An Intel (x86_64) build
-# would need a separate x86_64 Pylon shim and its own runner (macos-15-intel).
+# Target is Apple Silicon only (aarch64-apple-darwin). The bundled shim is a
+# universal library which also serves Intel (x86_64), so an Intel build would
+# need only its own build of the programs (e.g. on a macos-15-intel runner).
 
 on:
   push:
