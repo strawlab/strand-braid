@@ -5,6 +5,13 @@ This zip contains portable Windows (64-bit) builds of the Strand Camera
 software, plus the related command-line tools. There is no installer: the
 programs are self-contained `.exe` files that run in place.
 
+## Experimental
+
+This package is experimental: it is new and much less tested than the Linux
+packages. Linux is the platform on which this software is mainly developed and
+used.
+Please report problems at https://github.com/strawlab/strand-braid/issues .
+
 ## Contents
 
 * `strand-cam.exe`            - single-camera acquisition and tracking

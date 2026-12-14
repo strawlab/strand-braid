@@ -31,11 +31,18 @@ menu entries and the `.braidz` file type).
 | Platform | Artifact | Release status |
 | :--- | :--- | :--- |
 | Ubuntu (20.04 / 22.04 / 24.04 / 26.04) and Debian 13 | `.deb` inside a per-version `.zip` | **Published on tag** — fully automated. |
-| Windows (x86_64) | portable `.zip` of unsigned `.exe` files | **Published on tag** — automated; unsigned (see below). |
-| macOS (Apple Silicon) | portable `.zip` of unsigned binaries | **Published on tag** — automated; unsigned (see below). |
+| Windows (x86_64) | portable `.zip` of unsigned `.exe` files | **Published on tag** — automated; unsigned (see below). Presented to users as **experimental**. |
+| macOS (Apple Silicon) | portable `.zip` of unsigned binaries | **Published on tag** — automated; unsigned (see below). Presented to users as **experimental**. |
 
 The three kinds of artifact are built by three separate workflows, each of which
 runs on a tag push and attaches its own files to the same GitHub Release.
+
+The Windows and macOS packages are called experimental in three places, which
+should change together when that status does: the User Guide's
+[`installation.md`](../user-docs/users-guide/src/installation.md), the
+`README.txt` of each of the two zips, and the platform labels of the release
+notes' **Downloads** table in
+[`_packaging/update-release-downloads.sh`](../../_packaging/update-release-downloads.sh).
 
 ### Windows: portable .zip with the Pylon shim
 

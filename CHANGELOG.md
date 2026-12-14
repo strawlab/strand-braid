@@ -2,6 +2,10 @@
 
 ### Added
 
+* Releases have experimental packages for Windows (x86_64) and macOS (Apple
+  Silicon): a portable `.zip` each, without an installer. They are new and
+  much less tested than the Linux packages; see "Installation" in the User
+  Guide. Both are listed in the **Downloads** table of the release notes.
 * The Windows `.zip` bundles the Basler Pylon shim
   (`pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`), so the `pylon` camera
   backend works on Windows once Pylon 7.3.0.27189 is installed.

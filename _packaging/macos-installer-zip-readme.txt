@@ -8,6 +8,13 @@ programs are self-contained binaries that run in place.
 These builds are for Apple Silicon (M1 and newer). They will not run on older
 Intel Macs.
 
+## Experimental
+
+This package is experimental: it is new and much less tested than the Linux
+packages. Linux is the platform on which this software is mainly developed and
+used.
+Please report problems at https://github.com/strawlab/strand-braid/issues .
+
 ## Contents
 
 * `strand-cam`            - single-camera acquisition and tracking

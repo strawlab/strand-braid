@@ -3,22 +3,97 @@
 ## Software installation
 
 Download releases from [our releases
-page](https://github.com/strawlab/strand-braid/releases).
+page](https://github.com/strawlab/strand-braid/releases). The notes of each
+release start with a **Downloads** table of the packages for each platform;
+the same files are in the "Assets" section below the notes.
 
-Choose the correct installer for your operating system. We build releases of
-Strand Camera and Braid for recent Ubuntu Linux Long Term Support (LTS) releases
-and Debian 13 (Trixie). The installers on the GitHub releases page are available
-in the "Assets" section with names such as
+| Platform | Package | Status |
+| :--- | :--- | :--- |
+| Ubuntu Linux Long Term Support (LTS) releases and Debian 13 (Trixie) | `.deb` installer | Supported |
+| Windows (x86_64) | portable `.zip` | **Experimental** |
+| macOS (Apple Silicon) | portable `.zip` | **Experimental** |
+
+Linux is the platform on which Strand Camera and Braid are mainly developed
+and used. The rest of this guide describes the Linux installation unless it
+says otherwise.
+
+### Linux (Debian and Ubuntu)
+
+Choose the installer for your distribution. The installers have names such as
 `strand-braid-ubuntu-2404-<STRAND_BRAID_VERSION>.zip` and
 `strand-braid-debian-trixie-<STRAND_BRAID_VERSION>.zip`. Download and expand the
 appropriate `.zip` file. It contains a `README.txt` file with further
 instructions and a `.deb` file which can be installed by double-clicking in the
 file manager.
 
+### Windows and macOS (experimental)
+
+> **The Windows and macOS packages are experimental.** They are new and much
+> less tested than the Linux packages. Expect rough edges, and please report
+> what you find at <https://github.com/strawlab/strand-braid/issues>.
+
+The packages are named
+`strand-braid-windows-x86_64-<STRAND_BRAID_VERSION>.zip` and
+`strand-braid-macos-aarch64-<STRAND_BRAID_VERSION>.zip`. The macOS package is
+for Apple Silicon (M1 and newer) and does not run on Intel Macs.
+
+There is no installer. Each `.zip` is a folder of the programs, which run where
+they are:
+
+1. Download and expand the `.zip` to a location of your choice.
+2. Keep the files of the folder together. `braid-run` starts the `strand-cam`
+   which is in the same folder, and `strand-cam` loads the Basler Pylon shim
+   from there.
+3. Read the `README.txt` in the folder. It lists the camera backends available
+   on that platform and what each needs to have installed.
+4. Run the programs from a terminal (PowerShell or the Command Prompt on
+   Windows, Terminal on macOS), by their full path or after adding the folder
+   to your `PATH`.
+
+Differences from the Linux installation:
+
+- The programs are not code-signed. On macOS, downloaded programs are blocked
+  until the quarantine mark is removed from the folder, once, with the command
+  given in the `README.txt`. Windows may warn before it runs a program it does
+  not recognize.
+- Nothing is added to the application menu, and `.braidz` files are not
+  associated with the viewer. Start `strand-cam-flydratrax` and
+  `rerun-braidz-viewer` from a terminal.
+- Serial devices have other names. Where this guide gives `/dev/ttyACM0` for
+  the [LED box](./led_box.md) or the trigger box, use the port your system
+  gives the device (on Windows `COM3`, `COM4`, …).
+
+### Checking a download
+
+Beside each `.zip` on the releases page is a checksum file of the same name
+with `.sha256` added. To check that a download is complete and unaltered,
+download both into one folder and run there:
+
+```ignore
+sha256sum -c strand-braid-ubuntu-2404-<STRAND_BRAID_VERSION>.zip.sha256
+```
+
+This prints the name of the `.zip` followed by `OK`. On macOS the command is
+`shasum -a 256 -c` followed by the name of the checksum file. On Windows, in
+PowerShell, print the checksum of the `.zip` and compare it by eye with the one
+in the checksum file:
+
+```ignore
+Get-FileHash strand-braid-windows-x86_64-<STRAND_BRAID_VERSION>.zip -Algorithm SHA256
+Get-Content strand-braid-windows-x86_64-<STRAND_BRAID_VERSION>.zip.sha256
+```
+
+Releases up to and including `1.0.0-rc.6` have no checksum files.
+
 <!--
 
-Note: the source for the README.txt files included in the installer .zip is
-in _packaging/deb-installer-zip-readme.txt
+Note: the sources for the README.txt files included in the .zip files are
+_packaging/deb-installer-zip-readme.txt,
+_packaging/windows-installer-zip-readme.txt and
+_packaging/macos-installer-zip-readme.txt. The checksum files are written by
+_packaging/write-sha256.sh. The platform table above should agree with the
+"Platform status" table in docs/developer-docs/making-releases.md and with the
+labels in _packaging/update-release-downloads.sh.
 
 -->
 
@@ -33,9 +108,10 @@ the LED box startup behavior in strand-cam/src/led_box_task.rs.
 
 -->
 
-The `.deb` installs two builds of Strand Camera. Both are the same program
-compiled with different options; they share the same command-line arguments
-(run either with `--help` to list them) and the same browser interface.
+The `.deb` installs two builds of Strand Camera, and the Windows and macOS
+`.zip` packages hold the same two. Both are the same program compiled with
+different options; they share the same command-line arguments (run either with
+`--help` to list them) and the same browser interface.
 
 | Program | Start it from | Extra features |
 | :--- | :--- | :--- |
