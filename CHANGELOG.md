@@ -66,6 +66,9 @@
 * The Windows programs do not need the Microsoft Visual C++ Redistributable
   to be installed: the C runtime is part of each program. (The Basler Pylon
   shim does need the redistributable.)
+* Each `.zip` of a release has a checksum file beside it, `<name>.zip.sha256`,
+  with which a download can be checked: `sha256sum -c <name>.zip.sha256` (on
+  macOS, `shasum -a 256 -c <name>.zip.sha256`).
 
 ### Changed
 

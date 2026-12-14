@@ -14,6 +14,10 @@ supported platform:
   themselves, the Pylon shim, a `README.txt`, and the third-party license
   files. There is no installer: the programs run from the unzipped folder.
 
+Beside each `.zip` is a checksum file, `<name>.zip.sha256`, holding the
+SHA-256 of the `.zip` in the format of `sha256sum` (see
+[Checksum files](#checksum-files)).
+
 We do **not** publish individual crates to [crates.io](https://crates.io). The
 unit of release is the whole `strand-braid` bundle, which holds every shipped
 binary (`strand-cam`, `braid`, `braid-run`, the `braidz` tools, the calibration
@@ -134,6 +138,20 @@ it would need its own build of the programs (on an Intel runner such as
 > Note: the auto-generated **Downloads** table (below) currently lists only the
 > Debian and Ubuntu `.zip`s. The Windows and macOS zips are attached to the same
 > Release but are not yet added to that table.
+
+### Checksum files
+
+Each packaging job runs
+[`_packaging/write-sha256.sh`](../../_packaging/write-sha256.sh) on the `.zip`
+it has just made and publishes the resulting `<name>.zip.sha256` with it. The
+checksum is thus computed from the very file that is uploaded, on the machine
+that built it. With both files in one directory, a download is checked with
+`sha256sum -c <name>.zip.sha256` (on macOS, `shasum -a 256 -c`).
+
+There is one checksum file per `.zip`, not one for the whole release, because
+the three workflows publish independently of each other: a shared file would
+have to be read, extended and uploaded again by each of them, and two doing so
+at once would lose an entry.
 
 ## How automated is it?
 
@@ -296,7 +314,8 @@ The workflows are independent: if one fails, the others still attach their
 files, and the Release is then missing a platform until the failed workflow is
 re-run.
 
-On success a GitHub Release for the tag holds seven `.zip` assets:
+On success a GitHub Release for the tag holds seven `.zip` assets, each with
+its `.sha256` checksum file (fourteen files in all):
 
 ```
 strand-braid-ubuntu-2004-1.0.0-rc.3.zip
@@ -357,5 +376,6 @@ already downloaded.
 | [`.github/workflows/build-strand-braid-windows.yml`](../../.github/workflows/build-strand-braid-windows.yml) | Builds the Windows `.zip`; publishes on tags. Has its own tag/version guard. |
 | [`.github/workflows/build-strand-braid-macos.yml`](../../.github/workflows/build-strand-braid-macos.yml) | Builds the macOS `.zip`; publishes on tags. Has its own tag/version guard. |
 | [`_packaging/deb-installer-zip-readme.txt`](../../_packaging/deb-installer-zip-readme.txt), [`windows-installer-zip-readme.txt`](../../_packaging/windows-installer-zip-readme.txt), [`macos-installer-zip-readme.txt`](../../_packaging/macos-installer-zip-readme.txt) | The `README.txt` of each platform's `.zip`. |
+| [`_packaging/write-sha256.sh`](../../_packaging/write-sha256.sh) | Writes the `.sha256` checksum file published beside each `.zip`. |
 | [`_packaging/Makefile`](../../_packaging/Makefile) | Drives `dpkg-buildpackage` for the `strand-braid` package. |
 | [`utils/write-debian-changelog`](../../utils/write-debian-changelog) | Emits `debian/changelog`; its `CARGO_PKG_VERSION` is the `.deb` version. |

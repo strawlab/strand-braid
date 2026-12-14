@@ -359,6 +359,9 @@ jobs:
           ls -lh "$OUTDIR/"
           # 7-Zip is preinstalled on windows-latest and on PATH as `7z`.
           7z a -tzip "${OUTDIR}.zip" "$OUTDIR" >/dev/null
+          # Write the zip's SHA-256 beside it, as <zip>.sha256, to be published
+          # with it. It is computed here, from the very file that is uploaded.
+          _packaging/write-sha256.sh "${OUTDIR}.zip"
           echo "outdir=$OUTDIR" >> "$GITHUB_OUTPUT"
           echo "zip=${OUTDIR}.zip" >> "$GITHUB_OUTPUT"
 
@@ -392,9 +395,12 @@ jobs:
           name: strand-braid-windows-x86_64
           path: ${{ steps.assemble.outputs.outdir }}
 
-      # On tag pushes, publish the .zip to the GitHub Release.
+      # On tag pushes, publish the .zip and its checksum file to the GitHub
+      # Release.
       - name: Publish to GitHub Release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.assemble.outputs.zip }}
+          files: |
+            ${{ steps.assemble.outputs.zip }}
+            ${{ steps.assemble.outputs.zip }}.sha256
