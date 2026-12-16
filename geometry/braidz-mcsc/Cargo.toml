@@ -12,7 +12,6 @@ tracing.workspace = true
 csv.workspace = true
 serde.workspace = true
 opencv-ros-camera.workspace = true
-serde_yaml.workspace = true
 image.workspace = true
 zip.workspace = true
 nalgebra.workspace = true
@@ -30,6 +29,7 @@ flydra-mvg.workspace = true
 braid-types.workspace = true
 mcsc-native.workspace = true
 pending-file.workspace = true
+strand-yaml.workspace = true
 zip-or-dir.workspace = true
 braid-mvg.workspace = true
 

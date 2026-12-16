@@ -6,7 +6,7 @@ metadata:
   original_recording_time: 2020-11-04T17:41:58.039288607+01:00
   original_recording_time_zone: Europe/Berlin
   save_empty_data2d: true
-  saving_program_name: ''
+  saving_program_name: ""
 cam_info:
   camn2camid:
     0: Basler_22149789
@@ -50,7 +50,7 @@ kalman_estimates_summary:
     initial_position_std_meters: 0.001
     initial_vel_std_meters_per_sec: 1.0
     ekf_observation_covariance_pixels: 10.0
-    accept_observation_min_likelihood: 1e-8
+    accept_observation_min_likelihood: 1.0e-8
     max_position_std_meters: 0.2
     num_observations_to_visibility: 3
   total_distance: 3.8923056173988373

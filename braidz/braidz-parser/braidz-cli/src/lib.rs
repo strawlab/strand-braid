@@ -137,7 +137,7 @@ pub fn run<W: Write>(opt: &Opt, out: &mut W) -> anyhow::Result<()> {
     let summary =
         braidz_parser::summarize_braidz(&archive, opt.input.display().to_string(), attr.len());
 
-    let yaml_buf = serde_yaml::to_string(&summary)?;
+    let yaml_buf = strand_yaml::to_string(&summary)?;
     writeln!(out, "{yaml_buf}")?;
 
     if opt.data2d_distorted {

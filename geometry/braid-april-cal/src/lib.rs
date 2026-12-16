@@ -93,9 +93,9 @@ impl From<std::io::Error> for MyError {
     }
 }
 
-impl From<serde_yaml::Error> for MyError {
-    fn from(orig: serde_yaml::Error) -> MyError {
-        MyError::new(format!("serde_yaml::Error: {}", orig))
+impl From<strand_yaml::Error> for MyError {
+    fn from(orig: strand_yaml::Error) -> MyError {
+        MyError::new(format!("strand_yaml::Error: {}", orig))
     }
 }
 
@@ -172,7 +172,7 @@ pub fn get_apriltag_cfg<R: std::io::Read>(rdr: R) -> Result<AprilConfig, MyError
             yaml_buf.extend(line.as_bytes());
             yaml_buf.push(b'\n');
         }
-        let cfg: AprilConfig = serde_yaml::from_reader(yaml_buf.as_slice())?;
+        let cfg: AprilConfig = strand_yaml::from_reader(yaml_buf.as_slice())?;
         Ok(cfg)
     } else {
         Err(MyError::new(

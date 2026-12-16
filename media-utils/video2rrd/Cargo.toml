@@ -8,7 +8,6 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 camino.workspace = true
 clap.workspace = true
-serde_yaml.workspace = true
 eyre.workspace = true
 tracing.workspace = true
 re_chunk.workspace = true
@@ -25,6 +24,7 @@ env-tracing-logger.workspace = true
 convert-image.workspace = true
 frame-source = { workspace = true, features = ["openh264"] }
 pending-file.workspace = true
+strand-yaml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -17,3 +17,6 @@ flydra-feature-detector-types.workspace = true
 strand-http-video-streaming-types.workspace = true
 strand-cam-bui-types.workspace = true
 braid-mvg.workspace = true
+
+[dev-dependencies]
+strand-yaml.workspace = true

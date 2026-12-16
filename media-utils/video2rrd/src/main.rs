@@ -106,7 +106,7 @@ fn main() -> eyre::Result<()> {
         let yaml_buf = std::fs::read_to_string(yaml_intrinsics_fname)
             .with_context(|| format!("while reading {yaml_intrinsics_fname}"))?;
 
-        let intrinsics: opencv_ros_camera::RosCameraInfo<f64> = serde_yaml::from_str(&yaml_buf)
+        let intrinsics: opencv_ros_camera::RosCameraInfo<f64> = strand_yaml::from_str(&yaml_buf)
             .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
 
         let intrinsics: opencv_ros_camera::NamedIntrinsicParameters<f64> =

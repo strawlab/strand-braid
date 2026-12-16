@@ -588,7 +588,7 @@ where
             CamArg::SetObjDetectionConfig(yaml_buf) => {
                 // parse buffer
                 #[cfg(feature = "flydra_feat_detect")]
-                match serde_yaml::from_str::<ImPtDetectCfg>(&yaml_buf) {
+                match strand_yaml::from_str::<ImPtDetectCfg>(&yaml_buf) {
                     Err(e) => {
                         error!("ignoring ImPtDetectCfg with parse error: {:?}", e)
                     }
@@ -629,7 +629,7 @@ where
                 #[cfg(feature = "flydratrax")]
                 {
                     // parse buffer
-                    match serde_yaml::from_str::<KalmanTrackingConfig>(&yaml_buf) {
+                    match strand_yaml::from_str::<KalmanTrackingConfig>(&yaml_buf) {
                         Err(e) => {
                             error!("ignoring KalmanTrackingConfig with parse error: {:?}", e)
                         }
@@ -669,7 +669,7 @@ where
                 #[cfg(feature = "flydratrax")]
                 {
                     // parse buffer
-                    match serde_yaml::from_str::<LedProgramConfig>(&yaml_buf) {
+                    match strand_yaml::from_str::<LedProgramConfig>(&yaml_buf) {
                         Err(e) => {
                             error!("ignoring LedProgramConfig with parse error: {:?}", e)
                         }
@@ -816,7 +816,7 @@ where
                         let debug_path = std::path::PathBuf::from(debug_dir);
                         let corners_path = debug_path.join(stamped);
 
-                        let f = File::create(&corners_path).expect("create file");
+                        let mut f = File::create(&corners_path).expect("create file");
 
                         #[derive(Serialize)]
                         struct CornersData<'a> {
@@ -829,7 +829,8 @@ where
                             image_width,
                             image_height,
                         };
-                        serde_yaml::to_writer(f, &debug_data).expect("serde_yaml::to_writer");
+                        strand_yaml::to_io_writer(&mut f, &debug_data)
+                            .expect("strand_yaml::to_io_writer");
                     }
 
                     let size = camcal::PixelSize::new(image_width as usize, image_height as usize);

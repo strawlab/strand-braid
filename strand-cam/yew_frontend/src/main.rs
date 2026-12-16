@@ -1224,7 +1224,7 @@ impl Model {
                                 ontoggle={ctx.link().callback(move |checked| {
                                     let mut cfg_clone2 = cfg_clone.clone();
                                     cfg_clone2.do_update_background_model = checked;
-                                    let cfg_str = serde_yaml::to_string(&cfg_clone2).unwrap();
+                                    let cfg_str = strand_yaml::to_string(&cfg_clone2).unwrap();
                                     Msg::SetObjDetectionConfig(cfg_str)
                                 })}
                                 />

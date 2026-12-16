@@ -149,7 +149,7 @@ fn solve_pnp_with_prior_intrinsics() -> anyhow::Result<()> {
     let mut all_intrinsics = std::collections::BTreeMap::new();
     let intrinsics_yaml =
         include_str!("data-single-cam/Basler_22149788.20230613_155639.yaml").as_bytes();
-    let intrinsics: RosCameraInfo<f64> = serde_yaml::from_reader(intrinsics_yaml)?;
+    let intrinsics: RosCameraInfo<f64> = strand_yaml::from_reader(intrinsics_yaml)?;
 
     let mut named_intrinsics: NamedIntrinsicParameters<f64> = intrinsics.try_into().unwrap();
     // Would like to use name in .yaml file, but this has been converted to "ROS form".

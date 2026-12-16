@@ -991,19 +991,21 @@ async fn callback_handler(
             // error response instead of a silent HTTP 200 with config discarded.
             let yaml_err: Option<String> = match &cam_arg {
                 #[cfg(feature = "flydra_feat_detect")]
-                CamArg::SetObjDetectionConfig(y) => serde_yaml::from_str::<ImPtDetectCfg>(y)
+                CamArg::SetObjDetectionConfig(y) => strand_yaml::from_str::<ImPtDetectCfg>(y)
                     .err()
                     .map(|e| e.to_string()),
                 #[cfg(feature = "flydratrax")]
                 CamArg::CamArgSetKalmanTrackingConfig(y) => {
-                    serde_yaml::from_str::<KalmanTrackingConfig>(y)
+                    strand_yaml::from_str::<KalmanTrackingConfig>(y)
                         .err()
                         .map(|e| e.to_string())
                 }
                 #[cfg(feature = "flydratrax")]
-                CamArg::CamArgSetLedProgramConfig(y) => serde_yaml::from_str::<LedProgramConfig>(y)
-                    .err()
-                    .map(|e| e.to_string()),
+                CamArg::CamArgSetLedProgramConfig(y) => {
+                    strand_yaml::from_str::<LedProgramConfig>(y)
+                        .err()
+                        .map(|e| e.to_string())
+                }
                 _ => None,
             };
             if let Some(e) = yaml_err {

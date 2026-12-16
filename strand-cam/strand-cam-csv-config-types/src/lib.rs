@@ -138,8 +138,7 @@ where
 
     let header_lines = state.finish()?;
     let header = header_lines.join("\n");
-    let yaml = serde_yaml::from_str(&header)?;
-    Ok(StrandCamConfig::from_value(yaml)?.into_latest())
+    Ok(StrandCamConfig::from_yaml(&header)?.into_latest())
 }
 
 pub enum StrandCamConfig {
@@ -148,11 +147,11 @@ pub enum StrandCamConfig {
 }
 
 impl StrandCamConfig {
-    fn from_value(cfg: serde_yaml::Value) -> eyre::Result<StrandCamConfig> {
-        match serde_yaml::from_value(cfg.clone()) {
+    fn from_yaml(cfg: &str) -> eyre::Result<StrandCamConfig> {
+        match strand_yaml::from_str(cfg) {
             Ok(cfg26) => Ok(StrandCamConfig::FullCfgFview2_0_26(cfg26)),
             Err(err26) => {
-                if let Ok(cfg25) = serde_yaml::from_value(cfg) {
+                if let Ok(cfg25) = strand_yaml::from_str(cfg) {
                     Ok(StrandCamConfig::FullCfgFview2_0_25(cfg25))
                 } else {
                     // Return parse error for latest version
@@ -225,7 +224,7 @@ mod tests {
         assert_eq!(cfg.created_at.offset().seconds(), 7200);
 
         // The datetime is written as plain RFC 3339.
-        let yaml = serde_yaml::to_string(&cfg).unwrap();
+        let yaml = strand_yaml::to_string(&cfg).unwrap();
         assert!(
             yaml.contains(
                 "created_at: 2026-06-25T17:16:03.339709124+02:00\n\
@@ -243,7 +242,7 @@ mod tests {
         assert_eq!(cfg.created_at_time_zone, None);
         assert_eq!(cfg.created_at.offset().seconds(), 7200);
 
-        let yaml = serde_yaml::to_string(&cfg).unwrap();
+        let yaml = strand_yaml::to_string(&cfg).unwrap();
         assert!(!yaml.contains("created_at_time_zone"), "{yaml}");
     }
 }

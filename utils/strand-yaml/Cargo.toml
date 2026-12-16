@@ -1,0 +1,14 @@
+[package]
+name = "strand-yaml"
+version = "0.1.0"
+authors = ["Andrew Straw <strawman@astraw.com>"]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "read and write YAML as Strand Camera and Braid do, keeping files compatible with earlier versions"
+
+[dependencies]
+serde.workspace = true
+serde-saphyr.workspace = true
+
+[dev-dependencies]
+serde = { workspace = true, features = ["derive"] }

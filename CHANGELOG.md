@@ -157,6 +157,33 @@
   A number is printed as it was set: `alpha = 0.01` was printed as
   `alpha = 0.009999999776482582`. The output is read as before, by this and
   by earlier versions.
+* YAML is read and written with the `serde-saphyr` crate, through the new
+  `strand-yaml` crate; it was `serde_yaml` 0.9, which is no longer maintained
+  and brought the C library `libyaml`, translated to unsafe Rust, into every
+  program. This concerns `braid_metadata.yml` in `.braidz` files, the header
+  of the CSV files of Strand Camera's object detection (`flytrax*.csv`) and of
+  April Tag detection, camera calibration `.yaml` files, and the settings
+  shown as text in the Strand Camera browser UI. Existing files are read as
+  before. What is written differs in three details:
+  * A string which needs quotes has double quotes (`serial: "22149788"`); it
+    had single quotes. A time, such as `original_recording_time` in
+    `braid_metadata.yml`, is written without quotes as before, so PyYAML
+    still reads it as a date and time.
+  * A number in exponent notation is written `1.0e-9`; it was `1e-9`, which
+    PyYAML reads as text.
+  * The region of the LED trigger settings in the Strand Camera browser UI
+    (`led_on_shape_pixels`) is shown as `Circle:` with its values below; it
+    was `led_on_shape_pixels: !Circle`. Text in the earlier form, pasted into
+    the UI or sent by a program as `CamArgSetLedProgramConfig`, is read as
+    before. An earlier version does not read the new form.
+
+  Earlier versions read everything else written now. A YAML document of more
+  than 250,000 nodes is refused; no file of Strand Camera or Braid comes near
+  that. `serde_yaml` is still built, as a dependency of the
+  `serde-serialize` feature of `opencv-ros-camera`, but nothing outside of
+  tests reads or writes YAML with it.
+* braid-mvg: the error variant `MvgError::SerdeYaml` is removed; the crate
+  itself never read or wrote YAML.
 
 ### Fixed
 

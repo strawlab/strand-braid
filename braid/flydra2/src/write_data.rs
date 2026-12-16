@@ -156,7 +156,7 @@ impl WritingState {
                 }
                 BraidMetadataBuilder::Existing(metadata) => metadata,
             };
-            let metadata_buf = serde_yaml::to_string(&metadata).unwrap();
+            let metadata_buf = strand_yaml::to_string(&metadata).unwrap();
 
             let mut fd = std::fs::File::create(braid_metadata_path)?;
             fd.write_all(metadata_buf.as_bytes()).unwrap();
@@ -796,18 +796,18 @@ mod test {
         };
         let tai =
             metadata(BraidMetadataBuilder::saving_program_name("t").ptp_utc_offset_secs(Some(37)));
-        let tai_yaml = serde_yaml::to_string(&tai).unwrap();
+        let tai_yaml = strand_yaml::to_string(&tai).unwrap();
         assert!(tai_yaml.contains("ptp_utc_offset_secs: 37"), "{tai_yaml}");
-        let reread: BraidMetadata = serde_yaml::from_str(&tai_yaml).unwrap();
+        let reread: BraidMetadata = strand_yaml::from_str(&tai_yaml).unwrap();
         assert_eq!(reread.ptp_utc_offset_secs, Some(37));
 
         let no_ptp = metadata(BraidMetadataBuilder::saving_program_name("t"));
-        let no_ptp_yaml = serde_yaml::to_string(&no_ptp).unwrap();
+        let no_ptp_yaml = strand_yaml::to_string(&no_ptp).unwrap();
         assert!(
             !no_ptp_yaml.contains("ptp_utc_offset_secs"),
             "{no_ptp_yaml}"
         );
-        let reread: BraidMetadata = serde_yaml::from_str(&no_ptp_yaml).unwrap();
+        let reread: BraidMetadata = strand_yaml::from_str(&no_ptp_yaml).unwrap();
         assert_eq!(reread.ptp_utc_offset_secs, None);
     }
 
@@ -989,7 +989,7 @@ mod test {
         );
         let after = jiff::Timestamp::now();
 
-        let metadata: BraidMetadata = serde_yaml::from_str(&metadata).unwrap();
+        let metadata: BraidMetadata = strand_yaml::from_str(&metadata).unwrap();
         let saving_time = metadata.saving_time.unwrap();
         assert!(before <= saving_time && saving_time <= after);
         assert_eq!(
@@ -1136,8 +1136,9 @@ despeckle_threshold = 5
     /// Released versions read the settings file with toml 0.5, so what is
     /// written has to stay within what that reads. This pins the file to what
     /// 1.0.0-rc.6 wrote, but for blank lines: toml 1 puts one before the first
-    /// table as well as between tables. (That toml 0.5 reads the files written
-    /// here to the same values was checked by hand when moving to toml 1.)
+    /// table as well as between tables, and for `MultipleCircles`, which is
+    /// now an inline array (the same TOML data). (That toml 0.5 reads the
+    /// files written here to the same values was checked by hand.)
     #[test]
     fn feature_detect_settings_are_saved_as_by_1_0_0_rc_6() {
         fn without_blank_lines(s: &str) -> String {
@@ -1152,9 +1153,16 @@ despeckle_threshold = 5
                 ..Default::default()
             };
             let buf = write_and_read_feature_detect_settings(cfg);
+            let expected = match saved_by_rc_6.find("[[valid_region.MultipleCircles]]") {
+                Some(i) => format!(
+                    "{}[valid_region]\nMultipleCircles = [{{ center_x = 100, center_y = 200, radius = 50 }}, {{ center_x = 100, center_y = 200, radius = 50 }}]",
+                    &saved_by_rc_6[..i]
+                ),
+                None => saved_by_rc_6,
+            };
             assert_eq!(
                 without_blank_lines(&buf),
-                without_blank_lines(&saved_by_rc_6),
+                without_blank_lines(&expected),
                 "{region:?} is saved differently:\n{buf}"
             );
         }

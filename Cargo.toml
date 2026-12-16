@@ -122,6 +122,7 @@ members = [
     "utils/strand-datetime-conversion",
     "utils/strand-version-check",
     "utils/strand-withkey",
+    "utils/strand-yaml",
     "utils/workspace-docs",
     "utils/write-debian-changelog",
     "utils/zip-or-dir",
@@ -251,10 +252,13 @@ rerun = { version = "0.45.0", default-features = false }
 resvg = "0.47"
 rusttype = "0.9.2"
 serde = { version = "1.0.228", default-features = false, features = ["derive"] }
+serde-saphyr = { version = "3.1.0", default-features = false, features = [
+    "deserialize",
+    "serialize",
+] }
 serde-xml-rs = "0.8"
 serde_cbor = { version = "0.11.2" }
 serde_json = "1.0.142"
-serde_yaml = "0.9"
 shellexpand = "2.0"
 simba = { version = "0.10", default-features = false }
 stream-cancel = "0.8"
@@ -376,6 +380,7 @@ strand-http-video-streaming = { path = "web/strand-http-video-streaming" }
 strand-http-video-streaming-types = { path = "web/strand-http-video-streaming/strand-http-video-streaming-types", version = "0.1.0" }
 strand-led-box-comms = { path = "led-box/strand-led-box-comms", version = "0.1.0" }
 strand-withkey = { path = "utils/strand-withkey", version = "0.1.0" }
+strand-yaml = { path = "utils/strand-yaml" }
 textured-tri-mesh = { path = "geometry/textured-tri-mesh" }
 tiff-decoder = { path = "media-utils/tiff-decoder" }
 tracking = { path = "braid/tracking" }

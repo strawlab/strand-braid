@@ -35,7 +35,7 @@ fn main() -> anyhow::Result<()> {
     let seconds = duration.as_nanos() as f64 / 1e9;
     println!("# processing duration: {}", seconds);
     if let Some(corners) = corners {
-        let corners_yaml = serde_yaml::to_string(&corners)?;
+        let corners_yaml = strand_yaml::to_string(&corners)?;
         println!("{}", corners_yaml);
     }
     Ok(())

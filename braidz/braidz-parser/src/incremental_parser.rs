@@ -172,7 +172,7 @@ impl<R: Read + Seek> IncrementalParser<R, ArchiveOpened> {
     pub fn parse_basics(mut self) -> Result<IncrementalParser<R, BasicInfoParsed>, Error> {
         let mut metadata: Option<BraidMetadata> = {
             match self.archive.open(braid_types::BRAID_METADATA_YML_FNAME) {
-                Ok(rdr) => Some(serde_yaml::from_reader(rdr)?),
+                Ok(rdr) => Some(strand_yaml::from_reader(rdr)?),
                 Err(zip_or_dir::Error::FileNotFound) => None,
                 Err(e) => {
                     return Err(Error::FileError {

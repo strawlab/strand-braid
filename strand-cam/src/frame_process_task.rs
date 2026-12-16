@@ -926,7 +926,7 @@ pub(crate) async fn frame_process_task<'a>(
                                 let debug_path = std::path::PathBuf::from(debug_dir);
                                 let yaml_path = debug_path.join(stamped);
 
-                                let f = File::create(&yaml_path).expect("create file");
+                                let mut f = File::create(&yaml_path).expect("create file");
 
                                 #[derive(Serialize)]
                                 struct CornerData<'a> {
@@ -938,8 +938,8 @@ pub(crate) async fn frame_process_task<'a>(
                                     work_duration,
                                 };
 
-                                serde_yaml::to_writer(f, &debug_data)
-                                    .expect("serde_yaml::to_writer");
+                                strand_yaml::to_io_writer(&mut f, &debug_data)
+                                    .expect("strand_yaml::to_io_writer");
                             }
 
                             if let Some(corners) = corners {
@@ -1296,7 +1296,7 @@ pub(crate) async fn frame_process_task<'a>(
                                                 csv_rate_limit: rate_limit,
                                                 object_detection_cfg,
                                             };
-                                        let cfg_yaml = serde_yaml::to_string(&full_cfg).unwrap();
+                                        let cfg_yaml = strand_yaml::to_string(&full_cfg).unwrap();
                                         writeln!(fd, "# -- start of yaml config --")?;
                                         for line in cfg_yaml.lines() {
                                             writeln!(fd, "# {line}")?;

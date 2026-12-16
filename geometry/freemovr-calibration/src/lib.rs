@@ -98,7 +98,7 @@ fn parse_multi_display_yaml<R: std::io::Read>(
     let mut buf = String::new();
     reader.read_to_string(&mut buf)?;
     let result: pinhole_wizard_yaml_support::MultiDisplayInputFile =
-        match serde_yaml::from_str(&buf) {
+        match strand_yaml::from_str(&buf) {
             Ok(result) => result,
             Err(e1) => {
                 return Err(Error::FailedParse1(e1));
@@ -113,15 +113,18 @@ pub fn parse_pinhole_yaml<R: std::io::Read, P: AsRef<Path>>(
 ) -> Result<pinhole_wizard_yaml_support::LoadedPinholeInputFile> {
     let mut buf = String::new();
     reader.read_to_string(&mut buf)?;
-    let result: pinhole_wizard_yaml_support::PinholeInputFile = match serde_yaml::from_str(&buf) {
+    let result: pinhole_wizard_yaml_support::PinholeInputFile = match strand_yaml::from_str(&buf) {
         Ok(result) => result,
         Err(err1) => {
-            match serde_yaml::from_str::<crate::pinhole_wizard_yaml_support::SimplePinholeInputFile>(
+            match strand_yaml::from_str::<crate::pinhole_wizard_yaml_support::SimplePinholeInputFile>(
                 &buf,
             ) {
                 Ok(simple) => simple.to_orig(),
                 Err(err2) => {
-                    return Err(Error::FailedParse { err1, err2 });
+                    return Err(Error::FailedParse {
+                        err1: Box::new(err1),
+                        err2: Box::new(err2),
+                    });
                 }
             }
         }

@@ -10,7 +10,7 @@ description = "support YAML frontmatter in .csv files saved by Strand Camera"
 jiff.workspace = true
 eyre.workspace = true
 serde = { workspace = true, features = ["derive"] }
-serde_yaml.workspace = true
 strand-datetime-conversion.workspace = true
 
 flydra-feature-detector-types.workspace = true
+strand-yaml.workspace = true

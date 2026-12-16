@@ -488,9 +488,9 @@ points = [
         // Strand Camera's browser UI and its saved-to-disk object detection
         // config use YAML rather than TOML.
         let cfg: ImPtDetectCfg = polygon_camera_config().point_detection_config;
-        let buf = serde_yaml::to_string(&cfg).unwrap();
+        let buf = strand_yaml::to_string(&cfg).unwrap();
         println!("--- ImPtDetectCfg .yaml ---\n{buf}");
-        let cfg2: ImPtDetectCfg = serde_yaml::from_str(&buf).unwrap();
+        let cfg2: ImPtDetectCfg = strand_yaml::from_str(&buf).unwrap();
         assert_eq!(cfg, cfg2);
     }
 }

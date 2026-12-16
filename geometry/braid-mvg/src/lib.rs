@@ -202,13 +202,6 @@ pub enum MvgError {
         #[from]
         source: std::io::Error,
     },
-    /// YAML serialization/deserialization error.
-    #[error("serde_yaml error: {source}")]
-    SerdeYaml {
-        /// The underlying YAML parsing error.
-        #[from]
-        source: serde_yaml::Error,
-    },
     /// JSON serialization/deserialization error.
     #[error("serde_json error: {source}")]
     SerdeJson {

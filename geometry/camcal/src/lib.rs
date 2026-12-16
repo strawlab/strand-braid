@@ -78,7 +78,7 @@ pub fn save_yaml<P: AsRef<std::path::Path>>(
         )
         .as_bytes(),
     )?;
-    serde_yaml::to_writer(f, &ci)?;
+    strand_yaml::to_io_writer(&mut f, &ci)?;
     Ok(())
 }
 

@@ -356,7 +356,7 @@ fn test_polygon_from_yaml() {
         points: vec![(510.0, 520.0), (520.0, 530.0), (510.0, 540.0)],
     });
 
-    let polygon2: Shape = serde_yaml::from_str(mystr).unwrap();
+    let polygon2: Shape = strand_yaml::from_str(mystr).unwrap();
     assert_eq!(polygon, polygon2);
 }
 
@@ -380,8 +380,8 @@ fn test_multiple_circles_yaml_roundtrip() {
         },
     ]);
 
-    let mystr = serde_yaml::to_string(&circles).unwrap();
+    let mystr = strand_yaml::to_string(&circles).unwrap();
     dbg!(&mystr);
-    let circles2: Shape = serde_yaml::from_str(&mystr).unwrap();
+    let circles2: Shape = strand_yaml::from_str(&mystr).unwrap();
     assert_eq!(circles, circles2);
 }
