@@ -60,12 +60,8 @@ pub fn build_braid_config(
 }
 
 /// Serialize a [`BraidConfig`] to TOML.
-///
-/// Uses the same two-step `toml::Value` dance as `braid default-config` to avoid
-/// a `ValueAfterTable` serialization error.
 pub fn braid_config_to_toml(config: &BraidConfig) -> eyre::Result<String> {
-    let value = toml::Value::try_from(config)?;
-    Ok(toml::to_string(&value)?)
+    Ok(toml::to_string(config)?)
 }
 
 /// Write the calibration XML and the Braid config TOML for `scenario` into

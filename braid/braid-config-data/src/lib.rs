@@ -343,11 +343,7 @@ mod valid_region_tests {
             cameras: vec![polygon_camera_config()],
             ..Default::default()
         };
-        // toml 0.5's struct serializer emits fields in declaration order and
-        // errors with ValueAfterTable, so go through toml::Value, whose keys
-        // are sorted (tables last).
-        let value = toml::Value::try_from(&cfg).unwrap();
-        let buf = toml::to_string_pretty(&value).unwrap();
+        let buf = toml::to_string_pretty(&cfg).unwrap();
         println!("--- full braid config .toml ---\n{buf}");
 
         let cfg2: BraidConfig = toml::from_str(&buf).unwrap();

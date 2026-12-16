@@ -151,6 +151,12 @@
   An error in a `.toml` file is reported with the line it is in. The parser
   also accepts the additions of TOML 1.1, such as an inline table spread over
   several lines; a file using them is not read by earlier versions.
+* `braid-default-config` and `braid-show-config` print the sections in the
+  order `[mainbrain]`, `[trigger]`, `[[cameras]]` and the settings of each in
+  the order in which they are defined; everything was sorted alphabetically.
+  A number is printed as it was set: `alpha = 0.01` was printed as
+  `alpha = 0.009999999776482582`. The output is read as before, by this and
+  by earlier versions.
 
 ### Fixed
 
