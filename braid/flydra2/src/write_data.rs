@@ -215,11 +215,11 @@ impl WritingState {
 
             for (raw_cam_name, cam) in per_cam_data.iter() {
                 if let Some(data) = &cam.feature_detect_settings {
-                    let buf = toml::to_vec(&data.current_feature_detect_settings)?;
+                    let buf = toml::to_string(&data.current_feature_detect_settings)?;
                     let fname = format!("{}.toml", raw_cam_name.as_str());
                     let fullpath = feature_detect_settings_path.join(fname);
                     let mut fd = std::fs::File::create(&fullpath)?;
-                    fd.write_all(&buf)?;
+                    fd.write_all(buf.as_bytes())?;
                 }
             }
         }
@@ -1054,26 +1054,59 @@ mod test {
         assert_eq!(readback, Default::default());
     }
 
-    /// Every `valid_region` shape has to survive the trip. A polygon or circle
-    /// serializes as a TOML table, and toml 0.5 refuses to emit a table before
-    /// a plain value, so this would break if `valid_region` stopped being the
-    /// final field of `ImPtDetectCfg`.
-    #[test]
-    fn feature_detect_settings_records_every_valid_region_shape() {
+    /// One `valid_region` of each shape, with the settings file which
+    /// strand-braid 1.0.0-rc.6 (which used toml 0.5) saved for it, the other
+    /// settings being the defaults.
+    fn valid_regions_and_files_saved_by_1_0_0_rc_6()
+    -> Vec<(strand_http_video_streaming_types::Shape, String)> {
         use strand_http_video_streaming_types::{CircleParams, PolygonParams, Shape};
+        const COMMON: &str = r#"do_update_background_model = true
+polarity = "DetectAbsDiff"
+alpha = 0.01
+n_sigma = 7.0
+bright_non_gaussian_cutoff = 255
+bright_non_gaussian_replacement = 5
+bg_update_interval = 200
+diff_threshold = 30
+use_cmp = true
+max_num_points = 1
+feature_window_size = 30
+clear_fraction = 0.3
+despeckle_threshold = 5
+"#;
         let circle = CircleParams {
             center_x: 100,
             center_y: 200,
             radius: 50,
         };
-        for region in [
-            Shape::Everything,
-            Shape::Circle(circle.clone()),
-            Shape::MultipleCircles(vec![circle.clone(), circle]),
-            Shape::Polygon(PolygonParams {
-                points: vec![(100.0, 50.0), (600.0, 50.0), (600.0, 400.0)],
-            }),
-        ] {
+        [
+            (Shape::Everything, "valid_region = \"Everything\"\n"),
+            (
+                Shape::Circle(circle.clone()),
+                "[valid_region.Circle]\ncenter_x = 100\ncenter_y = 200\nradius = 50\n",
+            ),
+            (
+                Shape::MultipleCircles(vec![circle.clone(), circle]),
+                "[[valid_region.MultipleCircles]]\ncenter_x = 100\ncenter_y = 200\nradius = 50\n\n\
+                 [[valid_region.MultipleCircles]]\ncenter_x = 100\ncenter_y = 200\nradius = 50\n",
+            ),
+            (
+                Shape::Polygon(PolygonParams {
+                    points: vec![(100.0, 50.0), (600.0, 50.0), (600.0, 400.0)],
+                }),
+                "[valid_region.Polygon]\n\
+                 points = [[100.0, 50.0], [600.0, 50.0], [600.0, 400.0]]\n",
+            ),
+        ]
+        .into_iter()
+        .map(|(region, saved)| (region, format!("{COMMON}{saved}")))
+        .collect()
+    }
+
+    /// Every `valid_region` shape has to survive the trip.
+    #[test]
+    fn feature_detect_settings_records_every_valid_region_shape() {
+        for (region, _) in valid_regions_and_files_saved_by_1_0_0_rc_6() {
             let cfg = flydra_feature_detector_types::ImPtDetectCfg {
                 valid_region: region.clone(),
                 ..Default::default()
@@ -1082,6 +1115,48 @@ mod test {
             let readback: flydra_feature_detector_types::ImPtDetectCfg = toml::from_str(&buf)
                 .unwrap_or_else(|e| panic!("parsing saved {region:?}: {e}\n{buf}"));
             assert_eq!(readback, cfg, "{region:?} did not survive being saved");
+        }
+    }
+
+    /// The settings files in existing `.braidz` files were written with toml
+    /// 0.5, and have to stay readable.
+    #[test]
+    fn reads_feature_detect_settings_saved_by_1_0_0_rc_6() {
+        for (region, saved) in valid_regions_and_files_saved_by_1_0_0_rc_6() {
+            let cfg: flydra_feature_detector_types::ImPtDetectCfg = toml::from_str(&saved)
+                .unwrap_or_else(|e| panic!("parsing {region:?} as saved by rc.6: {e}\n{saved}"));
+            let expected = flydra_feature_detector_types::ImPtDetectCfg {
+                valid_region: region,
+                ..Default::default()
+            };
+            assert_eq!(cfg, expected);
+        }
+    }
+
+    /// Released versions read the settings file with toml 0.5, so what is
+    /// written has to stay within what that reads. This pins the file to what
+    /// 1.0.0-rc.6 wrote, but for blank lines: toml 1 puts one before the first
+    /// table as well as between tables. (That toml 0.5 reads the files written
+    /// here to the same values was checked by hand when moving to toml 1.)
+    #[test]
+    fn feature_detect_settings_are_saved_as_by_1_0_0_rc_6() {
+        fn without_blank_lines(s: &str) -> String {
+            s.lines()
+                .filter(|line| !line.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+        for (region, saved_by_rc_6) in valid_regions_and_files_saved_by_1_0_0_rc_6() {
+            let cfg = flydra_feature_detector_types::ImPtDetectCfg {
+                valid_region: region.clone(),
+                ..Default::default()
+            };
+            let buf = write_and_read_feature_detect_settings(cfg);
+            assert_eq!(
+                without_blank_lines(&buf),
+                without_blank_lines(&saved_by_rc_6),
+                "{region:?} is saved differently:\n{buf}"
+            );
         }
     }
 

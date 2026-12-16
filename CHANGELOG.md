@@ -142,6 +142,15 @@
   fixed UTC offset is a `jiff::ZonedDateTime`, and a duration is a
   `jiff::SignedDuration`. `strand-datetime-conversion` gained helpers for
   reading and writing RFC 3339 times with a UTC offset.
+* TOML files are read and written with version 1 of the `toml` crate; it was
+  0.5. This is the parser of Braid `.toml` configuration files, of tracking
+  parameter files and of the object detection settings saved in `.braidz`
+  files (`feature_detect_settings/<camera>.toml`). Existing files are read as
+  before, and earlier versions read the files written now; the settings in a
+  `.braidz` file differ only in a blank line before the `valid_region` table.
+  An error in a `.toml` file is reported with the line it is in. The parser
+  also accepts the additions of TOML 1.1, such as an inline table spread over
+  several lines; a file using them is not read by earlier versions.
 
 ### Fixed
 
