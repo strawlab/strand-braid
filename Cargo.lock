@@ -178,13 +178,13 @@ dependencies = [
  "qrcode",
  "serde",
  "serde_json",
- "serde_yaml",
  "simple-obj-parse",
  "strand-bui-backend-session-types",
  "strand-cam-bui-types",
  "strand-cam-enum-iter",
  "strand-datetime-conversion",
  "strand-http-video-streaming-types",
+ "strand-yaml",
  "textured-tri-mesh",
  "uuid",
  "wasm-bindgen",
@@ -202,9 +202,9 @@ dependencies = [
  "jiff 1.0.1",
  "js-sys",
  "serde",
- "serde_yaml",
  "strand-cam-bui-types",
  "strand-cam-enum-iter",
+ "strand-yaml",
  "wasm-bindgen",
  "wasm-logger",
  "yew",
@@ -362,6 +362,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299"
 
 [[package]]
+name = "annotate-snippets"
+version = "0.12.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0258346f92c78dbc5b336b9a5b27c64447aa10643bc64e651db2edb145361564"
+dependencies = [
+ "anstyle",
+ "memchr",
+ "unicode-width 0.2.2",
+]
+
+[[package]]
 name = "ansi_term"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -441,8 +452,8 @@ version = "0.1.0"
 dependencies = [
  "jiff 1.0.1",
  "serde",
- "serde_yaml",
  "strand-datetime-conversion",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -539,6 +550,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d62b7694a562cdf5a74227903507c56ab2cc8bdd1f781ed5cb4cf9c9f810bfc"
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -597,7 +614,7 @@ dependencies = [
  "arrow-schema",
  "chrono",
  "chrono-tz",
- "half 2.7.1",
+ "half",
  "hashbrown 0.17.1",
  "num-complex",
  "num-integer",
@@ -611,7 +628,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "53ee609a07eb721c2e4a7669d7bb88e2106c560e7dec1219096fecf5eae356d1"
 dependencies = [
  "bytes",
- "half 2.7.1",
+ "half",
  "num-bigint",
  "num-traits",
 ]
@@ -632,7 +649,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "comfy-table",
- "half 2.7.1",
+ "half",
  "lexical-core",
  "num-traits",
  "ryu",
@@ -661,7 +678,7 @@ checksum = "10791765e6927cdd8ace5bf0e51a69f38a1c3aded2db93561b003c332d02ee2a"
 dependencies = [
  "arrow-buffer",
  "arrow-schema",
- "half 2.7.1",
+ "half",
  "num-integer",
  "num-traits",
 ]
@@ -695,7 +712,7 @@ dependencies = [
  "arrow-schema",
  "arrow-select",
  "chrono",
- "half 2.7.1",
+ "half",
  "indexmap 2.14.2",
  "itoa",
  "lexical-core",
@@ -730,7 +747,7 @@ dependencies = [
  "arrow-buffer",
  "arrow-data",
  "arrow-schema",
- "half 2.7.1",
+ "half",
 ]
 
 [[package]]
@@ -1503,7 +1520,7 @@ dependencies = [
  "env-tracing-logger",
  "exe-dirs",
  "eyre",
- "toml 0.5.11",
+ "toml",
  "tracing",
 ]
 
@@ -1526,8 +1543,8 @@ dependencies = [
  "opencv-ros-camera",
  "serde",
  "serde_json",
- "serde_yaml",
  "sqpnp",
+ "strand-yaml",
  "tracing",
 ]
 
@@ -1554,7 +1571,7 @@ dependencies = [
  "re_build_info",
  "re_sdk",
  "re_sdk_types",
- "serde_yaml",
+ "strand-yaml",
  "tempfile",
  "tracing",
  "tracing-test",
@@ -1592,11 +1609,11 @@ dependencies = [
  "braid-types",
  "flydra-feature-detector-types",
  "serde",
- "serde_yaml",
  "shellexpand",
  "strand-http-video-streaming-types",
+ "strand-yaml",
  "thiserror 2.0.21",
- "toml 0.5.11",
+ "toml",
  "tracing",
 ]
 
@@ -1633,7 +1650,6 @@ dependencies = [
  "re_sdk_types",
  "serde",
  "serde_json",
- "serde_yaml",
  "simba 0.10.2",
  "thiserror 2.0.21",
 ]
@@ -1665,12 +1681,12 @@ dependencies = [
  "libflate",
  "ordered-float 4.6.0",
  "serde",
- "serde_yaml",
+ "strand-yaml",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
- "toml 0.5.11",
+ "toml",
  "tracing",
  "tracing-futures",
  "zip",
@@ -1716,7 +1732,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-stream",
- "toml 0.5.11",
+ "toml",
  "tracing",
  "tracing-panic",
  "usvg 0.47.0",
@@ -1755,7 +1771,6 @@ dependencies = [
  "preferences-serde1",
  "semver",
  "serde_json",
- "serde_yaml",
  "shellexpand",
  "strand-bui-backend-session",
  "strand-bui-backend-session-types",
@@ -1764,12 +1779,13 @@ dependencies = [
  "strand-cam-storetype",
  "strand-datetime-conversion",
  "strand-version-check",
+ "strand-yaml",
  "stream-cancel",
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
  "tokio-util",
- "toml 0.5.11",
+ "toml",
  "tower",
  "tower-http",
  "tower-serve-static",
@@ -1799,7 +1815,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-stream",
- "toml 0.5.11",
+ "toml",
 ]
 
 [[package]]
@@ -1837,6 +1853,7 @@ dependencies = [
  "axum-token-auth",
  "base64 0.22.1",
  "bytes",
+ "cbor2",
  "cookie",
  "csv",
  "eyre",
@@ -1848,7 +1865,6 @@ dependencies = [
  "percent-encoding",
  "preferences-serde1",
  "serde",
- "serde_cbor",
  "serde_json",
  "static_assertions",
  "strand-bui-backend-session-types",
@@ -1905,7 +1921,7 @@ dependencies = [
  "download-verify",
  "env-tracing-logger",
  "jiff 1.0.1",
- "serde_yaml",
+ "strand-yaml",
  "tabled",
  "tracing",
 ]
@@ -1960,7 +1976,7 @@ dependencies = [
  "re_sdk",
  "serde",
  "serde-xml-rs 0.8.2",
- "serde_yaml",
+ "strand-yaml",
  "tempfile",
  "tracing",
  "tracing-test",
@@ -1990,8 +2006,8 @@ dependencies = [
  "regex",
  "serde-xml-rs 0.8.2",
  "serde_json",
- "serde_yaml",
  "strand-datetime-conversion",
+ "strand-yaml",
  "thiserror 2.0.21",
  "tracing",
  "zip",
@@ -2029,8 +2045,8 @@ dependencies = [
  "jiff 1.0.1",
  "regex",
  "serde",
- "serde_yaml",
  "strand-datetime-conversion",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -2308,8 +2324,8 @@ dependencies = [
  "nalgebra 0.35.0",
  "opencv-ros-camera",
  "serde",
- "serde_yaml",
  "strand-datetime-conversion",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -2350,6 +2366,15 @@ name = "cast"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5"
+
+[[package]]
+name = "cbor2"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5f80eea168c19f5277952e42237493c95491f71f98e25e870c7e99a67301d36"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "cc"
@@ -2628,7 +2653,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57663b653d948a338bfb3eeba9bb2fd5fcfaecb9e199e87e1eda4d9e8b240fd9"
 dependencies = [
  "ciborium-io",
- "half 2.7.1",
+ "half",
 ]
 
 [[package]]
@@ -3600,7 +3625,7 @@ dependencies = [
  "arrow-schema",
  "chrono",
  "foldhash 0.2.0",
- "half 2.7.1",
+ "half",
  "hashbrown 0.17.1",
  "indexmap 2.14.2",
  "itertools 0.14.0",
@@ -3834,7 +3859,7 @@ dependencies = [
  "datafusion-physical-expr",
  "datafusion-physical-expr-common",
  "foldhash 0.2.0",
- "half 2.7.1",
+ "half",
  "log",
  "num-traits",
 ]
@@ -3961,7 +3986,7 @@ dependencies = [
  "datafusion-expr-common",
  "datafusion-functions-aggregate-common",
  "datafusion-physical-expr-common",
- "half 2.7.1",
+ "half",
  "hashbrown 0.17.1",
  "indexmap 2.14.2",
  "itertools 0.14.0",
@@ -4042,7 +4067,7 @@ dependencies = [
  "datafusion-physical-expr",
  "datafusion-physical-expr-common",
  "futures",
- "half 2.7.1",
+ "half",
  "hashbrown 0.17.1",
  "indexmap 2.14.2",
  "itertools 0.14.0",
@@ -4752,7 +4777,7 @@ dependencies = [
  "pollster 1.0.1",
  "serde",
  "tempfile",
- "toml 1.2.3+spec-1.1.0",
+ "toml",
  "wgpu 30.0.0",
 ]
 
@@ -4912,6 +4937,15 @@ dependencies = [
  "rustversion",
  "scopeguard",
  "simdutf8",
+]
+
+[[package]]
+name = "encoding_rs_io"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fba3fe847045ecff794b9c138293a80db914678c453ad63fbf0c6a9eb6e00b22"
+dependencies = [
+ "encoding_rs",
 ]
 
 [[package]]
@@ -5344,7 +5378,7 @@ dependencies = [
  "checkerboard-calibrate",
  "clap",
  "image",
- "serde_yaml",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -5361,7 +5395,7 @@ checksum = "9af2cbf772fa6d1c11358f92ef554cb6b386201210bcf0e91fb7fba8a907fb40"
 dependencies = [
  "az",
  "bytemuck",
- "half 2.7.1",
+ "half",
  "serde",
  "typenum",
 ]
@@ -5447,8 +5481,8 @@ name = "flydra-feature-detector-types"
 version = "0.1.0"
 dependencies = [
  "serde",
- "serde_yaml",
  "strand-http-video-streaming-types",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -5514,14 +5548,14 @@ dependencies = [
  "resvg 0.47.0",
  "serde",
  "serde_json",
- "serde_yaml",
  "strand-datetime-conversion",
  "strand-http-video-streaming-types",
+ "strand-yaml",
  "tagger",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "toml 0.5.11",
+ "toml",
  "tower-http",
  "tower-serve-static",
  "tracing",
@@ -5554,8 +5588,8 @@ dependencies = [
  "nalgebra 0.35.0",
  "opencv-ros-camera",
  "resvg 0.47.0",
- "serde_yaml",
  "strand-cam-csv-config-types",
+ "strand-yaml",
  "tagger",
  "tracing",
  "usvg 0.47.0",
@@ -5584,15 +5618,15 @@ dependencies = [
  "jiff 1.0.1",
  "opencv-ros-camera",
  "serde",
- "serde_yaml",
  "strand-cam-csv-config-types",
  "strand-cam-pseudo-cal",
  "strand-datetime-conversion",
  "strand-http-video-streaming-types",
+ "strand-yaml",
  "tempfile",
  "test-log",
  "tokio",
- "toml 0.5.11",
+ "toml",
  "tracing",
  "zip-or-dir",
 ]
@@ -5829,9 +5863,9 @@ dependencies = [
  "opencv-ros-camera",
  "serde",
  "serde_json",
- "serde_yaml",
  "simple-obj-parse",
  "strand-datetime-conversion",
+ "strand-yaml",
  "textured-tri-mesh",
  "thiserror 2.0.21",
  "tracing",
@@ -6754,6 +6788,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "granit-parser"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfca8de6ceb4723d6793dd7af8e5afbcff4232e619b4314bb060ed80e36e477c"
+dependencies = [
+ "arraydeque",
+ "smallvec",
+]
+
+[[package]]
 name = "groupby"
 version = "0.1.0"
 dependencies = [
@@ -6800,12 +6844,6 @@ dependencies = [
  "memchr",
  "rfc6381-codec",
 ]
-
-[[package]]
-name = "half"
-version = "1.8.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b43ede17f21864e81be2fa654110bf1e793774238d86ef8555c37e6519c0403"
 
 [[package]]
 name = "half"
@@ -8232,7 +8270,7 @@ dependencies = [
  "clap",
  "eyre",
  "serde",
- "toml 0.5.11",
+ "toml",
 ]
 
 [[package]]
@@ -8836,7 +8874,7 @@ dependencies = [
  "cfg-if 1.0.5",
  "cfg_aliases",
  "codespan-reporting",
- "half 2.7.1",
+ "half",
  "hashbrown 0.16.1",
  "hexf-parse",
  "indexmap 2.14.2",
@@ -8862,7 +8900,7 @@ dependencies = [
  "cfg-if 1.0.5",
  "cfg_aliases",
  "codespan-reporting",
- "half 2.7.1",
+ "half",
  "hashbrown 0.17.1",
  "indexmap 2.14.2",
  "libm",
@@ -10145,7 +10183,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "chrono",
- "half 2.7.1",
+ "half",
  "hashbrown 0.17.1",
  "num-bigint",
  "num-integer",
@@ -11123,7 +11161,7 @@ checksum = "ed36a8a992727b809bc873a21841471ba6ebef36ce302f00bf9b6bed3c643bf5"
 dependencies = [
  "arrow",
  "bytemuck",
- "half 2.7.1",
+ "half",
  "thiserror 2.0.21",
 ]
 
@@ -11501,7 +11539,7 @@ dependencies = [
  "anyhow",
  "arrow",
  "comfy-table",
- "half 2.7.1",
+ "half",
  "itertools 0.15.0",
  "re_log",
  "re_span",
@@ -11671,7 +11709,7 @@ dependencies = [
  "egui_plot",
  "emath 0.38.0",
  "glam 0.33.12",
- "half 2.7.1",
+ "half",
  "parking_lot",
  "re_byte_size_derive",
  "re_math",
@@ -11813,7 +11851,7 @@ dependencies = [
  "bytemuck",
  "crossbeam",
  "document-features",
- "half 2.7.1",
+ "half",
  "itertools 0.15.0",
  "nohash-hasher",
  "rand 0.9.5",
@@ -12354,7 +12392,7 @@ version = "0.45.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9679f46e4a3cbc84be71abc8916667e040e480e6ab6ef2e76039630dedb5d324"
 dependencies = [
- "half 2.7.1",
+ "half",
  "itertools 0.15.0",
  "jiff 0.2.37",
  "num-traits",
@@ -12698,7 +12736,7 @@ dependencies = [
  "clean-path",
  "document-features",
  "fixed",
- "half 2.7.1",
+ "half",
  "itertools 0.15.0",
  "jiff 0.2.37",
  "natord",
@@ -13194,7 +13232,7 @@ dependencies = [
  "getrandom 0.3.4",
  "glam 0.33.12",
  "gltf",
- "half 2.7.1",
+ "half",
  "itertools 0.15.0",
  "never",
  "notify",
@@ -13349,7 +13387,7 @@ dependencies = [
  "egui_plot",
  "emath 0.38.0",
  "glam 0.33.12",
- "half 2.7.1",
+ "half",
  "image",
  "infer",
  "itertools 0.15.0",
@@ -13583,7 +13621,7 @@ dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
  "document-features",
- "half 2.7.1",
+ "half",
  "itertools 0.15.0",
  "nohash-hasher",
  "quiver",
@@ -13916,7 +13954,7 @@ dependencies = [
  "bytemuck",
  "egui 0.38.0",
  "glam 0.33.12",
- "half 2.7.1",
+ "half",
  "hexasphere",
  "image",
  "itertools 0.15.0",
@@ -13985,7 +14023,7 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "egui 0.38.0",
- "half 2.7.1",
+ "half",
  "ndarray",
  "re_byte_size",
  "re_chunk_store",
@@ -14258,7 +14296,7 @@ dependencies = [
  "egui_tiles",
  "emath 0.38.0",
  "glam 0.33.12",
- "half 2.7.1",
+ "half",
  "image",
  "indexmap 2.14.2",
  "itertools 0.15.0",
@@ -15441,6 +15479,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde-saphyr"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5587fbafefea75483aab6909a20bb990d235b20b98e9d021e41c761cc9b38d02"
+dependencies = [
+ "annotate-snippets",
+ "base64 0.23.1",
+ "encoding_rs_io",
+ "granit-parser",
+ "nohash-hasher",
+ "num-traits",
+ "serde_core",
+ "smallvec",
+ "zmij",
+]
+
+[[package]]
 name = "serde-value"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -15493,16 +15548,6 @@ checksum = "a5d440709e79d88e51ac01c4b72fc6cb7314017bb7da9eeff678aa94c10e3ea8"
 dependencies = [
  "serde",
  "serde_core",
-]
-
-[[package]]
-name = "serde_cbor"
-version = "0.11.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bef2ebfde456fb76bbcf9f59315333decc4fda0b2b44b420243c11e0f5ec1f5"
-dependencies = [
- "half 1.8.3",
- "serde",
 ]
 
 [[package]]
@@ -16154,6 +16199,7 @@ dependencies = [
  "build-util",
  "byteorder",
  "camcal",
+ "cbor2",
  "ci2",
  "ci2-async",
  "ci2-pylon",
@@ -16196,9 +16242,7 @@ dependencies = [
  "preferences-serde1",
  "semver",
  "serde",
- "serde_cbor",
  "serde_json",
- "serde_yaml",
  "shellexpand",
  "strand-bui-backend-session",
  "strand-bui-backend-session-types",
@@ -16213,6 +16257,7 @@ dependencies = [
  "strand-http-video-streaming-types",
  "strand-led-box-comms",
  "strand-version-check",
+ "strand-yaml",
  "target",
  "tokio",
  "tokio-serial",
@@ -16263,8 +16308,8 @@ dependencies = [
  "flydra-feature-detector-types",
  "jiff 1.0.1",
  "serde",
- "serde_yaml",
  "strand-datetime-conversion",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -16282,7 +16327,6 @@ dependencies = [
  "gloo-utils 0.3.0",
  "js-sys",
  "serde_json",
- "serde_yaml",
  "strand-bui-backend-session-types",
  "strand-cam-enum-iter",
  "strand-cam-remote-control",
@@ -16290,6 +16334,7 @@ dependencies = [
  "strand-cam-types",
  "strand-http-video-streaming-types",
  "strand-led-box-comms",
+ "strand-yaml",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-logger",
@@ -16367,6 +16412,7 @@ dependencies = [
  "strand-cam-types",
  "strand-http-video-streaming-types",
  "strand-led-box-comms",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -16450,8 +16496,8 @@ name = "strand-http-video-streaming-types"
 version = "0.1.0"
 dependencies = [
  "serde",
- "serde_yaml",
  "strand-bui-backend-session-types",
+ "strand-yaml",
 ]
 
 [[package]]
@@ -16483,6 +16529,14 @@ dependencies = [
 [[package]]
 name = "strand-withkey"
 version = "0.1.0"
+
+[[package]]
+name = "strand-yaml"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde-saphyr",
+]
 
 [[package]]
 name = "stream-cancel"
@@ -17048,7 +17102,7 @@ checksum = "b63feaf3343d35b6ca4d50483f94843803b0f51634937cc2ec519fc32232bc52"
 dependencies = [
  "fax",
  "flate2",
- "half 2.7.1",
+ "half",
  "quick-error 2.0.1",
  "weezl",
  "zune-jpeg",
@@ -17303,23 +17357,16 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "0.5.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f4f7f0dd8d50a853a531c426359045b1998f04219d88799810762cd4ad314234"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "toml"
 version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
+ "indexmap 2.14.2",
  "serde_core",
  "serde_spanned",
  "toml_datetime 1.1.3+spec-1.1.0",
  "toml_parser",
+ "toml_writer",
  "winnow 1.0.4",
 ]
 
@@ -17369,6 +17416,12 @@ checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.4",
 ]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tonic"
@@ -18215,8 +18268,8 @@ dependencies = [
  "re_chunk",
  "re_sdk",
  "re_sdk_types",
- "serde_yaml",
  "strand-datetime-conversion",
+ "strand-yaml",
  "tempfile",
  "tracing",
  "undistort-image",
@@ -19446,7 +19499,7 @@ dependencies = [
  "env-tracing-logger",
  "eyre",
  "serde",
- "toml 0.5.11",
+ "toml",
  "tracing",
 ]
 
