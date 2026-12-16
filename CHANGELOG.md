@@ -184,6 +184,12 @@
   tests reads or writes YAML with it.
 * braid-mvg: the error variant `MvgError::SerdeYaml` is removed; the crate
   itself never read or wrote YAML.
+* CBOR is written and read with the `cbor2` crate; it was `serde_cbor`, which
+  is no longer maintained. This is the encoding of the detections which
+  Strand Camera sends to Braid for each frame, and of the image moments which
+  Strand Camera sends by UDP (ImOps detection). The bytes sent are the same as
+  before, so Strand Camera and Braid of this version work with those of
+  earlier versions, and a device receiving image moments sees no difference.
 
 ### Fixed
 

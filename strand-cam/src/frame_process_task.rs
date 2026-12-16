@@ -10,6 +10,7 @@ use libflate::{finish::AutoFinishUnchecked, gzip::Encoder};
 use machine_vision_formats as formats;
 #[cfg(feature = "fiducial")]
 use serde::Deserialize;
+#[cfg(any(feature = "checkercal", feature = "fiducial"))]
 use serde::Serialize;
 #[cfg(feature = "flydra_feat_detect")]
 use std::io::Write;
@@ -1064,7 +1065,7 @@ pub(crate) async fn frame_process_task<'a>(
                             }
 
                             if let Some(socket) = &mut im_ops_socket {
-                                let buf = serde_cbor::to_vec(&mc).unwrap();
+                                let buf = cbor2::to_vec(&mc).unwrap();
                                 match socket.send_to(&buf, im_ops_state.destination) {
                                     Ok(_n_bytes) => {}
                                     Err(e) => {
@@ -1122,12 +1123,7 @@ pub(crate) async fn frame_process_task<'a>(
                         };
                         if let Some(ref coord_socket) = coord_socket {
                             // Send the data to the mainbrain
-                            let mut vec = Vec::new();
-                            {
-                                let mut serializer = serde_cbor::ser::Serializer::new(&mut vec);
-                                serializer.self_describe().unwrap();
-                                tracker_annotation.serialize(&mut serializer).unwrap();
-                            }
+                            let vec = to_braid_packet(&tracker_annotation);
                             use crate::datagram_socket::SendComplete;
                             coord_socket.send_complete(&vec)?;
                         }
@@ -1154,12 +1150,7 @@ pub(crate) async fn frame_process_task<'a>(
                                 )?;
                             if let Some(ref coord_socket) = coord_socket {
                                 // Send the data to the mainbrain
-                                let mut vec = Vec::new();
-                                {
-                                    let mut serializer = serde_cbor::ser::Serializer::new(&mut vec);
-                                    serializer.self_describe().unwrap();
-                                    tracker_annotation.serialize(&mut serializer).unwrap();
-                                }
+                                let vec = to_braid_packet(&tracker_annotation);
                                 use crate::datagram_socket::SendComplete;
                                 coord_socket.send_complete(&vec)?;
                             }
@@ -1886,9 +1877,89 @@ fn calc_braid_timestamp(
     }
 }
 
+/// Encode the detections of one frame as Strand Camera sends them to Braid: as
+/// one CBOR item with the "self-described CBOR" tag (55799) in front.
+fn to_braid_packet(packet: &braid_types::FlydraRawUdpPacket) -> Vec<u8> {
+    cbor2::to_vec(&cbor2::tag::RequireExact::<_, 55799>(packet))
+        .expect("packet can be encoded as CBOR")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The bytes written as hexadecimal digits, with any whitespace between them.
+    fn unhex(hex: &str) -> Vec<u8> {
+        let digits: Vec<u8> = hex.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+        digits
+            .chunks(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect()
+    }
+
+    /// Braid 1.0.0-rc.6 and earlier read the packets of this version: they are
+    /// the bytes which `serde_cbor` 0.11 wrote with `self_describe()`.
+    #[test]
+    fn braid_packet_is_encoded_as_by_1_0_0_rc_6() {
+        let packet = braid_types::FlydraRawUdpPacket {
+            cam_name: "cam_id".to_string(),
+            timestamp: Some(FlydraFloatTimestampLocal::<braid_types::Triggerbox>::from_f64(12.34)),
+            cam_received_time: FlydraFloatTimestampLocal::<braid_types::HostClock>::from_f64(
+                123.456,
+            ),
+            device_timestamp: Some(123456),
+            block_id: Some(987654),
+            framenumber: 42,
+            points: vec![braid_types::FlydraRawUdpPoint {
+                x0_abs: 12.34,
+                y0_abs: 56.78,
+                area: 11.1,
+                maybe_slope_eccentricty: Some((22.2, 33.3)),
+                cur_val: 13,
+                mean_val: 12345.0,
+                sumsqf_val: 55.5,
+            }],
+        };
+        let from_rc_6 = unhex(
+            "d9d9f7a76863616d5f6e616d656663616d5f69646974696d657374616d70fb40
+             28ae147ae147ae7163616d5f72656365697665645f74696d65fb405edd2f1a9f
+             be77706465766963655f74696d657374616d701a0001e24068626c6f636b5f69
+             641a000f12066b6672616d656e756d626572182a66706f696e747381a7667830
+             5f616273fb4028ae147ae147ae6679305f616273fb404c63d70a3d70a4646172
+             6561fb4026333333333333776d617962655f736c6f70655f656363656e747269
+             63747982fb4036333333333333fb4040a66666666666676375725f76616c0d68
+             6d65616e5f76616cfa4640e4006a73756d7371665f76616cf952f0",
+        );
+        assert_eq!(to_braid_packet(&packet), from_rc_6);
+    }
+
+    /// A device listening for image moments gets the bytes it got from
+    /// 1.0.0-rc.6, where `serde_cbor` 0.11 encoded them.
+    #[test]
+    fn centroid_is_encoded_as_by_1_0_0_rc_6() {
+        let mc = CentroidToDevice::Centroid(MomentCentroid {
+            schema_version: 2,
+            framenumber: 123456,
+            timestamp_source: crate::TimestampSource::BraidTrigger,
+            timestamp: "2026-06-25T15:16:03.339709124Z".parse().unwrap(),
+            mu00: 1234.0,
+            mu01: 0.1,
+            mu10: 3.5e10,
+            center_x: 640,
+            center_y: 512,
+            cam_name: "Basler-40454395".to_string(),
+        });
+        let from_rc_6 = unhex(
+            "a16843656e74726f6964aa6e736368656d615f76657273696f6e026b6672616d
+             656e756d6265721a0001e2407074696d657374616d705f736f757263656c4272
+             616964547269676765726974696d657374616d70781e323032362d30362d3235
+             5431353a31363a30332e3333393730393132345a646d753030f964d2646d7530
+             31fa3dcccccd646d753130fa5102629a6863656e7465725f781902806863656e
+             7465725f791902006863616d5f6e616d656f4261736c65722d34303435343339
+             35",
+        );
+        assert_eq!(cbor2::to_vec(&mc).unwrap(), from_rc_6);
+    }
 
     /// The host frame sink is lossless by contract: a full channel must make the
     /// producer wait, not silently discard the frame a host's detector needs.

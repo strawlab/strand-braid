@@ -10,7 +10,7 @@ description = "core type definitions for the Braid multi-camera tracking system"
 jiff.workspace = true
 thiserror.workspace = true
 serde.workspace = true
-serde_cbor = { workspace = true, optional = true }
+cbor2 = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 ordered-float.workspace = true
@@ -32,14 +32,14 @@ flydra-feature-detector-types.workspace = true
 strand-bui-backend-session-types.workspace = true
 
 [features]
-with-tokio-codec = ["tokio-util", "bytes", "serde_cbor"]
+with-tokio-codec = ["tokio-util", "bytes", "cbor2"]
 start-listener = ["eyre", "axum-token-auth", "cookie", "preferences-serde1", "tokio"]
 
 [dev-dependencies]
 base64.workspace = true
 serde_json.workspace = true
 eyre.workspace = true
-serde_cbor.workspace = true
+cbor2.workspace = true
 csv.workspace = true
 
 [package.metadata.docs.rs]

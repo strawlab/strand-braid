@@ -26,7 +26,7 @@ home.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true
-serde_cbor.workspace = true
+cbor2.workspace = true
 webbrowser = "1.0.5"
 clap.workspace = true
 preferences-serde1.workspace = true
