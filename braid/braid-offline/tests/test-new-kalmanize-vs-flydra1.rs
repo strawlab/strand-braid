@@ -255,7 +255,7 @@ where
         saving_time: None,
         ptp_utc_offset_secs: None,
     };
-    let metadata_buf = serde_yaml::to_string(&metadata).unwrap();
+    let metadata_buf = strand_yaml::to_string(&metadata).unwrap();
 
     let mut fd = std::fs::File::create(braid_metadata_path)?;
     fd.write_all(metadata_buf.as_bytes()).unwrap();

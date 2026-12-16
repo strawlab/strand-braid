@@ -285,7 +285,7 @@ fn perform_calibration(cli: Cli) -> eyre::Result<()> {
             let intrinsics_yaml = std::fs::read(&intrinsics_yaml_fname).with_context(|| {
                 format!("When opening intrinsics_yaml_fname \"{intrinsics_yaml_fname}\"")
             })?;
-            let intrinsics: RosCameraInfo<f64> = serde_yaml::from_slice(&intrinsics_yaml)?;
+            let intrinsics: RosCameraInfo<f64> = strand_yaml::from_slice(&intrinsics_yaml)?;
             let named_intrinsics: NamedIntrinsicParameters<f64> = intrinsics.try_into().unwrap();
 
             cam_dims.push((named_intrinsics.width, named_intrinsics.height));

@@ -142,6 +142,54 @@
   fixed UTC offset is a `jiff::ZonedDateTime`, and a duration is a
   `jiff::SignedDuration`. `strand-datetime-conversion` gained helpers for
   reading and writing RFC 3339 times with a UTC offset.
+* TOML files are read and written with version 1 of the `toml` crate; it was
+  0.5. This is the parser of Braid `.toml` configuration files, of tracking
+  parameter files and of the object detection settings saved in `.braidz`
+  files (`feature_detect_settings/<camera>.toml`). Existing files are read as
+  before, and earlier versions read the files written now; the settings in a
+  `.braidz` file differ only in a blank line before the `valid_region` table.
+  An error in a `.toml` file is reported with the line it is in. The parser
+  also accepts the additions of TOML 1.1, such as an inline table spread over
+  several lines; a file using them is not read by earlier versions.
+* `braid-default-config` and `braid-show-config` print the sections in the
+  order `[mainbrain]`, `[trigger]`, `[[cameras]]` and the settings of each in
+  the order in which they are defined; everything was sorted alphabetically.
+  A number is printed as it was set: `alpha = 0.01` was printed as
+  `alpha = 0.009999999776482582`. The output is read as before, by this and
+  by earlier versions.
+* YAML is read and written with the `serde-saphyr` crate, through the new
+  `strand-yaml` crate; it was `serde_yaml` 0.9, which is no longer maintained
+  and brought the C library `libyaml`, translated to unsafe Rust, into every
+  program. This concerns `braid_metadata.yml` in `.braidz` files, the header
+  of the CSV files of Strand Camera's object detection (`flytrax*.csv`) and of
+  April Tag detection, camera calibration `.yaml` files, and the settings
+  shown as text in the Strand Camera browser UI. Existing files are read as
+  before. What is written differs in three details:
+  * A string which needs quotes has double quotes (`serial: "22149788"`); it
+    had single quotes. A time, such as `original_recording_time` in
+    `braid_metadata.yml`, is written without quotes as before, so PyYAML
+    still reads it as a date and time.
+  * A number in exponent notation is written `1.0e-9`; it was `1e-9`, which
+    PyYAML reads as text.
+  * The region of the LED trigger settings in the Strand Camera browser UI
+    (`led_on_shape_pixels`) is shown as `Circle:` with its values below; it
+    was `led_on_shape_pixels: !Circle`. Text in the earlier form, pasted into
+    the UI or sent by a program as `CamArgSetLedProgramConfig`, is read as
+    before. An earlier version does not read the new form.
+
+  Earlier versions read everything else written now. A YAML document of more
+  than 250,000 nodes is refused; no file of Strand Camera or Braid comes near
+  that. `serde_yaml` is still built, as a dependency of the
+  `serde-serialize` feature of `opencv-ros-camera`, but nothing outside of
+  tests reads or writes YAML with it.
+* braid-mvg: the error variant `MvgError::SerdeYaml` is removed; the crate
+  itself never read or wrote YAML.
+* CBOR is written and read with the `cbor2` crate; it was `serde_cbor`, which
+  is no longer maintained. This is the encoding of the detections which
+  Strand Camera sends to Braid for each frame, and of the image moments which
+  Strand Camera sends by UDP (ImOps detection). The bytes sent are the same as
+  before, so Strand Camera and Braid of this version work with those of
+  earlier versions, and a device receiving image moments sees no difference.
 
 ### Fixed
 

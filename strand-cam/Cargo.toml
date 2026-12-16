@@ -26,8 +26,7 @@ home.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true
-serde_cbor.workspace = true
+cbor2.workspace = true
 webbrowser = "1.0.5"
 clap.workspace = true
 preferences-serde1.workspace = true
@@ -110,6 +109,7 @@ strand-bui-backend-session.workspace = true
 event-stream-types.workspace = true
 cookie_store.workspace = true
 apriltag-detection-writer = { workspace = true, optional = true }
+strand-yaml.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 v4l = "0.14"

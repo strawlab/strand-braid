@@ -40,7 +40,7 @@ fn load_yaml_calibration(
     output_braidz: &camino::Utf8Path,
 ) -> Result<(CalibrationType, Vec<braid_apriltag_types::AprilTagCoords2D>)> {
     let intrinsics: opencv_ros_camera::RosCameraInfo<f64> =
-        serde_yaml::from_str(&calibration_params_buf)?;
+        strand_yaml::from_str(calibration_params_buf)?;
     tracing::info!("loaded YAML intrinsics calibration");
 
     let eargs = eargs.ok_or_else(|| {
@@ -283,7 +283,7 @@ where
             saving_time: Some(jiff::Timestamp::now()),
             ptp_utc_offset_secs: None,
         };
-        let metadata_buf = serde_yaml::to_string(&metadata)?;
+        let metadata_buf = strand_yaml::to_string(&metadata)?;
 
         let mut fd = std::fs::File::create(&braid_metadata_path)?;
         fd.write_all(metadata_buf.as_bytes())?;

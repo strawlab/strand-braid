@@ -7,6 +7,7 @@ description = "write AprilTag detection results to CSV files"
 
 [dependencies]
 serde.workspace = true
-serde_yaml.workspace = true
 jiff.workspace = true
+
 strand-datetime-conversion.workspace = true
+strand-yaml.workspace = true

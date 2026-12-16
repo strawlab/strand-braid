@@ -11,11 +11,11 @@ pub enum Error {
         source: std::io::Error,
     },
     #[error("failed parse 1: {0}")]
-    FailedParse1(serde_yaml::Error),
+    FailedParse1(strand_yaml::Error),
     #[error("failed parse: {err1}, {err2}")]
     FailedParse {
-        err1: serde_yaml::Error,
-        err2: serde_yaml::Error,
+        err1: Box<strand_yaml::Error>,
+        err2: Box<strand_yaml::Error>,
     },
     #[error("obj has no texture coords")]
     ObjHasNoTextureCoords,
@@ -24,7 +24,7 @@ pub enum Error {
     #[error("{source}")]
     SerdeYaml {
         #[from]
-        source: serde_yaml::Error,
+        source: strand_yaml::Error,
     },
     #[error("{source}")]
     SerdeJson {

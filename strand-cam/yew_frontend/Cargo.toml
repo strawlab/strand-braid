@@ -16,7 +16,6 @@ gloo-events.workspace = true
 gloo-utils.workspace = true
 yew.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true
 yew-tincture.workspace = true
 strand-bui-backend-session-types.workspace = true
 strand-cam-storetype.workspace = true
@@ -28,6 +27,7 @@ strand-cam-remote-control.workspace = true
 strand-led-box-comms.workspace = true
 strand-cam-enum-iter.workspace = true
 ads-webasm.workspace = true
+strand-yaml.workspace = true
 
 [dependencies.web-sys]
 workspace = true

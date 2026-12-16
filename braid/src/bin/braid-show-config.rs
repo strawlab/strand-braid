@@ -32,10 +32,7 @@ fn main() -> Result<()> {
             args.config_file.display()
         )
     })?;
-    // This 2 step serialization is needed to avoid ValueAfterTable
-    // error. See https://github.com/alexcrichton/toml-rs/issues/142
-    let value = toml::Value::try_from(&cfg)?;
-    let buf = toml::to_string(&value)?;
+    let buf = toml::to_string(&cfg)?;
     println!("{}", buf);
     Ok(())
 }

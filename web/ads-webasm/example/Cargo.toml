@@ -12,10 +12,10 @@ js-sys.workspace = true
 jiff.workspace = true
 yew.workspace = true
 serde.workspace = true
-serde_yaml.workspace = true
 yew-tincture.workspace = true
 wasm-logger.workspace = true
 
 ads-webasm = { workspace = true, features = ["csv-widget"] }
 strand-cam-bui-types.workspace = true
 strand-cam-enum-iter.workspace = true
+strand-yaml.workspace = true

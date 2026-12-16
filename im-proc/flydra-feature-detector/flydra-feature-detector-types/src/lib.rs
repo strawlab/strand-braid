@@ -82,7 +82,6 @@ pub struct ImPtDetectCfg {
     /// updates performed every `bg_update_interval` frames.
     pub do_update_background_model: bool,
     /// What kind of difference from the background model to detect.
-    #[serde(with = "serde_yaml::with::singleton_map")]
     pub polarity: ContrastPolarity,
     /// How much to weight the update of the background model.
     ///
@@ -155,7 +154,6 @@ pub struct ImPtDetectCfg {
     /// whichever is larger. Intensity difference value. Value range is 0-255.
     pub despeckle_threshold: u8,
     /// The shape of the reason over which detected points are checked.
-    #[serde(with = "serde_yaml::with::singleton_map")]
     pub valid_region: Shape,
 }
 
@@ -193,7 +191,7 @@ mod tests {
 
     #[test]
     fn empty_config_is_the_default() {
-        let cfg: ImPtDetectCfg = serde_yaml::from_str("{}").unwrap();
+        let cfg: ImPtDetectCfg = strand_yaml::from_str("{}").unwrap();
         assert_eq!(cfg, ImPtDetectCfg::default());
     }
 
@@ -201,7 +199,7 @@ mod tests {
     fn only_the_relevant_field_need_be_given() {
         // The whole point of the per-field defaults: a user restricting the
         // tracking region says only that.
-        let cfg: ImPtDetectCfg = serde_yaml::from_str(
+        let cfg: ImPtDetectCfg = strand_yaml::from_str(
             "valid_region:
   Polygon:
     points:
@@ -223,10 +221,60 @@ mod tests {
         );
     }
 
+    /// The settings as Strand Camera 1.0.0-rc.6 wrote them, in the browser
+    /// UI and in the header of a `flytrax*.csv` file. They are written the
+    /// same way now, so that version reads what this one writes.
+    #[test]
+    fn written_and_read_as_by_1_0_0_rc_6() {
+        let written_by_rc_6 = "\
+do_update_background_model: true
+polarity: DetectLight
+alpha: 0.01
+n_sigma: 7.25
+bright_non_gaussian_cutoff: 255
+bright_non_gaussian_replacement: 5
+bg_update_interval: 200
+diff_threshold: 30
+use_cmp: true
+max_num_points: 1
+feature_window_size: 30
+clear_fraction: 0.3
+despeckle_threshold: 5
+valid_region:
+  Circle:
+    center_x: 100
+    center_y: -200
+    radius: 50
+";
+        let cfg = ImPtDetectCfg {
+            do_update_background_model: true,
+            polarity: ContrastPolarity::DetectLight,
+            alpha: 0.01,
+            n_sigma: 7.25,
+            bright_non_gaussian_cutoff: 255,
+            bright_non_gaussian_replacement: 5,
+            bg_update_interval: 200,
+            diff_threshold: 30,
+            use_cmp: true,
+            max_num_points: 1,
+            feature_window_size: 30,
+            clear_fraction: 0.3,
+            despeckle_threshold: 5,
+            valid_region: Shape::Circle(strand_http_video_streaming_types::CircleParams {
+                center_x: 100,
+                center_y: -200,
+                radius: 50,
+            }),
+        };
+        assert_eq!(strand_yaml::to_string(&cfg).unwrap(), written_by_rc_6);
+        let read: ImPtDetectCfg = strand_yaml::from_str(written_by_rc_6).unwrap();
+        assert_eq!(read, cfg);
+    }
+
     #[test]
     fn a_partial_config_keeps_other_defaults() {
         let cfg: ImPtDetectCfg =
-            serde_yaml::from_str("diff_threshold: 15\nmax_num_points: 4\n").unwrap();
+            strand_yaml::from_str("diff_threshold: 15\nmax_num_points: 4\n").unwrap();
         assert_eq!(cfg.diff_threshold, 15);
         assert_eq!(cfg.max_num_points, 4);
         assert_eq!(cfg.n_sigma, ImPtDetectCfg::default().n_sigma);
@@ -236,7 +284,7 @@ mod tests {
     #[test]
     fn unknown_fields_are_still_rejected() {
         // Defaulting must not turn a typo into a silently ignored parameter.
-        let err = serde_yaml::from_str::<ImPtDetectCfg>("diff_threshhold: 15\n").unwrap_err();
+        let err = strand_yaml::from_str::<ImPtDetectCfg>("diff_threshhold: 15\n").unwrap_err();
         assert!(
             err.to_string().contains("diff_threshhold"),
             "unexpected error: {err}"
@@ -250,7 +298,7 @@ mod tests {
             use_cmp: false,
             ..Default::default()
         };
-        let buf = serde_yaml::to_string(&orig).unwrap();
-        assert_eq!(orig, serde_yaml::from_str::<ImPtDetectCfg>(&buf).unwrap());
+        let buf = strand_yaml::to_string(&orig).unwrap();
+        assert_eq!(orig, strand_yaml::from_str::<ImPtDetectCfg>(&buf).unwrap());
     }
 }

@@ -33,7 +33,7 @@ pub enum Error {
     #[error("{source}")]
     SerdeYaml {
         #[from]
-        source: serde_yaml::Error,
+        source: strand_yaml::Error,
     },
     #[error("{source}")]
     TomlSerError {

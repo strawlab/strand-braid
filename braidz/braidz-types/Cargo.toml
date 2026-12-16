@@ -18,4 +18,4 @@ braid-mvg.workspace = true
 regex.workspace = true
 
 [dev-dependencies]
-serde_yaml.workspace = true
+strand-yaml.workspace = true

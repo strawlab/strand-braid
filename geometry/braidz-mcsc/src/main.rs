@@ -245,9 +245,8 @@ pub(crate) fn braidz_mcsc(
             let yaml_buf = std::fs::read_to_string(&yaml_intrinsics_fname)
                 .with_context(|| format!("while reading {yaml_intrinsics_fname}"))?;
 
-            let cam_info: opencv_ros_camera::RosCameraInfo<f64> =
-                serde_yaml::from_str(&yaml_buf)
-                    .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
+            let cam_info: opencv_ros_camera::RosCameraInfo<f64> = strand_yaml::from_str(&yaml_buf)
+                .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
 
             let k = &cam_info.camera_matrix.data;
             let k_mat =

@@ -116,7 +116,7 @@ impl Component for Model {
                 }
             }
             Msg::SetConfigString(yaml_buf) => {
-                if let Ok(cfg) = serde_yaml::from_str(&yaml_buf) {
+                if let Ok(cfg) = strand_yaml::from_str(&yaml_buf) {
                     self.cfg = cfg
                 }
             }

@@ -238,7 +238,7 @@ git_revision: f801a2d7ae24e7138a463ea8be9dd6c5d5919254
 original_recording_time: \"2020-11-04T17:41:58.039288607+01:00\"
 save_empty_data2d: true
 ";
-        let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
+        let md: BraidMetadata = strand_yaml::from_str(yaml).unwrap();
         let t = md.original_recording_time.clone().unwrap();
         assert_eq!(t.offset().seconds(), 3600);
         assert_eq!(
@@ -246,7 +246,7 @@ save_empty_data2d: true
             "2020-11-04T17:41:58.039288607+01:00"
         );
 
-        let written = serde_yaml::to_string(&md).unwrap();
+        let written = strand_yaml::to_string(&md).unwrap();
         assert!(
             written.contains("original_recording_time: 2020-11-04T17:41:58.039288607+01:00"),
             "{written}"
@@ -269,7 +269,7 @@ original_recording_time_zone: Europe/Berlin
 save_empty_data2d: true
 saving_program_name: braid
 ";
-        let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
+        let md: BraidMetadata = strand_yaml::from_str(yaml).unwrap();
         assert_eq!(
             md.original_recording_time_zone.as_deref(),
             Some("Europe/Berlin")
@@ -277,7 +277,7 @@ saving_program_name: braid
         assert_eq!(md.saving_time, None);
         // The datetime itself stays plain RFC 3339, which is what readers
         // from before this field existed (and other software) can parse.
-        assert_eq!(serde_yaml::to_string(&md).unwrap(), yaml);
+        assert_eq!(strand_yaml::to_string(&md).unwrap(), yaml);
     }
 
     #[test]
@@ -291,11 +291,11 @@ save_empty_data2d: true
 saving_program_name: braid-offline-retrack
 saving_time: 2026-11-21T06:58:52.59611865Z
 ";
-        let md: BraidMetadata = serde_yaml::from_str(yaml).unwrap();
+        let md: BraidMetadata = strand_yaml::from_str(yaml).unwrap();
         let saving_time = md.saving_time.unwrap();
         assert_eq!(saving_time.to_string(), "2026-11-21T06:58:52.59611865Z");
         let recording_time = md.original_recording_time.as_ref().unwrap().timestamp();
         assert!(saving_time > recording_time);
-        assert_eq!(serde_yaml::to_string(&md).unwrap(), yaml);
+        assert_eq!(strand_yaml::to_string(&md).unwrap(), yaml);
     }
 }

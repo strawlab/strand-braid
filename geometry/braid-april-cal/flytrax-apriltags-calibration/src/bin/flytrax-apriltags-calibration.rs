@@ -45,7 +45,7 @@ impl Cli {
             .with_context(|| format!("opening {intrinsics_yaml}"))?;
 
         let intrinsics: opencv_ros_camera::RosCameraInfo<f64> =
-            serde_yaml::from_str(&intrinsics_buf)
+            strand_yaml::from_str(&intrinsics_buf)
                 .with_context(|| format!("while parsing {intrinsics_yaml}"))?;
 
         Ok((

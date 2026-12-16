@@ -155,6 +155,7 @@
  - strand-datetime-conversion (utils/strand-datetime-conversion) - Date and time helpers built on jiff, including conversion to and from f64 time. Used in Strand Camera and Braid.
  - strand-version-check (utils/strand-version-check) - client for the strand-braid version-check service
  - strand-withkey (utils/strand-withkey) - defines the WithKey trait for Strand Camera
+ - strand-yaml (utils/strand-yaml) - read and write YAML as Strand Camera and Braid do, keeping files compatible with earlier versions
  - workspace-docs (utils/workspace-docs) - CLI program to maintain repository overview in workspace README.md
  - write-debian-changelog (utils/write-debian-changelog) - simple and hacky CLI program to print a debian changelog
  - zip-or-dir (utils/zip-or-dir) - read files from either a zip file or a directory

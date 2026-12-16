@@ -486,3 +486,123 @@ pub enum CallbackType {
     /// Commands to send to LED control devices.
     ToLedBox(ToLedBoxDevice),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use strand_http_video_streaming_types::PolygonParams;
+
+    /// The LED settings as Strand Camera 1.0.0-rc.6 showed them in the
+    /// browser UI, where the shape is a YAML tag. A user may have kept such
+    /// text, and a program may send it as `CamArgSetLedProgramConfig`.
+    #[test]
+    fn reads_led_program_config_written_by_1_0_0_rc_6() {
+        let circle = "\
+led_trigger_mode: Off
+led_on_shape_pixels: !Circle
+  center_x: 100
+  center_y: -200
+  radius: 50
+led_channel_num: 1
+led_second_stage_radius: 50
+led_hysteresis_pixels: 3.0
+";
+        let expected = LedProgramConfig {
+            led_trigger_mode: LEDTriggerMode::Off,
+            led_on_shape_pixels: Shape::Circle(CircleParams {
+                center_x: 100,
+                center_y: -200,
+                radius: 50,
+            }),
+            led_channel_num: 1,
+            led_second_stage_radius: 50,
+            led_hysteresis_pixels: 3.0,
+        };
+        let cfg: LedProgramConfig = strand_yaml::from_str(circle).unwrap();
+        assert_eq!(cfg, expected);
+
+        let circles = "\
+led_trigger_mode: Off
+led_on_shape_pixels: !MultipleCircles
+- center_x: 100
+  center_y: -200
+  radius: 50
+- center_x: 300
+  center_y: 400
+  radius: 5
+led_channel_num: 1
+led_second_stage_radius: 50
+led_hysteresis_pixels: 3.0
+";
+        let cfg: LedProgramConfig = strand_yaml::from_str(circles).unwrap();
+        assert_eq!(
+            cfg.led_on_shape_pixels,
+            Shape::MultipleCircles(vec![
+                CircleParams {
+                    center_x: 100,
+                    center_y: -200,
+                    radius: 50,
+                },
+                CircleParams {
+                    center_x: 300,
+                    center_y: 400,
+                    radius: 5,
+                },
+            ])
+        );
+
+        let polygon = "\
+led_trigger_mode: PositionTriggered
+led_on_shape_pixels: !Polygon
+  points:
+  - - 100.0
+    - 50.5
+  - - 600.0
+    - 50.0
+  - - 1e-7
+    - 4e20
+led_channel_num: 2
+led_second_stage_radius: 50
+led_hysteresis_pixels: 3.0
+";
+        let cfg: LedProgramConfig = strand_yaml::from_str(polygon).unwrap();
+        assert_eq!(cfg.led_trigger_mode, LEDTriggerMode::PositionTriggered);
+        assert_eq!(cfg.led_channel_num, 2);
+        assert_eq!(
+            cfg.led_on_shape_pixels,
+            Shape::Polygon(PolygonParams {
+                points: vec![(100.0, 50.5), (600.0, 50.0), (1e-7, 4e20)],
+            })
+        );
+
+        let everything = circle.replace(
+            "led_on_shape_pixels: !Circle\n  center_x: 100\n  center_y: -200\n  radius: 50\n",
+            "led_on_shape_pixels: Everything\n",
+        );
+        let cfg: LedProgramConfig = strand_yaml::from_str(&everything).unwrap();
+        assert_eq!(cfg.led_on_shape_pixels, Shape::Everything);
+    }
+
+    /// The shape is written as a map now, and read back.
+    #[test]
+    fn led_program_config_is_written_with_the_shape_as_a_map() {
+        let cfg = LedProgramConfig::default();
+        let text = strand_yaml::to_string(&cfg).unwrap();
+        assert_eq!(
+            text,
+            "\
+led_trigger_mode: Off
+led_on_shape_pixels:
+  Circle:
+    center_x: 640
+    center_y: 512
+    radius: 50
+led_channel_num: 1
+led_second_stage_radius: 50
+led_hysteresis_pixels: 3.0
+"
+        );
+        let read: LedProgramConfig = strand_yaml::from_str(&text).unwrap();
+        assert_eq!(read, cfg);
+    }
+}

@@ -12,7 +12,7 @@ where
     for<'de> Cfg: Deserialize<'de>,
 {
     local_copy: String,
-    parsed_local: Result<Option<Cfg>, serde_yaml::Error>,
+    parsed_local: Result<Option<Cfg>, strand_yaml::Error>,
     local_changes_pending: bool,
 }
 
@@ -47,7 +47,7 @@ where
     Cfg: Serialize,
 {
     if let Some(sv) = server_version {
-        serde_yaml::to_string(sv).unwrap()
+        strand_yaml::to_string(sv).unwrap()
     } else {
         // What to do here? This is the case when self.server_version is
         // None, which should not happen except when waiting for initial data.
@@ -68,7 +68,7 @@ where
 
         let mut result = Self {
             local_copy,
-            parsed_local: serde_yaml::from_str(""), // result.parsed_local replaced below
+            parsed_local: strand_yaml::from_str(""), // result.parsed_local replaced below
             local_changes_pending: false,
         };
         result.parse_local(); // result.parsed_local replaced here
@@ -176,7 +176,7 @@ where
     for<'de> Cfg: Deserialize<'de>, // + DeserializeOwned,
 {
     fn parse_local(&mut self) {
-        self.parsed_local = match serde_yaml::from_str(&self.local_copy) {
+        self.parsed_local = match strand_yaml::from_str(&self.local_copy) {
             Ok(inner) => Ok(Some(inner)),
             Err(e) => Err(e),
         }

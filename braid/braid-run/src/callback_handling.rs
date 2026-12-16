@@ -266,7 +266,7 @@ pub(crate) async fn callback_handler(
                                 Some(settings) => {
                                     let mut cfg = settings.current_feature_detect_settings.clone();
                                     cfg.do_update_background_model = value;
-                                    match serde_yaml::to_string(&cfg) {
+                                    match strand_yaml::to_string(&cfg) {
                                         Ok(yaml) => Some((cam_name.clone(), yaml)),
                                         Err(e) => {
                                             error!(

@@ -343,11 +343,7 @@ mod valid_region_tests {
             cameras: vec![polygon_camera_config()],
             ..Default::default()
         };
-        // toml 0.5's struct serializer emits fields in declaration order and
-        // errors with ValueAfterTable, so go through toml::Value, whose keys
-        // are sorted (tables last).
-        let value = toml::Value::try_from(&cfg).unwrap();
-        let buf = toml::to_string_pretty(&value).unwrap();
+        let buf = toml::to_string_pretty(&cfg).unwrap();
         println!("--- full braid config .toml ---\n{buf}");
 
         let cfg2: BraidConfig = toml::from_str(&buf).unwrap();
@@ -492,9 +488,9 @@ points = [
         // Strand Camera's browser UI and its saved-to-disk object detection
         // config use YAML rather than TOML.
         let cfg: ImPtDetectCfg = polygon_camera_config().point_detection_config;
-        let buf = serde_yaml::to_string(&cfg).unwrap();
+        let buf = strand_yaml::to_string(&cfg).unwrap();
         println!("--- ImPtDetectCfg .yaml ---\n{buf}");
-        let cfg2: ImPtDetectCfg = serde_yaml::from_str(&buf).unwrap();
+        let cfg2: ImPtDetectCfg = strand_yaml::from_str(&buf).unwrap();
         assert_eq!(cfg, cfg2);
     }
 }

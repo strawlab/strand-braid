@@ -9,7 +9,6 @@ description = "CLI tool to inspect and query .braidz tracking data files"
 [dependencies]
 clap.workspace = true
 env-tracing-logger.workspace = true
-serde_yaml.workspace = true
 anyhow.workspace = true
 jiff.workspace = true
 tabled.workspace = true
@@ -17,6 +16,7 @@ tracing.workspace = true
 
 braidz-parser.workspace = true
 braid-types.workspace = true
+strand-yaml.workspace = true
 
 [dev-dependencies]
 download-verify.workspace = true

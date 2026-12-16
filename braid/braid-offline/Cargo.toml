@@ -40,7 +40,7 @@ tempfile.workspace = true
 zip.workspace = true
 approx.workspace = true
 fs_extra.workspace = true
-serde_yaml.workspace = true
 
 download-verify.workspace = true
 braidz-types.workspace = true
+strand-yaml.workspace = true

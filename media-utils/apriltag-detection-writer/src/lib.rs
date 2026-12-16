@@ -29,7 +29,7 @@ where
         "# it always has value 1. The center pixel of the detection is (h02,h12)."
     )?;
     if let Some(april_config) = april_config {
-        let cfg_yaml = serde_yaml::to_string(&april_config).unwrap();
+        let cfg_yaml = strand_yaml::to_string(&april_config).unwrap();
         writeln!(fd, "# -- start of yaml config --")?;
         for line in cfg_yaml.lines() {
             writeln!(fd, "# {}", line)?;

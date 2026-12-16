@@ -9,5 +9,8 @@ keywords = ["strand-cam", "braid", "camera", "configuration"]
 
 [dependencies]
 serde.workspace = true
+
 strand-http-video-streaming-types.workspace = true
-serde_yaml.workspace = true
+
+[dev-dependencies]
+strand-yaml.workspace = true

@@ -14,7 +14,6 @@ image.workspace = true
 machine-vision-formats.workspace = true
 nalgebra.workspace = true
 resvg.workspace = true
-serde_yaml.workspace = true
 tagger.workspace = true
 tracing.workspace = true
 usvg.workspace = true
@@ -29,6 +28,7 @@ braid-mvg.workspace = true
 opencv-ros-camera.workspace = true
 env_logger.workspace = true
 apriltag-detection-writer.workspace = true
+strand-yaml.workspace = true
 
 [dev-dependencies]
 download-verify.workspace = true

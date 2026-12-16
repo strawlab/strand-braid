@@ -10,7 +10,6 @@ description = "parse .braidz files from the Braid multi-camera tracking system"
 thiserror.workspace = true
 tracing.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true
 csv.workspace = true
 libflate.workspace = true
 zip.workspace = true
@@ -29,6 +28,7 @@ strand-datetime-conversion.workspace = true
 braid-types.workspace = true
 braid-mvg.workspace = true
 flydra-mvg.workspace = true
+strand-yaml.workspace = true
 zip-or-dir.workspace = true
 
 [dev-dependencies]
