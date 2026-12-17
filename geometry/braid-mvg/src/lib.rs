@@ -276,6 +276,11 @@ pub mod rerun_io;
 mod camera;
 pub use crate::camera::{Camera, rq_decomposition};
 
+/// The relative skew (`skew / fx`) above which [`Camera::has_significant_skew`]
+/// is true: a horizontal shift of one pixel at 1000 pixels from the
+/// principal point.
+pub const SIGNIFICANT_RELATIVE_SKEW: f64 = 1e-3;
+
 mod multi_cam_system;
 pub use crate::multi_cam_system::MultiCameraSystem;
 

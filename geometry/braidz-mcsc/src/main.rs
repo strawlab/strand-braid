@@ -697,6 +697,17 @@ pub(crate) fn braidz_mcsc(
         (mcsc_system, mcsc_result.mean_reproj_distance)
     };
 
+    for (name, cam) in multi_cam_system.system().cams_by_name() {
+        if cam.has_significant_skew() {
+            tracing::warn!(
+                "Camera {name} has a relative skew (skew / fx) of {:.2e}. Real cameras \
+                have essentially no skew; it comes from MCSC. Bundle adjustment (on \
+                unless --no-bundle-adjustment is given) fits the cameras without skew.",
+                cam.relative_skew()
+            );
+        }
+    }
+
     let xml_out_name = Utf8PathBuf::from(format!("{}-unaligned.xml", input_base_name));
     // Written beside its destination and moved there once complete, replacing
     // the result of an earlier run only at that point.

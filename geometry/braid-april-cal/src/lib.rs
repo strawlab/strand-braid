@@ -292,6 +292,14 @@ fn dlt(
     } else {
         cam2
     };
+    if linear_cam.has_significant_skew() {
+        tracing::warn!(
+            "The camera matrix estimated by DLT has a relative skew (skew / fx) of {:.2e}. Real cameras \
+            have essentially no skew. Supply known-good intrinsics, e.g. from a \
+            checkerboard calibration, to fit the camera without skew.",
+            linear_cam.relative_skew()
+        );
+    }
     Ok(linear_cam)
 }
 

@@ -199,6 +199,10 @@ impl<R: RealField + Copy> Camera<R> {
     ///
     /// A new [`Camera`] instance with no distortion, or [`MvgError`] if decomposition fails.
     ///
+    /// The skew found by the decomposition is kept. A projection matrix
+    /// estimated with all its degrees of freedom, e.g. by DLT, has some skew;
+    /// see [`Self::relative_skew`].
+    ///
     /// # Errors
     ///
     /// Returns an error if:
@@ -418,6 +422,27 @@ impl<R: RealField + Copy> Camera<R> {
     #[inline]
     pub fn intrinsics(&self) -> &RosOpenCvIntrinsics<R> {
         self.inner.intrinsics()
+    }
+
+    /// The skew relative to the horizontal focal length, `skew / fx`.
+    ///
+    /// Real cameras have essentially no skew: it would need sensor rows and
+    /// columns that are not perpendicular. (Anamorphic lenses change only
+    /// the aspect ratio, `fx != fy`.) The distortion models of
+    /// `opencv_ros_camera` have no skew and handle it only approximately, so
+    /// calibration should constrain skew to zero. Skew mostly arises from
+    /// estimating it freely, e.g. by DLT or MultiCamSelfCal, where it absorbs
+    /// noise. See [`Self::has_significant_skew`].
+    pub fn relative_skew(&self) -> R {
+        let i = self.intrinsics();
+        i.skew() / i.fx()
+    }
+
+    /// Whether [`Self::relative_skew`] exceeds
+    /// [`SIGNIFICANT_RELATIVE_SKEW`](crate::SIGNIFICANT_RELATIVE_SKEW),
+    /// suggesting that the calibration did not constrain skew to zero.
+    pub fn has_significant_skew(&self) -> bool {
+        self.relative_skew().abs() > na::convert(crate::SIGNIFICANT_RELATIVE_SKEW)
     }
 
     /// Get the camera's extrinsic parameters.
@@ -1004,6 +1029,19 @@ mod tests {
             }
         }
         true
+    }
+
+    #[test]
+    fn test_significant_skew() {
+        for (name, cam) in crate::tests::get_test_cameras().iter() {
+            if name.contains("_skew") {
+                assert_eq!(
+                    cam.has_significant_skew(),
+                    name.contains("_skew10"),
+                    "{name}"
+                );
+            }
+        }
     }
 
     #[test]
