@@ -153,23 +153,23 @@ fn pinhole_projection_component<R: RealField>(
     cam: &RosOpenCvIntrinsics<R>,
 ) -> Result<re_sdk_types::components::PinholeProjection, MvgError> {
     // Check if camera can be exactly represented in re_sdk_types.
-    if !cam.distortion.is_linear() {
+    if !cam.distortion().is_linear() {
         return Err(MvgError::RerunUnsupportedIntrinsics);
     }
     // re_sdk_types does not model all possible intrinsic matrices, raise error.
     for loc in [(0, 1), (1, 0), (2, 0), (2, 1)] {
-        if cam.p[loc].clone().abs() > 1e-16.R() {
+        if cam.p()[loc].clone().abs() > 1e-16.R() {
             return Err(MvgError::RerunUnsupportedIntrinsics);
         }
     }
-    if (cam.p[(2, 2)].clone() - na::one()).abs() > 1e-16.R() {
+    if (cam.p()[(2, 2)].clone() - na::one()).abs() > 1e-16.R() {
         return Err(MvgError::RerunUnsupportedIntrinsics);
     }
 
-    let fx = cam.p[(0, 0)].f32();
-    let fy = cam.p[(1, 1)].f32();
-    let cx = cam.p[(0, 2)].f32();
-    let cy = cam.p[(1, 2)].f32();
+    let fx = cam.p()[(0, 0)].f32();
+    let fy = cam.p()[(1, 1)].f32();
+    let cx = cam.p()[(0, 2)].f32();
+    let cy = cam.p()[(1, 2)].f32();
 
     Ok(
         re_sdk_types::components::PinholeProjection::from_focal_length_and_principal_point(
@@ -251,7 +251,7 @@ fn opencv_intrinsics<R: RealField>(
     let fy = col1[1].R();
     let cx = col2[0].R();
     let cy = col2[1].R();
-    RosOpenCvIntrinsics::from_params(fx, skew, fy, cx, cy)
+    RosOpenCvIntrinsics::from_params_with_skew(fx, skew, fy, cx, cy)
 }
 
 impl<R: RealField + Copy> crate::Camera<R> {

@@ -22,8 +22,8 @@ fn print_cal(filename: &std::path::Path) -> Result<()> {
         // let cam_name = cams.get_name(cam_name).unwrap();
         println!("  {}", cam_name);
         let intrinsics = cam.do_not_use_intrinsics();
-        println!("P {}", pretty_print!(intrinsics.p));
-        println!("K {}", pretty_print!(intrinsics.k));
+        println!("P {}", pretty_print!(intrinsics.p()));
+        println!("K {}", pretty_print!(intrinsics.k()));
     }
     Ok(())
 }

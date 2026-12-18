@@ -19,7 +19,7 @@ pub(crate) fn to_fixed_params<F: na::RealField + Float>(
         }
         CameraModelType::ExtrinsicsOnly => {
             let mut p = vec![i.fx(), i.fy(), i.cx(), i.cy()];
-            p.extend(i.distortion.opencv_vec().as_slice());
+            p.extend(i.distortion().coefficients());
             p
         }
     }
@@ -31,8 +31,8 @@ pub(crate) fn to_params<F: na::RealField + Float>(
     model_type: CameraModelType,
 ) -> Vec<F> {
     let i = cam.intrinsics();
-    if !i.is_opencv_compatible {
-        tracing::warn!("Camera intrinsics are not compatible with OpenCV distortion models");
+    if !i.has_zero_skew() {
+        tracing::warn!("Camera intrinsics have skew, which bundle adjustment sets to zero");
     }
     let e = cam.extrinsics();
     let rquat = e.pose().rotation;
@@ -42,14 +42,14 @@ pub(crate) fn to_params<F: na::RealField + Float>(
     match model_type {
         CameraModelType::OpenCV5 => {
             let mut p = vec![i.fx(), i.cx(), i.cy()];
-            p.extend(i.distortion.opencv_vec().as_slice());
+            p.extend(i.distortion().coefficients());
             p.extend(&[abc.x, abc.y, abc.z]);
             p.extend(&[cc.x, cc.y, cc.z]);
             p
         }
         CameraModelType::OpenCV4 => {
             let mut p = vec![i.fx(), i.cx(), i.cy()];
-            p.extend(&i.distortion.opencv_vec().as_slice()[..4]);
+            p.extend(&i.distortion().coefficients()[..4]);
             p.extend(&[abc.x, abc.y, abc.z]);
             p.extend(&[cc.x, cc.y, cc.z]);
             p
@@ -77,7 +77,6 @@ pub(crate) fn to_cam<F: na::RealField + Float>(
 ) -> cam_geom::Camera<F, RosOpenCvIntrinsics<F>> {
     debug_assert_eq!(params.len(), model_type.info().num_cam_params());
     debug_assert_eq!(fixed_params.len(), model_type.info().num_fixed_params);
-    let skew = na::convert(0.0);
     let mut distortion: [F; 5] = [na::convert(0.0); 5];
     let (fx, fy, cx, cy) = match &model_type {
         CameraModelType::OpenCV5 | CameraModelType::OpenCV4 => {
@@ -108,12 +107,10 @@ pub(crate) fn to_cam<F: na::RealField + Float>(
         }
     };
 
-    let distortion = opencv_ros_camera::Distortion::from_opencv_vec(
-        na::Vector5::from_column_slice(&distortion[..]),
-    );
+    let distortion =
+        opencv_ros_camera::Distortion::plumb_bob(na::Vector5::from_column_slice(&distortion[..]));
 
-    let intrinsics =
-        RosOpenCvIntrinsics::from_params_with_distortion(fx, skew, fy, cx, cy, distortion);
+    let intrinsics = RosOpenCvIntrinsics::from_params_with_distortion(fx, fy, cx, cy, distortion);
 
     let extrinsics = {
         let eparams = &params[model_type.info().num_intrinsic_params..];

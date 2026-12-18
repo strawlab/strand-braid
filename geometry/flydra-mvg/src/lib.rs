@@ -883,8 +883,8 @@ pub trait FlydraCamera<R: RealField + Copy + serde::Serialize> {
 impl<R: RealField + Copy + serde::Serialize> FlydraCamera<R> for Camera<R> {
     fn to_flydra(&self, name: &str) -> Result<SingleCameraCalibration<R>> {
         let cam_id = name.to_string();
-        let k = self.intrinsics().k;
-        let distortion = &self.intrinsics().distortion;
+        let k = self.intrinsics().k();
+        let distortion = self.intrinsics().distortion();
         let alpha_c = k[(0, 1)] / k[(0, 0)];
 
         let non_linear_parameters = FlydraDistortionModel {
@@ -1032,7 +1032,7 @@ pub fn from_flydra_with_limited_skew<R: RealField + Copy + serde::Serialize>(
             zero, fy, cy,
             zero, zero, one)
         };
-    let distortion = Distortion::from_opencv_vec(distortion);
+    let distortion = Distortion::plumb_bob(distortion);
     let intrinsics = RosOpenCvIntrinsics::from_components(p, k, distortion, rect)
         .map_err(braid_mvg::MvgError::from)?;
     let camcenter = pmat2cam_center(&cam.calibration_matrix);

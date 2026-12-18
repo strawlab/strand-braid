@@ -41,12 +41,11 @@ impl Cli {
             output_xml,
         } = self;
 
-        let intrinsics_buf = std::fs::read_to_string(&intrinsics_yaml)
+        let intrinsics_file = std::fs::File::open(&intrinsics_yaml)
             .with_context(|| format!("opening {intrinsics_yaml}"))?;
 
-        let intrinsics: opencv_ros_camera::RosCameraInfo<f64> =
-            strand_yaml::from_str(&intrinsics_buf)
-                .with_context(|| format!("while parsing {intrinsics_yaml}"))?;
+        let intrinsics = opencv_ros_camera::from_ros_yaml(intrinsics_file)
+            .with_context(|| format!("while parsing {intrinsics_yaml}"))?;
 
         Ok((
             flytrax_apriltags_calibration::ComputeExtrinsicsArgs {

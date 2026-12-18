@@ -103,14 +103,12 @@ fn main() -> eyre::Result<()> {
     };
 
     let undist_cache = if let Some(yaml_intrinsics_fname) = &opt.undistort_with_calibration {
-        let yaml_buf = std::fs::read_to_string(yaml_intrinsics_fname)
+        let yaml_file = std::fs::File::open(yaml_intrinsics_fname)
             .with_context(|| format!("while reading {yaml_intrinsics_fname}"))?;
 
-        let intrinsics: opencv_ros_camera::RosCameraInfo<f64> = strand_yaml::from_str(&yaml_buf)
-            .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
-
         let intrinsics: opencv_ros_camera::NamedIntrinsicParameters<f64> =
-            intrinsics.try_into().unwrap();
+            opencv_ros_camera::from_ros_yaml(yaml_file)
+                .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
         let undist_cache = undistort_image::UndistortionCache::new(
             &intrinsics.intrinsics,
             intrinsics.width,

@@ -132,11 +132,11 @@ impl CameraSummary {
         let cc = cam.extrinsics().camcenter();
         let fx = cam.intrinsics().fx();
         let fy = cam.intrinsics().fy();
-        let d = &cam.intrinsics().distortion;
+        let d = cam.intrinsics().distortion();
         let distortion = if d.is_linear() {
             None
         } else {
-            Some(d.opencv_vec().iter().map(Clone::clone).collect())
+            Some(d.coefficients().to_vec())
         };
         Self {
             name: name.into(),

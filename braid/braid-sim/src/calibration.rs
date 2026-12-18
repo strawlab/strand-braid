@@ -75,7 +75,7 @@ fn build(
         let f = rig.focal_length_px + dfocal;
         let cx = rig.image_width as f64 / 2.0 + dcx;
         let cy = rig.image_height as f64 / 2.0 + dcy;
-        let intrinsics = RosOpenCvIntrinsics::from_params(f, 0.0, f, cx, cy);
+        let intrinsics = RosOpenCvIntrinsics::from_params(f, f, cx, cy);
         let cam = Camera::new(rig.image_width, rig.image_height, extrinsics, intrinsics)
             .map_err(|e| eyre::eyre!("building camera {k}: {e}"))?;
         cams_by_name.insert(Scenario::camera_name(k), cam);

@@ -28,26 +28,24 @@ pub fn mirror<R: RealField + Copy>(
     self_: &RosOpenCvIntrinsics<R>,
     axis: MirrorAxis,
 ) -> Option<RosOpenCvIntrinsics<R>> {
-    if !self_.rect.is_identity(na::convert(1.0e-7)) {
+    if !self_.rect().is_identity(na::convert(1.0e-7)) {
         None
     } else {
-        let mut i2 = self_.clone();
-        let x = match axis {
+        let (mut p, mut k, distortion, rect) = self_.clone().into_components();
+        match axis {
             MirrorAxis::LeftRight => {
-                i2.k[(0, 0)] = -i2.k[(0, 0)];
-                i2.k[(0, 1)] = -i2.k[(0, 1)];
-                i2.p[(0, 0)] = -i2.p[(0, 0)];
-                i2.p[(0, 1)] = -i2.p[(0, 1)];
-                i2
+                k[(0, 0)] = -k[(0, 0)];
+                k[(0, 1)] = -k[(0, 1)];
+                p[(0, 0)] = -p[(0, 0)];
+                p[(0, 1)] = -p[(0, 1)];
             }
             MirrorAxis::UpDown => {
-                i2.k[(1, 1)] = -i2.k[(1, 1)];
-                i2.p[(1, 1)] = -i2.p[(1, 1)];
-                i2
+                k[(1, 1)] = -k[(1, 1)];
+                p[(1, 1)] = -p[(1, 1)];
             }
-        };
-        // call new() to recompute cache
-        Some(RosOpenCvIntrinsics::from_components(x.p, x.k, x.distortion, x.rect).unwrap())
+        }
+        // `rect` is the identity, so it is invertible.
+        Some(RosOpenCvIntrinsics::from_components(p, k, distortion, rect).unwrap())
     }
 }
 
@@ -102,7 +100,7 @@ mod tests {
                         LeftRight => {
                             // TODO make comparison testing for symmetric
                             // reflection without getting cx from parameters.
-                            let cx = cam.p[(0, 2)];
+                            let cx = cam.p()[(0, 2)];
                             let expected_x = cx + (cx - orig_pixels.data[(i, 0)]);
                             let expected_y = orig_pixels.data[(i, 1)];
                             Point2::new(expected_x, expected_y)
@@ -110,7 +108,7 @@ mod tests {
                         UpDown => {
                             // TODO make comparison testing for symmetric
                             // reflection without getting cy from parameters.
-                            let cy = cam.p[(1, 2)];
+                            let cy = cam.p()[(1, 2)];
                             let expected_x = orig_pixels.data[(i, 0)];
                             let expected_y = cy + (cy - orig_pixels.data[(i, 1)]);
                             Point2::new(expected_x, expected_y)

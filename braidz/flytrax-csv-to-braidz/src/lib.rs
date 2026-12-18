@@ -39,8 +39,7 @@ fn load_yaml_calibration(
     calibration_params_buf: &str,
     output_braidz: &camino::Utf8Path,
 ) -> Result<(CalibrationType, Vec<braid_apriltag_types::AprilTagCoords2D>)> {
-    let intrinsics: opencv_ros_camera::RosCameraInfo<f64> =
-        strand_yaml::from_str(calibration_params_buf)?;
+    let intrinsics = opencv_ros_camera::from_ros_yaml(calibration_params_buf.as_bytes())?;
     tracing::info!("loaded YAML intrinsics calibration");
 
     let eargs = eargs.ok_or_else(|| {

@@ -743,27 +743,26 @@ pub fn make_default_intrinsics<R: RealField + Copy>() -> RosOpenCvIntrinsics<R> 
     let cx = na::convert(320.0);
     let cy = na::convert(240.0);
     let fx = na::convert(1000.0);
-    let skew = na::convert(0.0);
     let fy = fx;
-    RosOpenCvIntrinsics::from_params(fx, skew, fy, cx, cy)
+    RosOpenCvIntrinsics::from_params(fx, fy, cx, cy)
 }
 
 #[cfg(test)]
 mod tests {
     use crate::*;
 
-    fn get_test_intrinsics() -> Vec<(String, RosOpenCvIntrinsics<f64>)> {
+    pub(crate) fn get_test_intrinsics() -> Vec<(String, RosOpenCvIntrinsics<f64>)> {
         use na::Vector5;
         let mut result = Vec::new();
 
         for (name, dist) in &[
             (
                 "linear",
-                Distortion::from_opencv_vec(Vector5::new(0.0, 0.0, 0.0, 0.0, 0.0)),
+                Distortion::plumb_bob(Vector5::new(0.0, 0.0, 0.0, 0.0, 0.0)),
             ),
             (
                 "d1",
-                Distortion::from_opencv_vec(Vector5::new(0.1001, 0.2002, 0.3003, 0.4004, 0.5005)),
+                Distortion::plumb_bob(Vector5::new(0.1001, 0.2002, 0.3003, 0.4004, 0.5005)),
             ),
         ] {
             for skew in &[0, 10] {
@@ -772,7 +771,7 @@ mod tests {
                 let cx = 320.0;
                 let cy = 240.0;
 
-                let cam = RosOpenCvIntrinsics::from_params_with_distortion(
+                let cam = RosOpenCvIntrinsics::from_params_with_skew_and_distortion(
                     fx,
                     *skew as f64,
                     fy,

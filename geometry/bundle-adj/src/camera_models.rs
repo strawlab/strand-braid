@@ -88,7 +88,7 @@ impl CameraModelType {
         let i = cam.intrinsics();
         let _cx = i.cx();
         let _cy = i.cy();
-        let d = i.distortion.opencv_vec().as_slice();
+        let d = i.distortion().coefficients();
         let [k1, k2, p1, p2, k3] = [d[0], d[1], d[2], d[3], d[4]];
 
         let e = cam.extrinsics();

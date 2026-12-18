@@ -45,7 +45,7 @@ fn test_distortion_roundtrip() {
 // #[test]
 // fn test_linearized_camera() -> anyhow::Result<()> {
 //     let (width, height) = (640, 480);
-//     let distortion = Distortion::from_opencv_vec(na::Vector5::new(-0.1, 0.05, 0.1, -0.05, 0.01));
+//     let distortion = Distortion::plumb_bob(na::Vector5::new(-0.1, 0.05, 0.1, -0.05, 0.01));
 //     let intrinsics = RosOpenCvIntrinsics::from_params_with_distortion(
 //         100.0, 1.0, 101.0, 320.0, 240.0, distortion,
 //     );
@@ -87,8 +87,8 @@ fn test_distortion_roundtrip() {
 #[test]
 fn test_linearized_cam_geom_camera() -> anyhow::Result<()> {
     let (width, height) = (640, 480);
-    let distortion = Distortion::from_opencv_vec(na::Vector5::new(-0.1, 0.05, 0.1, -0.05, 0.01));
-    let intrinsics = RosOpenCvIntrinsics::from_params_with_distortion(
+    let distortion = Distortion::plumb_bob(na::Vector5::new(-0.1, 0.05, 0.1, -0.05, 0.01));
+    let intrinsics = RosOpenCvIntrinsics::from_params_with_skew_and_distortion(
         100.0, 1.0, 101.0, 320.0, 240.0, distortion,
     );
     let extrinsics = braid_mvg::extrinsics::make_default_extrinsics();
@@ -193,20 +193,20 @@ fn test_load_pymvg() -> anyhow::Result<()> {
     // Now test some values directly read from the pymvg json file -----------------
     assert_eq!(cam.width(), 1080);
     assert_eq!(cam.height(), 720);
-    assert_eq!(cam.intrinsics().p[(0, 0)], 1236.529440113545);
-    assert_eq!(cam.intrinsics().p[(1, 0)], 0.0);
-    assert_eq!(cam.intrinsics().p[(0, 1)], 33.472107763674444);
-    assert_eq!(cam.intrinsics().p[(2, 2)], 1.0);
-    assert_eq!(cam.intrinsics().p[(2, 3)], 0.0);
+    assert_eq!(cam.intrinsics().p()[(0, 0)], 1236.529440113545);
+    assert_eq!(cam.intrinsics().p()[(1, 0)], 0.0);
+    assert_eq!(cam.intrinsics().p()[(0, 1)], 33.472107763674444);
+    assert_eq!(cam.intrinsics().p()[(2, 2)], 1.0);
+    assert_eq!(cam.intrinsics().p()[(2, 3)], 0.0);
     approx::assert_relative_eq!(
-        cam.intrinsics().distortion.opencv_vec(),
-        &na::Vector5::new(
+        cam.intrinsics().distortion().coefficients(),
+        &[
             -0.15287156437154006,
             0.8689691428266413,
             -0.01219554893369256,
             0.0014329742677790488,
             0.0
-        )
+        ][..]
     );
     Ok(())
 }
