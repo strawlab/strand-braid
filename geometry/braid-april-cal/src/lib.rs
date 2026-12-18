@@ -353,6 +353,36 @@ fn run_sqpnp<'a>(
 /// distortion.
 const MIN_POINTS_FOR_DISTORTION: usize = 13;
 
+/// Minimum ratio of the thinnest to the widest extent of the 3D points for DLT.
+///
+/// The extents are the standard deviations along the principal axes of the
+/// points. DLT cannot calibrate a camera from coplanar (or collinear) points.
+/// It degrades as the points approach a plane, but the restricted fit after it
+/// still recovers the camera: with synthetic data (1 pixel noise) down to a
+/// ratio of about 0.005. This threshold catches flat targets with some margin.
+const MIN_NONPLANARITY_FOR_DLT: f64 = 0.01;
+
+/// Ratio of the thinnest to the widest extent of a set of 3D points.
+///
+/// This is 0 for coplanar or collinear points and 1 for points spread equally
+/// in all directions.
+fn nonplanarity(points: &[AprilTagCorrespondingPoint<f64>]) -> f64 {
+    let n = points.len() as f64;
+    let mean = points.iter().fold(nalgebra::Vector3::zeros(), |acc, p| {
+        acc + nalgebra::Vector3::from(p.object_point)
+    }) / n;
+    let cov = points.iter().fold(nalgebra::Matrix3::zeros(), |acc, p| {
+        let d = nalgebra::Vector3::from(p.object_point) - mean;
+        acc + d * d.transpose()
+    }) / n;
+    let eigenvalues = cov.symmetric_eigenvalues();
+    let max = eigenvalues.max();
+    if max <= 0.0 {
+        return 0.0;
+    }
+    (eigenvalues.min().max(0.0) / max).sqrt()
+}
+
 /// Refine `cam` by restricted (zero-skew) camera estimation with `model_type`.
 ///
 /// Returns the refined camera if its root mean square reprojection distance,
@@ -419,6 +449,22 @@ fn dlt_then_restricted_fit<'a>(
     cfg: &AprilConfig,
     points: &'a [AprilTagCorrespondingPoint<f64>],
 ) -> Result<CamSolution<'a>, MyError> {
+    let nonplanarity = nonplanarity(points);
+    if nonplanarity < MIN_NONPLANARITY_FOR_DLT {
+        return Err(MyError {
+            cam_name: Some(cfg.camera_name.clone()),
+            msg: format!(
+                "Camera \"{}\": the 3D coordinates of its {} AprilTags lie (nearly) in one plane \
+                (thinnest / widest extent: {nonplanarity:.3}, minimum {MIN_NONPLANARITY_FOR_DLT}). \
+                Without known intrinsics, the camera is calibrated by DLT, which needs points \
+                that are not in one plane. Supply known-good intrinsics, which work with \
+                coplanar points, or place tags out of the plane.",
+                cfg.camera_name,
+                points.len(),
+            ),
+        });
+    }
+
     let dlt_points: Vec<_> = points.iter().map(|x| x.clone().into()).collect();
     let linear_cam = dlt(cfg, &dlt_points)?;
 
@@ -706,6 +752,38 @@ mod test {
             true_cam().extrinsics().camcenter(),
             epsilon = 0.01
         );
+    }
+
+    #[test]
+    fn nonplanarity_values() {
+        let flat = synthetic_points(3, 0.0, 0.0);
+        assert!(nonplanarity(&flat) < 1e-12);
+        let line: Vec<_> = flat
+            .iter()
+            .map(|p| {
+                let t = p.object_point[0];
+                AprilTagCorrespondingPoint {
+                    object_point: [t, 2.0 * t, -t],
+                    ..p.clone()
+                }
+            })
+            .collect();
+        assert!(nonplanarity(&line) < 1e-12);
+        let thick = synthetic_points(3, 0.6, 0.0);
+        assert!(nonplanarity(&thick) > 0.3);
+    }
+
+    #[test]
+    fn coplanar_points_are_refused() {
+        let cfg = cfg();
+        let thin = synthetic_points(5, 0.003, 1.0);
+        let err = dlt_then_restricted_fit(&cfg, &thin).err().unwrap();
+        assert!(err.msg.contains("one plane"), "{err}");
+        assert_eq!(err.cam_name.as_deref(), Some("synthetic"));
+        // Slightly thicker than the threshold still calibrates well.
+        let ok = synthetic_points(5, 0.03, 1.0);
+        let sln = dlt_then_restricted_fit(&cfg, &ok).unwrap();
+        assert!(compute_mean_reproj_dist(&sln.final_cam, &ok) < 0.5);
     }
 
     #[test]

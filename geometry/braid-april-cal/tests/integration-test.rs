@@ -170,7 +170,7 @@ fn solve_pnp_with_prior_intrinsics() -> anyhow::Result<()> {
     let cams_bufs = vec![include_bytes!("data-single-cam/all.csv").to_vec()];
 
     let mut cam_name = None;
-    let per_camera_2d = cams_bufs
+    let per_camera_2d: std::collections::BTreeMap<_, _> = cams_bufs
         .into_iter()
         .map(|buf| {
             let detections = parse_csv::<AprilTagCoords2D>("camera-detections.csv".into(), &buf);
@@ -199,6 +199,15 @@ fn solve_pnp_with_prior_intrinsics() -> anyhow::Result<()> {
     named_intrinsics.name = cam_name.clone();
 
     all_intrinsics.insert(cam_name.clone(), named_intrinsics);
+
+    // These tags are all at z = 0. Without intrinsics, that is refused.
+    let without_intrinsics = CalData {
+        fiducial_3d_coords: fiducial_3d_coords.clone(),
+        per_camera_2d: per_camera_2d.clone(),
+        known_good_intrinsics: None,
+    };
+    let err = run_sqpnp_or_dlt(&without_intrinsics).err().unwrap();
+    assert!(err.msg.contains("one plane"), "{err}");
 
     let src_data = CalData {
         fiducial_3d_coords,
