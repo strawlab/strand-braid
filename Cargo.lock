@@ -513,37 +513,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "argmin"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7ab7ca97779074715a402e5e8045fae27e7191acaec9b4c5653276316e9e404"
-dependencies = [
- "anyhow",
- "argmin-math",
- "getrandom 0.3.4",
- "num-traits",
- "paste",
- "rand_xoshiro",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "argmin-math"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba6958a87117ff5e1d0d7716856a4303752518012ec4a67a68446b6631a1a54d"
-dependencies = [
- "anyhow",
- "cfg-if 1.0.5",
- "num-complex",
- "num-integer",
- "num-traits",
- "rand 0.9.5",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "array-init"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1530,13 +1499,14 @@ version = "0.1.0"
 dependencies = [
  "ads-webasm",
  "anyhow",
+ "approx",
  "apriltag-detection-writer",
- "argmin",
- "argmin-math",
  "braid-apriltag-types",
  "braid-mvg",
+ "bundle-adj",
  "cam-geom",
  "dlt",
+ "download-verify",
  "flydra-mvg",
  "glam 0.30.10",
  "nalgebra 0.35.0",
@@ -1546,6 +1516,7 @@ dependencies = [
  "sqpnp",
  "strand-yaml",
  "tracing",
+ "zip",
 ]
 
 [[package]]
@@ -11292,15 +11263,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "caa0f4137e1c0a72f4c651489402276c8e8e1cf081f3b0ba156d2cbeef09e86a"
 dependencies = [
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "rand_xoshiro"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f703f4665700daf5512dcca5f43afa6af89f09db47fb56be587f80636bda2d41"
-dependencies = [
- "rand_core 0.9.5",
 ]
 
 [[package]]
