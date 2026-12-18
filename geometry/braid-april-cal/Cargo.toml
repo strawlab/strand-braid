@@ -26,4 +26,7 @@ strand-yaml.workspace = true
 [dev-dependencies]
 anyhow.workspace = true
 approx.workspace = true
+zip.workspace = true
+
 ads-webasm = { workspace = true, features = ["csv-widget"] }
+download-verify.workspace = true

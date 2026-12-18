@@ -7,6 +7,8 @@ use braid_apriltag_types::AprilTagCoords2D;
 
 use opencv_ros_camera::NamedIntrinsicParameters;
 
+mod common;
+
 fn gen_cal() -> CalibrationResult {
     let fiducial_3d_coords_buf = include_bytes!("apriltags_coordinates.csv");
     let fiducial_3d_coords =
@@ -67,32 +69,7 @@ fn gen_cal() -> CalibrationResult {
 #[test]
 fn test_reconstruction() {
     let cal_result = gen_cal();
-
-    let mut by_id: std::collections::BTreeMap<i32, Vec<_>> = Default::default();
-    for (cam_name, points) in cal_result.points.iter() {
-        for pt in points {
-            by_id.entry(pt.id).or_default().push((cam_name, pt));
-        }
-    }
-
-    let mut dists = Vec::new();
-    for obs in by_id.values().filter(|obs| obs.len() >= 2) {
-        let undistorted: Vec<_> = obs
-            .iter()
-            .map(|(cam_name, pt)| {
-                let cam = cal_result.cam_system.cam_by_name(cam_name).unwrap();
-                let distorted = cam_geom::Pixels::new(
-                    nalgebra::Vector2::new(pt.image_point[0], pt.image_point[1]).transpose(),
-                );
-                let undistorted: braid_mvg::UndistortedPixel<f64> =
-                    cam.intrinsics().undistort(&distorted).into();
-                (cam_name.to_string(), undistorted)
-            })
-            .collect();
-        let found = cal_result.cam_system.find3d(&undistorted).unwrap();
-        let expected = nalgebra::Point3::from_slice(&obs[0].1.object_point);
-        dists.push(nalgebra::distance(&found.coords, &expected));
-    }
+    let dists = common::reconstruction_errors(&cal_result);
 
     assert!(dists.len() > 10);
     let mean = dists.iter().sum::<f64>() / dists.len() as f64;
