@@ -58,11 +58,11 @@ fn get_test_intrinsics() -> Vec<(String, RosOpenCvIntrinsics<f64>)> {
     for (name, dist) in &[
         (
             "linear",
-            Distortion::from_opencv_vec(Vector5::new(0.0, 0.0, 0.0, 0.0, 0.0)),
+            Distortion::plumb_bob(Vector5::new(0.0, 0.0, 0.0, 0.0, 0.0)),
         ),
         (
             "d1",
-            Distortion::from_opencv_vec(Vector5::new(0.1001, 0.2002, 0.3003, 0.4004, 0.5005)),
+            Distortion::plumb_bob(Vector5::new(0.1001, 0.2002, 0.3003, 0.4004, 0.5005)),
         ),
     ] {
         for skew in &[0, 10] {
@@ -71,7 +71,7 @@ fn get_test_intrinsics() -> Vec<(String, RosOpenCvIntrinsics<f64>)> {
             let cx = 320.0;
             let cy = 240.0;
 
-            let cam = RosOpenCvIntrinsics::from_params_with_distortion(
+            let cam = RosOpenCvIntrinsics::from_params_with_skew_and_distortion(
                 fx,
                 *skew as f64,
                 fy,

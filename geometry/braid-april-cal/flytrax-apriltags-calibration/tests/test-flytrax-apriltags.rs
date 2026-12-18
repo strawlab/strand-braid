@@ -35,9 +35,7 @@ fn test_flytrax_apriltags() -> Result<()> {
         .with_context(|| format!("With file {fname} from {URL_BASE}/{fname}"))?;
     }
 
-    let intrinsics_buf = std::fs::read_to_string(INTRINSICS)?;
-
-    let intrinsics: opencv_ros_camera::RosCameraInfo<f64> = strand_yaml::from_str(&intrinsics_buf)?;
+    let intrinsics = opencv_ros_camera::from_ros_yaml(std::fs::File::open(INTRINSICS)?)?;
 
     let args = ComputeExtrinsicsArgs {
         image_filename: IMAGE.into(),

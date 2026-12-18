@@ -123,23 +123,13 @@ pub struct RadFile {
     distortion: Vec<f64>,
 }
 impl RadFile {
-    pub fn new(cam_info: &opencv_ros_camera::RosCameraInfo<f64>) -> Result<Self> {
-        let k = cam_info.camera_matrix.data.clone();
-        if k.len() != 9 {
-            eyre::bail!("expected exactly 9 values in camera matrix");
+    pub fn new(intrinsics: &opencv_ros_camera::RosOpenCvIntrinsics<f64>) -> Result<Self> {
+        let k = intrinsics.k().transpose().as_slice().to_vec();
+        let coefficients = intrinsics.distortion().coefficients();
+        if coefficients[4..].iter().any(|val| *val != 0.0) {
+            eyre::bail!("found non-zero high order distortion term which cannot be represented");
         }
-        let distortion = cam_info.distortion_coefficients.data.clone();
-        if distortion.len() > 4 {
-            for val in &distortion[4..] {
-                if *val != 0.0 {
-                    eyre::bail!(
-                        "found non-zero high order distortion term which cannot be represented"
-                    );
-                }
-            }
-        }
-        let distortion = distortion[..4].to_vec();
-        assert_eq!(distortion.len(), 4);
+        let distortion = coefficients[..4].to_vec();
         Ok(Self { k, distortion })
     }
     fn save<P: AsRef<Path>>(&self, p: P) -> Result<()> {

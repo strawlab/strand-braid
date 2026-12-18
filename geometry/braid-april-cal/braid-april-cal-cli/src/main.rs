@@ -6,7 +6,7 @@ use camino::Utf8PathBuf;
 use clap::Parser;
 use eyre::Context;
 use nalgebra::Point2;
-use opencv_ros_camera::{NamedIntrinsicParameters, RosCameraInfo};
+use opencv_ros_camera::NamedIntrinsicParameters;
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::Write,
@@ -285,8 +285,10 @@ fn perform_calibration(cli: Cli) -> eyre::Result<()> {
             let intrinsics_yaml = std::fs::read(&intrinsics_yaml_fname).with_context(|| {
                 format!("When opening intrinsics_yaml_fname \"{intrinsics_yaml_fname}\"")
             })?;
-            let intrinsics: RosCameraInfo<f64> = strand_yaml::from_slice(&intrinsics_yaml)?;
-            let named_intrinsics: NamedIntrinsicParameters<f64> = intrinsics.try_into().unwrap();
+            let named_intrinsics: NamedIntrinsicParameters<f64> =
+                opencv_ros_camera::from_ros_yaml(&intrinsics_yaml[..]).with_context(|| {
+                    format!("When parsing intrinsics_yaml_fname \"{intrinsics_yaml_fname}\"")
+                })?;
 
             cam_dims.push((named_intrinsics.width, named_intrinsics.height));
 
@@ -734,7 +736,7 @@ fn show_cams(
         let rot = cam.extrinsics().pose().rotation.scaled_axis();
         let (rx, ry, rz) = (rot.x, rot.y, rot.z);
         let i = cam.intrinsics();
-        let d = &i.distortion;
+        let d = i.distortion();
         let k1 = d.radial1();
         let k2 = d.radial2();
         let p1 = d.tangential1();

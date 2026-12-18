@@ -24,7 +24,6 @@ env-tracing-logger.workspace = true
 convert-image.workspace = true
 frame-source = { workspace = true, features = ["openh264"] }
 pending-file.workspace = true
-strand-yaml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

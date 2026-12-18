@@ -92,26 +92,25 @@ pub(crate) fn braidz_mcsc_octave(opt: Cli) -> Result<Utf8PathBuf> {
         for row in cam_info_rows.iter() {
             let cam_id = row.cam_id.as_str();
             let yaml_intrinsics_fname = checkerboard_cal_dir.join(format!("{cam_id}.yaml"));
-            let yaml_buf = std::fs::read_to_string(&yaml_intrinsics_fname)
+            let yaml_file = std::fs::File::open(&yaml_intrinsics_fname)
                 .with_context(|| format!("while reading {yaml_intrinsics_fname}"))?;
+            let named: opencv_ros_camera::NamedIntrinsicParameters<f64> =
+                opencv_ros_camera::from_ros_yaml(yaml_file)
+                    .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
 
-            let cam_info: opencv_ros_camera::RosCameraInfo<f64> = strand_yaml::from_str(&yaml_buf)
-                .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
-
-            radfiles.push(RadFile::new(&cam_info)?);
+            radfiles.push(RadFile::new(&named.intrinsics)?);
 
             // Check that images have expected resolution.
             let im = &images[cam_id];
             let w: usize = im.width().try_into().unwrap();
             let h: usize = im.height().try_into().unwrap();
-            if cam_info.image_width != w {
+            if named.width != w {
                 eyre::bail!("PNG image resolution does not match YAML file.")
             }
-            if cam_info.image_height != h {
+            if named.height != h {
                 eyre::bail!("PNG image resolution does not match YAML file.")
             }
 
-            let named: opencv_ros_camera::NamedIntrinsicParameters<f64> = cam_info.try_into()?;
             checkerboard_intrinsics.push(named.intrinsics);
         }
 

@@ -728,7 +728,7 @@ fn cameras_to_js(cal: &braidz_types::CalibrationInfo) -> js_sys::Array {
         let up = extr.up().into_inner();
         let forward = extr.forward().into_inner();
         // Linear projection matrix; top-left holds the pinhole intrinsics.
-        let p = &cam.intrinsics().p;
+        let p = cam.intrinsics().p();
 
         let obj = js_sys::Object::new();
         let set = |key: &str, value: JsValue| {

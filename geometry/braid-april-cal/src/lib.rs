@@ -38,11 +38,11 @@ fn cam_with_params(
     orig: &braid_mvg::Camera<f64>,
     param: &[f64],
 ) -> Result<braid_mvg::Camera<f64>, MyError> {
-    let this_distortion = opencv_ros_camera::Distortion::from_opencv_vec(Vector5::new(
+    let this_distortion = opencv_ros_camera::Distortion::plumb_bob(Vector5::new(
         param[0], param[1], param[2], param[3], 0.0,
     ));
     let mut this_intrinsics = orig.intrinsics().clone();
-    this_intrinsics.distortion = this_distortion;
+    *this_intrinsics.distortion_mut() = this_distortion;
 
     let this_cam = braid_mvg::Camera::new(
         orig.width(),
@@ -292,6 +292,14 @@ fn dlt(
     } else {
         cam2
     };
+    if linear_cam.has_significant_skew() {
+        tracing::warn!(
+            "The camera matrix estimated by DLT has a relative skew (skew / fx) of {:.2e}. Real cameras \
+            have essentially no skew. Supply known-good intrinsics, e.g. from a \
+            checkerboard calibration, to fit the camera without skew.",
+            linear_cam.relative_skew()
+        );
+    }
     Ok(linear_cam)
 }
 
@@ -482,7 +490,7 @@ pub fn run_sqpnp_or_dlt(src_data: &CalData) -> Result<CalibrationResult, MyError
                         known_good_intrinsics.intrinsics.fy(),
                         known_good_intrinsics.intrinsics.cx(),
                         known_good_intrinsics.intrinsics.cy(),
-                        known_good_intrinsics.intrinsics.distortion,
+                        known_good_intrinsics.intrinsics.distortion(),
                     );
                     return Err(MyError {
                         cam_name: Some(cam_name.clone()),

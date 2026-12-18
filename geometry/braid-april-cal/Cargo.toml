@@ -11,7 +11,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 nalgebra.workspace = true
 cam-geom.workspace = true
-opencv-ros-camera = { workspace = true, features = ["serde-serialize"] }
+opencv-ros-camera = { workspace = true, features = ["ros-yaml"] }
 dlt = { workspace = true, features = ["default", "serde-serialize"] }
 argmin = { version = "0.11.0", features = [
     "wasm-bindgen",

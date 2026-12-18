@@ -115,10 +115,24 @@ fn main() -> Result<()> {
     tracing::info!("Results saved to {}", result_dir);
 
     // Test that we can load the saved results.
-    flydra_mvg::read_mcsc_dir::<f64, _>(&result_dir, require_radfiles)
+    let saved = flydra_mvg::read_mcsc_dir::<f64, _>(&result_dir, require_radfiles)
         .with_context(|| format!("while reading calibration at {result_dir}"))?;
 
-    // Note that the saved results can have substantial skew.
+    // The saved results can have substantial skew, which real cameras do not.
+    for cam in &saved.cameras {
+        // Cameras that cannot be converted are only not checked.
+        let Ok((name, cam)) = flydra_mvg::from_flydra_with_limited_skew(cam, f64::INFINITY) else {
+            continue;
+        };
+        if cam.has_significant_skew() {
+            tracing::warn!(
+                "Camera {name} has a relative skew (skew / fx) of {:.2e}. Real cameras \
+                have essentially no skew. braidz-mcsc's bundle adjustment fits the \
+                cameras without skew.",
+                cam.relative_skew()
+            );
+        }
+    }
 
     tracing::info!(
         "Calibration complete. {} cameras, {} inliers, {} 3D points",

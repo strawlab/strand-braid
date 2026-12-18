@@ -12,7 +12,7 @@ use na::{DefaultAllocator, RealField, allocator::Allocator};
 use nalgebra as na;
 use num_traits::{One, Zero};
 
-use opencv_ros_camera::UndistortedPixels;
+use opencv_ros_camera::{DistortionModel, UndistortedPixels};
 
 use crate::pymvg_support::PymvgCamera;
 use crate::{
@@ -157,7 +157,7 @@ impl<R: RealField + Copy> Camera<R> {
         let intrinsics = inner.intrinsics();
         let extrinsics = inner.extrinsics();
         let m = {
-            let p33 = intrinsics.p.fixed_view::<3, 3>(0, 0);
+            let p33 = intrinsics.p().fixed_view::<3, 3>(0, 0);
             p33 * extrinsics.matrix()
         };
 
@@ -198,6 +198,10 @@ impl<R: RealField + Copy> Camera<R> {
     /// # Returns
     ///
     /// A new [`Camera`] instance with no distortion, or [`MvgError`] if decomposition fails.
+    ///
+    /// The skew found by the decomposition is kept. A projection matrix
+    /// estimated with all its degrees of freedom, e.g. by DLT, has some skew;
+    /// see [`Self::relative_skew`].
     ///
     /// # Errors
     ///
@@ -246,8 +250,9 @@ impl<R: RealField + Copy> Camera<R> {
         let cx = k[(0, 2)];
         let cy = k[(1, 2)];
 
-        let intrinsics =
-            RosOpenCvIntrinsics::from_params_with_distortion(fx, skew, fy, cx, cy, distortion);
+        let intrinsics = RosOpenCvIntrinsics::from_params_with_skew_and_distortion(
+            fx, skew, fy, cx, cy, distortion,
+        );
         let camcenter = pmat2cam_center(pmat);
         let extrinsics = ExtrinsicParameters::from_rotation_and_camcenter(rquat, camcenter);
 
@@ -256,7 +261,7 @@ impl<R: RealField + Copy> Camera<R> {
 
     /// convert, if possible, into a 3x4 matrix
     pub fn as_pmat(&self) -> Option<&OMatrix<R, U3, U4>> {
-        let d = &self.intrinsics().distortion;
+        let d = &self.intrinsics().distortion();
         if d.is_linear() {
             Some(&self.cache.m)
         } else {
@@ -299,11 +304,11 @@ impl<R: RealField + Copy> Camera<R> {
     pub fn linearize_to_cam_geom(
         &self,
     ) -> cam_geom::Camera<R, cam_geom::IntrinsicParametersPerspective<R>> {
-        let fx = self.intrinsics().k[(0, 0)];
-        let skew = self.intrinsics().k[(0, 1)];
-        let fy = self.intrinsics().k[(1, 1)];
-        let cx = self.intrinsics().k[(0, 2)];
-        let cy = self.intrinsics().k[(1, 2)];
+        let fx = self.intrinsics().k()[(0, 0)];
+        let skew = self.intrinsics().k()[(0, 1)];
+        let fy = self.intrinsics().k()[(1, 1)];
+        let cx = self.intrinsics().k()[(0, 2)];
+        let cy = self.intrinsics().k()[(1, 2)];
 
         let intrinsics =
             cam_geom::IntrinsicParametersPerspective::from(cam_geom::PerspectiveParams {
@@ -379,7 +384,7 @@ impl<R: RealField + Copy> Camera<R> {
             self.width,
             self.height,
             &aligned_pmat,
-            self.intrinsics().distortion.clone(),
+            self.intrinsics().distortion().clone(),
         )
     }
 
@@ -389,7 +394,7 @@ impl<R: RealField + Copy> Camera<R> {
     /// projection results in a vector in the opposite direction.)
     pub fn flip(&self) -> Option<Camera<R>> {
         use crate::intrinsics::{MirrorAxis::LeftRight, mirror};
-        if !self.intrinsics().rect.is_identity(na::convert(1.0e-7)) {
+        if !self.intrinsics().rect().is_identity(na::convert(1.0e-7)) {
             return None;
         }
 
@@ -403,21 +408,44 @@ impl<R: RealField + Copy> Camera<R> {
         let up2 = -up;
 
         let extrinsics2 = crate::ExtrinsicParameters::from_view(&cc.coords, &la2, &up2);
-        let mut intinsics2 = mirror(self.intrinsics(), LeftRight)?;
-
-        intinsics2.p[(0, 1)] = -intinsics2.p[(0, 1)];
-        intinsics2.k[(0, 1)] = -intinsics2.k[(0, 1)];
-
-        let mut d = intinsics2.distortion.clone();
+        // Turning the camera around negates its x and z axes. Mirroring
+        // negates fx and skew; skew must keep its sign, so negate it back.
+        // The distortion acts on normalized coordinates whose x is negated,
+        // which flips the sign of the second tangential coefficient.
+        let (mut p, mut k, mut d, rect) = mirror(self.intrinsics(), LeftRight)?.into_components();
+        p[(0, 1)] = -p[(0, 1)];
+        k[(0, 1)] = -k[(0, 1)];
         *d.tangential2_mut() = -d.tangential2();
+        let intrinsics2 = RosOpenCvIntrinsics::from_components(p, k, d, rect).ok()?;
 
-        Some(Camera::new(self.width(), self.height(), extrinsics2, intinsics2).unwrap())
+        Some(Camera::new(self.width(), self.height(), extrinsics2, intrinsics2).unwrap())
     }
 
     /// Get the camera's intrinsic parameters.
     #[inline]
     pub fn intrinsics(&self) -> &RosOpenCvIntrinsics<R> {
         self.inner.intrinsics()
+    }
+
+    /// The skew relative to the horizontal focal length, `skew / fx`.
+    ///
+    /// Real cameras have essentially no skew: it would need sensor rows and
+    /// columns that are not perpendicular. (Anamorphic lenses change only
+    /// the aspect ratio, `fx != fy`.) The distortion models of
+    /// `opencv_ros_camera` have no skew and handle it only approximately, so
+    /// calibration should constrain skew to zero. Skew mostly arises from
+    /// estimating it freely, e.g. by DLT or MultiCamSelfCal, where it absorbs
+    /// noise. See [`Self::has_significant_skew`].
+    pub fn relative_skew(&self) -> R {
+        let i = self.intrinsics();
+        i.skew() / i.fx()
+    }
+
+    /// Whether [`Self::relative_skew`] exceeds
+    /// [`SIGNIFICANT_RELATIVE_SKEW`](crate::SIGNIFICANT_RELATIVE_SKEW),
+    /// suggesting that the calibration did not constrain skew to zero.
+    pub fn has_significant_skew(&self) -> bool {
+        self.relative_skew().abs() > na::convert(crate::SIGNIFICANT_RELATIVE_SKEW)
     }
 
     /// Get the camera's extrinsic parameters.
@@ -439,6 +467,11 @@ impl<R: RealField + Copy> Camera<R> {
     ///
     /// A [`PymvgCamera`] struct containing the camera parameters in PyMVG format
     ///
+    /// # Errors
+    ///
+    /// [`MvgError::UnknownDistortionModel`] if the distortion is not the
+    /// plumb bob model, which is the only one the PyMVG format holds.
+    ///
     /// # Example
     ///
     /// ```rust
@@ -447,11 +480,14 @@ impl<R: RealField + Copy> Camera<R> {
     /// let camera = Camera::new(640, 480,
     ///     extrinsics::make_default_extrinsics::<f64>(),
     ///     make_default_intrinsics::<f64>())?;
-    /// let pymvg_camera = camera.to_pymvg("camera1");
+    /// let pymvg_camera = camera.to_pymvg("camera1")?;
     /// # Ok::<(), braid_mvg::MvgError>(())
     /// ```
-    pub fn to_pymvg(&self, name: &str) -> PymvgCamera<R> {
-        let d = &self.intrinsics().distortion;
+    pub fn to_pymvg(&self, name: &str) -> Result<PymvgCamera<R>> {
+        let d = self.intrinsics().distortion();
+        if d.model() != DistortionModel::PlumbBob {
+            return Err(MvgError::UnknownDistortionModel);
+        }
         let dvec = Vector5::new(
             d.radial1(),
             d.radial2(),
@@ -459,17 +495,17 @@ impl<R: RealField + Copy> Camera<R> {
             d.tangential2(),
             d.radial3(),
         );
-        PymvgCamera {
+        Ok(PymvgCamera {
             name: name.to_string(),
             width: self.width,
             height: self.height,
-            P: self.intrinsics().p,
-            K: self.intrinsics().k,
+            P: *self.intrinsics().p(),
+            K: *self.intrinsics().k(),
             D: dvec,
-            R: self.intrinsics().rect,
+            R: *self.intrinsics().rect(),
             Q: *self.extrinsics().rotation().matrix(),
             translation: *self.extrinsics().translation(),
-        }
+        })
     }
 
     pub(crate) fn from_pymvg(cam: &PymvgCamera<R>) -> Result<(String, Self)> {
@@ -477,7 +513,7 @@ impl<R: RealField + Copy> Camera<R> {
 
         let rquat = right_handed_rotation_quat_new(&cam.Q)?;
         let extrinsics = crate::extrinsics::from_rquat_translation(rquat, cam.translation);
-        let distortion = Distortion::from_opencv_vec(cam.D);
+        let distortion = Distortion::plumb_bob(cam.D);
         let intrinsics = RosOpenCvIntrinsics::from_components(cam.P, cam.K, distortion, cam.R)?;
         let cam = Self::new(cam.width, cam.height, extrinsics, intrinsics)?;
         Ok((name, cam))
@@ -539,9 +575,10 @@ impl<R: RealField + Copy> Camera<R> {
     /// ```
     pub fn project_3d_to_distorted_pixel(&self, pt3d: &PointWorldFrame<R>) -> DistortedPixel<R> {
         let undistorted = self.project_3d_to_pixel(pt3d);
-        let ud = UndistortedPixels {
-            data: OMatrix::<R, U1, U2>::new(undistorted.coords[0], undistorted.coords[1]),
-        };
+        let ud = UndistortedPixels::new(OMatrix::<R, U1, U2>::new(
+            undistorted.coords[0],
+            undistorted.coords[1],
+        ));
         self.intrinsics().distort(&ud).into()
     }
 
@@ -1007,6 +1044,19 @@ mod tests {
     }
 
     #[test]
+    fn test_significant_skew() {
+        for (name, cam) in crate::tests::get_test_cameras().iter() {
+            if name.contains("_skew") {
+                assert_eq!(
+                    cam.has_significant_skew(),
+                    name.contains("_skew10"),
+                    "{name}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_to_from_pmat() {
         for (name, cam1) in crate::tests::get_test_cameras().iter() {
             println!("\n\n\ntesting camera {name}");
@@ -1032,6 +1082,36 @@ mod tests {
                 panic!("results not similar for cam {name}");
             }
         }
+    }
+
+    #[test]
+    fn test_flipped_camera_with_distortion_and_skew() {
+        // `get_test_cameras()` returns only a linear camera without skew.
+        let extrinsics = crate::extrinsics::make_default_extrinsics();
+        for (name, intrinsics) in crate::tests::get_test_intrinsics() {
+            let cam1 = crate::Camera::new(640, 480, extrinsics.clone(), intrinsics).unwrap();
+            let cam2 = cam1.flip().expect("flip cam");
+            assert!(is_similar(&cam1, &cam2), "results not similar for {name}");
+        }
+    }
+
+    #[test]
+    fn test_pymvg_rejects_rational_polynomial() {
+        use opencv_ros_camera::{Distortion, DistortionModel, RosOpenCvIntrinsics};
+        let distortion = Distortion::new(
+            DistortionModel::RationalPolynomial,
+            &[0.1, 0.01, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0],
+        )
+        .unwrap();
+        let intrinsics = RosOpenCvIntrinsics::from_params_with_distortion(
+            100.0, 100.0, 320.0, 240.0, distortion,
+        );
+        let extrinsics = crate::extrinsics::make_default_extrinsics();
+        let cam = crate::Camera::new(640, 480, extrinsics, intrinsics).unwrap();
+        assert!(matches!(
+            cam.to_pymvg("cam1"),
+            Err(crate::MvgError::UnknownDistortionModel)
+        ));
     }
 
     #[test]

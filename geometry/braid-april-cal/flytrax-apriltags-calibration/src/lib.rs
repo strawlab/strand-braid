@@ -144,7 +144,7 @@ pub struct ComputeExtrinsicsArgs {
     pub apriltags_3d_fiducial_coords: camino::Utf8PathBuf,
 
     /// camera intrinsics.
-    pub intrinsics: opencv_ros_camera::RosCameraInfo<f64>,
+    pub intrinsics: NamedIntrinsicParameters<f64>,
 
     /// JPEG image with april tags which will be detected.
     ///
@@ -208,8 +208,7 @@ pub fn compute_extrinsics(cli: &ComputeExtrinsicsArgs) -> anyhow::Result<SingleC
     let camera_name = flytrax_header.camera.model;
 
     let named_intrinsics = {
-        let mut named_intrinsics: NamedIntrinsicParameters<f64> =
-            cli.intrinsics.clone().try_into().unwrap();
+        let mut named_intrinsics = cli.intrinsics.clone();
         let orig_name = named_intrinsics.name.clone();
         if named_intrinsics.name != camera_name {
             // Ensure calibration is really for this camera.

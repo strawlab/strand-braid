@@ -19,7 +19,7 @@ eyre.workspace = true
 image.workspace = true
 camino.workspace = true
 glob.workspace = true
-opencv-ros-camera = { workspace = true, features = ["serde-serialize"] }
+opencv-ros-camera = { workspace = true, features = ["ros-yaml"] }
 
 braid-apriltag-types.workspace = true
 strand-datetime-conversion.workspace = true

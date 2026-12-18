@@ -242,36 +242,30 @@ pub(crate) fn braidz_mcsc(
         for row in cam_info_rows.iter() {
             let cam_id = row.cam_id.as_str();
             let yaml_intrinsics_fname = checkerboard_cal_dir.join(format!("{cam_id}.yaml"));
-            let yaml_buf = std::fs::read_to_string(&yaml_intrinsics_fname)
+            let yaml_file = std::fs::File::open(&yaml_intrinsics_fname)
                 .with_context(|| format!("while reading {yaml_intrinsics_fname}"))?;
+            let named: opencv_ros_camera::NamedIntrinsicParameters<f64> =
+                opencv_ros_camera::from_ros_yaml(yaml_file)
+                    .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
 
-            let cam_info: opencv_ros_camera::RosCameraInfo<f64> = strand_yaml::from_str(&yaml_buf)
-                .with_context(|| format!("while parsing {yaml_intrinsics_fname}"))?;
-
-            let k = &cam_info.camera_matrix.data;
-            let k_mat =
-                nalgebra::Matrix3::new(k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8]);
-            let d = &cam_info.distortion_coefficients.data;
-            let kc = [
-                d[0],
-                d[1],
-                d.get(2).copied().unwrap_or(0.0),
-                d.get(3).copied().unwrap_or(0.0),
-            ];
+            // MultiCamSelfCal takes four distortion coefficients (k1, k2,
+            // p1, p2); higher order terms are left out.
+            let k_mat = *named.intrinsics.k();
+            let d = named.intrinsics.distortion();
+            let kc = [d.radial1(), d.radial2(), d.tangential1(), d.tangential2()];
             intrinsics.push(Some((k_mat, kc)));
 
             // Check that images have expected resolution.
             let im = &images[cam_id];
             let w: usize = im.width().try_into().unwrap();
             let h: usize = im.height().try_into().unwrap();
-            if cam_info.image_width != w {
+            if named.width != w {
                 eyre::bail!("PNG image resolution does not match YAML file.")
             }
-            if cam_info.image_height != h {
+            if named.height != h {
                 eyre::bail!("PNG image resolution does not match YAML file.")
             }
 
-            let named: opencv_ros_camera::NamedIntrinsicParameters<f64> = cam_info.try_into()?;
             checkerboard_intrinsics.push(named.intrinsics);
         }
         (intrinsics, Some(checkerboard_intrinsics))
@@ -591,14 +585,11 @@ pub(crate) fn braidz_mcsc(
                         let intrin_mcsc = cam.intrinsics();
                         // Average fx and fy to compute focal length "f".
                         let f = (intrin_mcsc.fx() + intrin_mcsc.fy()) / 2.0;
-                        let skew = 0.0;
                         let cx = intrin_mcsc.cx();
                         let cy = intrin_mcsc.cy();
-                        let distortion = intrin_mcsc.distortion.clone();
+                        let distortion = intrin_mcsc.distortion().clone();
 
-                        RosOpenCvIntrinsics::from_params_with_distortion(
-                            f, skew, f, cx, cy, distortion,
-                        )
+                        RosOpenCvIntrinsics::from_params_with_distortion(f, f, cx, cy, distortion)
                     }
                 };
                 let cam_fixed = cam_geom::Camera::new(intrin, extrin);
@@ -697,6 +688,17 @@ pub(crate) fn braidz_mcsc(
         (mcsc_system, mcsc_result.mean_reproj_distance)
     };
 
+    for (name, cam) in multi_cam_system.system().cams_by_name() {
+        if cam.has_significant_skew() {
+            tracing::warn!(
+                "Camera {name} has a relative skew (skew / fx) of {:.2e}. Real cameras \
+                have essentially no skew; it comes from MCSC. Bundle adjustment (on \
+                unless --no-bundle-adjustment is given) fits the cameras without skew.",
+                cam.relative_skew()
+            );
+        }
+    }
+
     let xml_out_name = Utf8PathBuf::from(format!("{}-unaligned.xml", input_base_name));
     // Written beside its destination and moved there once complete, replacing
     // the result of an earlier run only at that point.
@@ -757,11 +759,11 @@ fn print_reproj_and_params(
             fy = cam.intrinsics().fy(),
             cx = cam.intrinsics().cx(),
             cy = cam.intrinsics().cy(),
-            k1 = cam.intrinsics().distortion.opencv_vec()[0],
-            k2 = cam.intrinsics().distortion.opencv_vec()[1],
-            p1 = cam.intrinsics().distortion.opencv_vec()[2],
-            p2 = cam.intrinsics().distortion.opencv_vec()[3],
-            k3 = cam.intrinsics().distortion.opencv_vec()[4],
+            k1 = cam.intrinsics().distortion().radial1(),
+            k2 = cam.intrinsics().distortion().radial2(),
+            p1 = cam.intrinsics().distortion().tangential1(),
+            p2 = cam.intrinsics().distortion().tangential2(),
+            k3 = cam.intrinsics().distortion().radial3(),
         );
     }
     Ok(())

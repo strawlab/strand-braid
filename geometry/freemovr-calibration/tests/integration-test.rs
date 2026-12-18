@@ -16,7 +16,7 @@ fn integration_checkerboards() {
     )
     .unwrap();
 
-    let p = &display_cam.p;
+    let p = display_cam.p();
     let fx = p[(0, 0)];
     let fy = p[(1, 1)];
     let cx = p[(0, 2)];
@@ -26,7 +26,7 @@ fn integration_checkerboards() {
     approx::assert_relative_eq!(cx, 523.2, epsilon = 1e-0);
     approx::assert_relative_eq!(cy, 888.4, epsilon = 1e-0);
 
-    let d = &display_cam.distortion;
+    let d = display_cam.distortion();
     approx::assert_relative_eq!(d.radial1(), -0.05988580518773874, epsilon = 1e-3);
     approx::assert_relative_eq!(d.radial2(), 0.005990801529784802, epsilon = 1e-3);
     approx::assert_relative_eq!(d.tangential1(), -0.002057300001454975, epsilon = 1e-3);

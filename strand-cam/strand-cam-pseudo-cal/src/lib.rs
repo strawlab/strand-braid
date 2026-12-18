@@ -52,7 +52,7 @@ impl PseudoCameraCalibrationData {
         let f: MyFloat = na::convert(f);
         let cx: MyFloat = na::convert(self.image_circle.center_x);
         let cy: MyFloat = na::convert(self.image_circle.center_y);
-        let intrinsics = opencv_ros_camera::RosOpenCvIntrinsics::from_params(f, 0.0, f, cx, cy);
+        let intrinsics = opencv_ros_camera::RosOpenCvIntrinsics::from_params(f, f, cx, cy);
 
         braid_mvg::Camera::new(
             self.width as usize,

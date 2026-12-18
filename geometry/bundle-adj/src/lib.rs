@@ -260,6 +260,11 @@ impl<F: na::RealField + Float> BundleAdjuster<F> {
             for (cami, cam) in cams0.iter().enumerate() {
                 let i = cam.intrinsics();
                 let cam_name = &cam_names[cami];
+                if i.distortion().model() != opencv_ros_camera::DistortionModel::PlumbBob {
+                    return Err(Error::InconsistentData(
+                        "bundle adjustment supports only the plumb_bob distortion model",
+                    ));
+                }
                 if model_type != CameraModelType::ExtrinsicsOnly && i.fx() != i.fy() {
                     tracing::warn!(
                         "Camera {cam_name} has fx != fy ({} != {}), but model requires fx == fy. Using fx for both.",
@@ -475,7 +480,7 @@ impl<F: na::RealField + Float> levenberg_marquardt_sparse::LeastSquaresProblem<F
                 if i.skew().to_f64().unwrap().abs() > 1e-15 {
                     tracing::warn!("Camera has skew, but rerun cameras do not support skew");
                 }
-                if !i.distortion.is_linear() && !self.rerun.did_show_rerun_warning {
+                if !i.distortion().is_linear() && !self.rerun.did_show_rerun_warning {
                     tracing::warn!(
                         "Showing distorted 2D data in rerun but rerun cannot transform 3D data to distorted 2D coordinates. See https://github.com/rerun-io/rerun/issues/2499"
                     );
@@ -672,7 +677,7 @@ impl<F: na::RealField + Float> BundleAdjuster<F> {
         let fy = i.fy();
         let _cx = i.cx();
         let _cy = i.cy();
-        let d = i.distortion.opencv_vec().as_slice();
+        let d = i.distortion().coefficients();
         let [k1, k2, p1, p2, k3] = [d[0], d[1], d[2], d[3], d[4]];
 
         let e = cam.extrinsics();
@@ -718,7 +723,7 @@ impl<F: na::RealField + Float> BundleAdjuster<F> {
         let f = i.fx(); // we checked in the constructor that fx == fy
         let _cx = i.cx();
         let _cy = i.cy();
-        let d = i.distortion.opencv_vec().as_slice();
+        let d = i.distortion().coefficients();
         let [k1, k2, p1, p2, k3] = [d[0], d[1], d[2], d[3], d[4]];
 
         let e = cam.extrinsics();

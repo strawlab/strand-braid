@@ -231,7 +231,7 @@ nokhwa = { version = "0.10.9", default-features = false }
 num-iter = "0.1.43"
 num-traits = "0.2.19"
 obj = "0.10.2"
-opencv-ros-camera = { version = "0.17", features = ["serde-serialize"] }
+opencv-ros-camera = { version = "0.18.0", features = ["ros-yaml"] }
 openh264 = "0.9.8"
 ordered-float = { version = "4.6", features = ["serde"] }
 parry2d-f64 = "0.30"

@@ -58,13 +58,12 @@ pub fn save_yaml<P: AsRef<std::path::Path>>(
     let intrinsics = convert_to_cam_geom::<f64>(raw_opencv_cal);
 
     // Convert from braid_mvg to ROS format.
-    let ci: opencv_ros_camera::RosCameraInfo<_> = opencv_ros_camera::NamedIntrinsicParameters {
+    let named = opencv_ros_camera::NamedIntrinsicParameters::new(
+        raw_cam_name,
+        raw_opencv_cal.image_width as usize,
+        raw_opencv_cal.image_height as usize,
         intrinsics,
-        width: raw_opencv_cal.image_width as usize,
-        height: raw_opencv_cal.image_height as usize,
-        name: raw_cam_name.into(),
-    }
-    .into();
+    );
 
     let mut f = std::fs::File::create(&cam_info_file_stamped)?;
     std::io::Write::write_all(
@@ -78,7 +77,7 @@ pub fn save_yaml<P: AsRef<std::path::Path>>(
         )
         .as_bytes(),
     )?;
-    strand_yaml::to_io_writer(&mut f, &ci)?;
+    opencv_ros_camera::to_ros_yaml(&mut f, &named)?;
     Ok(())
 }
 
@@ -132,9 +131,11 @@ pub fn convert_to_cam_geom<R: RealField>(
         nalgebra::convert(opencv_results.distortion_coeffs[3]),
         nalgebra::convert(opencv_results.distortion_coeffs[4]),
     );
-    let dist = opencv_ros_camera::Distortion::from_opencv_vec(dist);
+    let dist = opencv_ros_camera::Distortion::plumb_bob(dist);
 
-    opencv_ros_camera::RosOpenCvIntrinsics::from_params_with_distortion(fx, skew, fy, cx, cy, dist)
+    opencv_ros_camera::RosOpenCvIntrinsics::from_params_with_skew_and_distortion(
+        fx, skew, fy, cx, cy, dist,
+    )
 }
 
 /// Given some checkerboard corner locations, compute intrinsics
