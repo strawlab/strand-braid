@@ -7,14 +7,13 @@ use opencv_ros_camera::NamedIntrinsicParameters;
 use serde::{Deserialize, Serialize};
 
 use nalgebra::{
-    RealField, Vector5,
+    RealField,
     geometry::{Point2, Point3},
 };
 
-use argmin::core::{CostFunction, Error as ArgminError};
-
 use apriltag_detection_writer::AprilConfig;
 use braid_apriltag_types::AprilTagCoords2D;
+use bundle_adj::{BundleAdjuster, CameraModelType};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AprilTagCorrespondingPoint<R: RealField> {
@@ -31,42 +30,6 @@ impl<R: RealField> From<AprilTagCorrespondingPoint<R>> for dlt::CorrespondingPoi
             object_point: val.object_point,
             image_point: val.image_point,
         }
-    }
-}
-
-fn cam_with_params(
-    orig: &braid_mvg::Camera<f64>,
-    param: &[f64],
-) -> Result<braid_mvg::Camera<f64>, MyError> {
-    let this_distortion = opencv_ros_camera::Distortion::plumb_bob(Vector5::new(
-        param[0], param[1], param[2], param[3], 0.0,
-    ));
-    let mut this_intrinsics = orig.intrinsics().clone();
-    *this_intrinsics.distortion_mut() = this_distortion;
-
-    let this_cam = braid_mvg::Camera::new(
-        orig.width(),
-        orig.height(),
-        orig.extrinsics().clone(),
-        this_intrinsics,
-    )?;
-    Ok(this_cam)
-}
-
-struct CalibProblem<'a> {
-    linear_cam: braid_mvg::Camera<f64>,
-    points: &'a [AprilTagCorrespondingPoint<f64>],
-}
-
-impl<'a> CostFunction for CalibProblem<'a> {
-    type Param = Vec<f64>;
-    type Output = f64;
-
-    fn cost(&self, param: &Self::Param) -> Result<Self::Output, ArgminError> {
-        let this_cam = cam_with_params(&self.linear_cam, param).unwrap();
-        let mean_dist = compute_mean_reproj_dist(&this_cam, self.points);
-        Ok(mean_dist)
-        // Ok(self.my_cost(&p).unwrap())
     }
 }
 
@@ -292,14 +255,10 @@ fn dlt(
     } else {
         cam2
     };
-    if linear_cam.has_significant_skew() {
-        tracing::warn!(
-            "The camera matrix estimated by DLT has a relative skew (skew / fx) of {:.2e}. Real cameras \
-            have essentially no skew. Supply known-good intrinsics, e.g. from a \
-            checkerboard calibration, to fit the camera without skew.",
-            linear_cam.relative_skew()
-        );
-    }
+    tracing::debug!(
+        "DLT camera: relative skew (skew / fx) {:.2e}",
+        linear_cam.relative_skew()
+    );
     Ok(linear_cam)
 }
 
@@ -386,47 +345,110 @@ fn run_sqpnp<'a>(
     }
 }
 
-fn dlt_then_distortion<'a>(
+/// Minimum number of points to fit lens distortion after DLT.
+///
+/// The camera model with distortion ([CameraModelType::OpenCV4]) has 13
+/// parameters. Each point gives 2 residuals, so this asks for twice as many
+/// residuals as parameters. With fewer points, the camera is fitted without
+/// distortion.
+const MIN_POINTS_FOR_DISTORTION: usize = 13;
+
+/// Refine `cam` by restricted (zero-skew) camera estimation with `model_type`.
+///
+/// Returns the refined camera if its root mean square reprojection distance,
+/// which the fit minimizes, is lower than that of `cam`; otherwise returns
+/// `cam` itself.
+fn refine(
+    cam: braid_mvg::Camera<f64>,
+    points: &[AprilTagCorrespondingPoint<f64>],
+    model_type: CameraModelType,
+) -> Result<braid_mvg::Camera<f64>, MyError> {
+    let observed =
+        nalgebra::Matrix2xX::from_iterator(points.len(), points.iter().flat_map(|p| p.image_point));
+    let points3d = nalgebra::Matrix3xX::from_iterator(
+        points.len(),
+        points.iter().flat_map(|p| p.object_point),
+    );
+    let before = rms_reproj_dist(&cam, points);
+    let (fitted, report) =
+        BundleAdjuster::resection(observed, points3d, cam.as_ref().clone(), model_type)
+            .map_err(|e| MyError::new(format!("restricted camera estimation: {e}")))?;
+    let fitted = braid_mvg::Camera::new(
+        cam.width(),
+        cam.height(),
+        fitted.extrinsics().clone(),
+        fitted.intrinsics().clone(),
+    )?;
+    let after = rms_reproj_dist(&fitted, points);
+    tracing::debug!(
+        "{model_type:?} fit: {:?} after {} evaluations, RMS reprojection distance {before:.3} -> {after:.3} pixels",
+        report.termination,
+        report.number_of_evaluations,
+    );
+    if after < before {
+        Ok(fitted)
+    } else {
+        tracing::warn!(
+            "{model_type:?} fit did not improve the camera ({:?}, RMS reprojection distance {before:.3} -> {after:.3} pixels); keeping the previous camera",
+            report.termination,
+        );
+        Ok(cam)
+    }
+}
+
+fn rms_reproj_dist(
+    cam: &braid_mvg::Camera<f64>,
+    points: &[AprilTagCorrespondingPoint<f64>],
+) -> f64 {
+    let sum_sq: f64 = reproj_dists(cam, points).map(|d| d * d).sum();
+    (sum_sq / points.len() as f64).sqrt()
+}
+
+/// Calibrate a camera without known intrinsics.
+///
+/// DLT gives a linear camera, which has skew. That camera only initializes a
+/// restricted camera estimation: a Levenberg-Marquardt fit of a camera with
+/// zero skew and square pixels (`fx == fy`) that minimizes the reprojection
+/// error, first without distortion and then, given enough points, with 4
+/// distortion terms (`k1, k2, p1, p2`).
+///
+/// Square pixels are a physical constraint for practically all cameras. A
+/// separate `fx` and `fy` would also absorb errors in the 3D coordinates of the
+/// tags, hiding them rather than showing them as reprojection error.
+fn dlt_then_restricted_fit<'a>(
     cfg: &AprilConfig,
     points: &'a [AprilTagCorrespondingPoint<f64>],
 ) -> Result<CamSolution<'a>, MyError> {
     let dlt_points: Vec<_> = points.iter().map(|x| x.clone().into()).collect();
-    // First, calculate "linear" (no distortion) camera model using DLT.
     let linear_cam = dlt(cfg, &dlt_points)?;
 
-    // Second, refine the model with distortion using iterative reduction of
-    // mean reprojection distances.
+    // Drop skew and use the geometric mean focal length (keep everything
+    // else) to initialize the restricted model.
+    let i = linear_cam.intrinsics();
+    let f = (i.fx() * i.fy()).sqrt();
+    let zero_skew = opencv_ros_camera::RosOpenCvIntrinsics::from_params(f, f, i.cx(), i.cy());
+    let cam0 = braid_mvg::Camera::new(
+        linear_cam.width(),
+        linear_cam.height(),
+        linear_cam.extrinsics().clone(),
+        zero_skew,
+    )?;
 
-    // Create cost function for optimization of distortion terms.
-    let problem = CalibProblem { linear_cam, points };
-    use argmin::solver::neldermead::NelderMead;
+    let mut cam = refine(cam0, points, CameraModelType::OpenCV0)?;
+    if points.len() >= MIN_POINTS_FOR_DISTORTION {
+        cam = refine(cam, points, CameraModelType::OpenCV4)?;
+    } else {
+        tracing::info!(
+            "Camera {}: {} points, fewer than the {MIN_POINTS_FOR_DISTORTION} needed to fit lens distortion; fitting without distortion.",
+            cfg.camera_name,
+            points.len(),
+        );
+    }
 
-    let params: Vec<Vec<f64>> = vec![
-        vec![-1.0, -1.0, -1.0, -1.0],
-        vec![1.0, -1.0, -1.0, -1.0],
-        vec![1.0, 1.0, -1.0, -1.0],
-        vec![1.0, 1.0, 1.0, -1.0],
-        vec![1.0, 1.0, 1.0, 1.0],
-    ];
-
-    let nm: NelderMead<_, f64> = NelderMead::new(params);
-
-    let res = argmin::core::Executor::new(problem, nm)
-        .configure(|state| {
-            state
-                // .param(init_param)
-                // .inv_hessian(init_hessian)
-                .max_iters(1000)
-        })
-        .run()
-        .unwrap();
-
-    let problem = res.problem;
-    let CalibProblem { linear_cam, points } = problem.problem.unwrap();
-
-    let final_cam = cam_with_params(&linear_cam, res.state.best_param.unwrap().as_slice())?;
-
-    Ok(CamSolution { final_cam, points })
+    Ok(CamSolution {
+        final_cam: cam,
+        points,
+    })
 }
 
 pub fn run_sqpnp_or_dlt(src_data: &CalData) -> Result<CalibrationResult, MyError> {
@@ -502,7 +524,7 @@ pub fn run_sqpnp_or_dlt(src_data: &CalData) -> Result<CalibrationResult, MyError
                 }
             }
         } else {
-            dlt_then_distortion(cfg, &points)?
+            dlt_then_restricted_fit(cfg, &points)?
         };
 
         let CamSolution { final_cam, points } = sln;
@@ -522,28 +544,28 @@ pub fn run_sqpnp_or_dlt(src_data: &CalData) -> Result<CalibrationResult, MyError
     })
 }
 
-/// Compute reprojection distance.
+/// Compute the mean reprojection distance.
 pub fn compute_mean_reproj_dist(
     cam: &braid_mvg::Camera<f64>,
     points: &[AprilTagCorrespondingPoint<f64>],
 ) -> f64 {
     assert!(!points.is_empty());
+    reproj_dists(cam, points).sum::<f64>() / points.len() as f64
+}
 
-    // Compute reprojection distance.
-    let dists: Vec<f64> = points
-        .iter()
-        .map(|pt| {
-            let world_pt = braid_mvg::PointWorldFrame {
-                coords: Point3::from_slice(&pt.object_point),
-            };
-            let image_point = Point2::from_slice(&pt.image_point);
-            let projected_pixel = cam.project_3d_to_distorted_pixel(&world_pt);
-            nalgebra::distance(&projected_pixel.coords, &image_point)
-        })
-        .collect();
-
-    let sum_dist = dists.iter().fold(0.0, |accum, el| accum + el);
-    sum_dist / dists.len() as f64
+/// The reprojection distance of each point.
+fn reproj_dists<'a>(
+    cam: &'a braid_mvg::Camera<f64>,
+    points: &'a [AprilTagCorrespondingPoint<f64>],
+) -> impl Iterator<Item = f64> + 'a {
+    points.iter().map(|pt| {
+        let world_pt = braid_mvg::PointWorldFrame {
+            coords: Point3::from_slice(&pt.object_point),
+        };
+        let image_point = Point2::from_slice(&pt.image_point);
+        let projected_pixel = cam.project_3d_to_distorted_pixel(&world_pt);
+        nalgebra::distance(&projected_pixel.coords, &image_point)
+    })
 }
 
 fn mean_forward(cam: &braid_mvg::Camera<f64>, pts: &[dlt::CorrespondingPoint<f64>]) -> f64 {
@@ -561,4 +583,139 @@ fn mean_forward(cam: &braid_mvg::Camera<f64>, pts: &[dlt::CorrespondingPoint<f64
         accum += cam_dist;
     }
     accum / pts.len() as f64
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    const WIDTH: usize = 1280;
+    const HEIGHT: usize = 1024;
+
+    fn cfg() -> AprilConfig {
+        let header = format!(
+            "# -- start of yaml config --\n\
+            # created_at: 2026-12-18T00:00:00+00:00\n\
+            # camera_name: synthetic\n\
+            # camera_width_pixels: {WIDTH}\n\
+            # camera_height_pixels: {HEIGHT}\n\
+            # -- end of yaml config --\n"
+        );
+        get_apriltag_cfg(header.as_bytes()).unwrap()
+    }
+
+    /// A camera with zero skew, square pixels and lens distortion.
+    fn true_cam() -> braid_mvg::Camera<f64> {
+        let distortion = opencv_ros_camera::Distortion::plumb_bob(nalgebra::Vector5::new(
+            -0.2, 0.05, 0.001, -0.002, 0.0,
+        ));
+        let intrinsics = opencv_ros_camera::RosOpenCvIntrinsics::from_params_with_distortion(
+            1000.0, 1000.0, 650.0, 500.0, distortion,
+        );
+        let extrinsics = cam_geom::ExtrinsicParameters::from_view(
+            &nalgebra::Vector3::new(0.5, -3.0, 1.5),
+            &nalgebra::Vector3::new(0.0, 0.0, 0.0),
+            &nalgebra::Unit::new_normalize(nalgebra::Vector3::new(0.0, 0.0, 1.0)),
+        );
+        braid_mvg::Camera::new(WIDTH, HEIGHT, extrinsics, intrinsics).unwrap()
+    }
+
+    /// Deterministic pseudo-random numbers in [-0.5, 0.5).
+    fn uniform(state: &mut u64) -> f64 {
+        *state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (*state >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+    }
+
+    /// Project a jittered grid of points in 3 layers, `layer_step` apart, and
+    /// add noise of `noise` pixels (uniform, peak-to-peak).
+    fn synthetic_points(
+        n_per_axis: usize,
+        layer_step: f64,
+        noise: f64,
+    ) -> Vec<AprilTagCorrespondingPoint<f64>> {
+        let cam = true_cam();
+        let mut state = 12345;
+        let mut points = Vec::new();
+        let step = 3.0 / (n_per_axis - 1) as f64;
+        for i in 0..n_per_axis {
+            for j in 0..n_per_axis {
+                for k in 0..3 {
+                    let object_point = [
+                        -1.5 + i as f64 * step + 0.05 * uniform(&mut state),
+                        -1.5 + j as f64 * step + 0.05 * uniform(&mut state),
+                        (k as f64 - 1.0) * layer_step,
+                    ];
+                    let world_pt = braid_mvg::PointWorldFrame {
+                        coords: Point3::from_slice(&object_point),
+                    };
+                    let px = cam.project_3d_to_distorted_pixel(&world_pt).coords;
+                    let id = points.len().try_into().unwrap();
+                    points.push(AprilTagCorrespondingPoint {
+                        id,
+                        object_point,
+                        image_point: [
+                            px.x + noise * uniform(&mut state),
+                            px.y + noise * uniform(&mut state),
+                        ],
+                    });
+                }
+            }
+        }
+        points
+    }
+
+    #[test]
+    fn restricted_fit_recovers_zero_skew_camera() {
+        let cfg = cfg();
+        let points = synthetic_points(5, 0.6, 1.0);
+        assert!(points.len() >= MIN_POINTS_FOR_DISTORTION);
+
+        let dlt_points: Vec<_> = points.iter().map(|x| x.clone().into()).collect();
+        let linear_cam = dlt(&cfg, &dlt_points).unwrap();
+        let dlt_dist = compute_mean_reproj_dist(&linear_cam, &points);
+
+        let sln = dlt_then_restricted_fit(&cfg, &points).unwrap();
+        let cam = sln.final_cam;
+        let dist = compute_mean_reproj_dist(&cam, &points);
+        println!("mean reprojection distance: DLT {dlt_dist:.3}, restricted fit {dist:.3}");
+
+        // Uniform noise of 1 pixel peak-to-peak per axis gives a mean distance
+        // of about 0.38 pixels.
+        assert!(dist < dlt_dist);
+        assert!(dist < 0.5, "{dist}");
+
+        let fit = cam.intrinsics();
+        let truth = true_cam();
+        let truth = truth.intrinsics();
+        assert_eq!(fit.skew(), 0.0);
+        approx::assert_relative_eq!(fit.fx(), truth.fx(), max_relative = 0.005);
+        approx::assert_relative_eq!(fit.fy(), truth.fy(), max_relative = 0.005);
+        approx::assert_abs_diff_eq!(fit.cx(), truth.cx(), epsilon = 5.0);
+        approx::assert_abs_diff_eq!(fit.cy(), truth.cy(), epsilon = 5.0);
+        let fit_d = fit.distortion().coefficients();
+        let truth_d = truth.distortion().coefficients();
+        approx::assert_abs_diff_eq!(fit_d[0], truth_d[0], epsilon = 0.01);
+        approx::assert_abs_diff_eq!(fit_d[1], truth_d[1], epsilon = 0.02);
+        approx::assert_abs_diff_eq!(fit_d[2], truth_d[2], epsilon = 0.002);
+        approx::assert_abs_diff_eq!(fit_d[3], truth_d[3], epsilon = 0.002);
+        approx::assert_abs_diff_eq!(fit_d[4], 0.0);
+        approx::assert_abs_diff_eq!(
+            cam.extrinsics().camcenter(),
+            true_cam().extrinsics().camcenter(),
+            epsilon = 0.01
+        );
+    }
+
+    #[test]
+    fn few_points_fit_without_distortion() {
+        let cfg = cfg();
+        let points: Vec<_> = synthetic_points(2, 0.6, 1.0).into_iter().take(10).collect();
+        assert!(points.len() < MIN_POINTS_FOR_DISTORTION);
+        let sln = dlt_then_restricted_fit(&cfg, &points).unwrap();
+        let i = sln.final_cam.intrinsics();
+        assert_eq!(i.skew(), 0.0);
+        assert!(i.distortion().is_linear());
+    }
 }
