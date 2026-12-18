@@ -39,6 +39,8 @@ mod ba_rerun;
 
 type NCamsType = u8;
 
+type Cam<F> = cam_geom::Camera<F, RosOpenCvIntrinsics<F>>;
+
 pub const RR_CAM_BASE_PATH: &str = "world/camera";
 
 #[inline]
@@ -364,6 +366,51 @@ impl<F: na::RealField + Float> BundleAdjuster<F> {
 
     pub fn labels3d(&self) -> &[String] {
         &self.labels3d[..]
+    }
+
+    /// Estimate one camera from known 3D points and their 2D observations.
+    ///
+    /// This is camera resectioning: a Levenberg-Marquardt fit that minimizes
+    /// the reprojection error over the camera parameters of `model_type`,
+    /// with the 3D world points `points` fixed. `observed` holds the 2D pixel
+    /// coordinates of each column of `points`.
+    ///
+    /// No model has skew, so this is what Hartley & Zisserman call restricted
+    /// camera estimation. The initial camera `cam0` usually comes from a
+    /// linear method such as DLT; any skew it has is set to zero.
+    ///
+    /// Returns the fitted camera and the optimizer's report. Check
+    /// `report.termination` to see how the optimization ended.
+    pub fn resection(
+        observed: na::Matrix2xX<F>,
+        points: na::Matrix3xX<F>,
+        cam0: Cam<F>,
+        model_type: CameraModelType,
+    ) -> Result<(Cam<F>, levenberg_marquardt_sparse::MinimizationReport<F>)> {
+        let n = points.ncols();
+        if observed.ncols() != n {
+            return Err(Error::InconsistentData(
+                "number of observed 2D points differs from number of 3D points",
+            ));
+        }
+        let ba = Self::new(
+            observed,
+            vec![0; n],
+            (0..n).collect(),
+            vec!["cam".to_string()],
+            #[cfg(feature = "with-rerun")]
+            vec![(0, 0)],
+            vec![cam0],
+            points,
+            (0..n).map(|i| format!("pt{i}")).collect(),
+            model_type,
+            false,
+            #[cfg(feature = "with-rerun")]
+            None,
+        )?;
+        let (ba, report) = levenberg_marquardt_sparse::LevenbergMarquardt::new().minimize(ba);
+        let cam = ba.cams.into_iter().next().unwrap();
+        Ok((cam, report))
     }
 
     fn num_points_columns(&self) -> usize {
@@ -706,7 +753,7 @@ impl<F: na::RealField + Float> BundleAdjuster<F> {
     /// is the same.
     ///
     /// The symbolic expression below is produced by the SymPy script
-    /// `codegen/full-model.py` (see `codegen/README.md`).
+    /// `codegen/opencv5.py` (see `codegen/README.md`).
     fn eval_pt_jacobians_intrinsics(
         &self,
         cam_num: NCamsType,
@@ -858,6 +905,47 @@ mod test {
         }
         if !all_jacobians_approx_equal {
             panic!("Jacobian mismatch for at least one model type. See above for details.");
+        }
+    }
+
+    #[test]
+    fn test_resection() {
+        // f, cx, cy, k1, k2, p1, p2, rx, ry, rz, wx, wy, wz
+        let truth = [
+            1000.0, 640.0, 480.0, -0.2, 0.05, 0.001, -0.002, 0.1, -0.2, 0.05, 0.3, -0.2, -5.0,
+        ];
+        let model_type = CameraModelType::OpenCV4;
+        let true_cam = to_cam(&truth, model_type, &[]);
+
+        // A non-coplanar grid of points in front of the camera.
+        let mut pts = Vec::new();
+        for x in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+            for y in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+                for z in [-0.5, 0.0, 0.5] {
+                    pts.extend([x, y, z]);
+                }
+            }
+        }
+        let points = na::Matrix3xX::<f64>::from_column_slice(&pts);
+        let observed = true_cam
+            .world_to_pixel(&cam_geom::Points::new(points.transpose()))
+            .data
+            .transpose();
+
+        let mut start = truth;
+        start[0] *= 1.1; // f
+        start[1] += 20.0; // cx
+        start[3] = 0.0; // k1
+        start[4] = 0.0; // k2
+        start[7] += 0.05; // rx
+        start[12] += 0.3; // wz
+        let cam0 = to_cam(&start, model_type, &[]);
+
+        let (cam, report) = BundleAdjuster::resection(observed, points, cam0, model_type).unwrap();
+        assert!(report.termination.was_successful(), "{report:?}");
+        let fitted = to_params(&cam, model_type);
+        for (fit, expected) in fitted.iter().zip(truth.iter()) {
+            approx::assert_abs_diff_eq!(*fit, *expected, epsilon = 1e-4 * expected.abs().max(1.0));
         }
     }
 
