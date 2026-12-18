@@ -7,6 +7,8 @@ use braid_apriltag_types::AprilTagCoords2D;
 
 use opencv_ros_camera::NamedIntrinsicParameters;
 
+mod common;
+
 fn gen_cal() -> CalibrationResult {
     let fiducial_3d_coords_buf = include_bytes!("apriltags_coordinates.csv");
     let fiducial_3d_coords =
@@ -57,9 +59,28 @@ fn gen_cal() -> CalibrationResult {
 
     for (cam_name, reproj_dist) in cal_result.mean_reproj_dist.iter() {
         println!("Camera {}: mean reproj dist: {}", cam_name, reproj_dist);
-        assert!(*reproj_dist < 5.0);
+        assert!(*reproj_dist < 2.5);
     }
     cal_result
+}
+
+/// Triangulate each AprilTag seen by at least two cameras and compare with its
+/// known 3D coordinates.
+#[test]
+fn test_reconstruction() {
+    let cal_result = gen_cal();
+    let dists = common::reconstruction_errors(&cal_result);
+
+    assert!(dists.len() > 10);
+    let mean = dists.iter().sum::<f64>() / dists.len() as f64;
+    println!(
+        "mean 3D reconstruction error of {} points: {mean}",
+        dists.len()
+    );
+    // DLT followed by a distortion-only fit gave 0.20 here, the restricted fit
+    // with square pixels gives 0.15 (and 0.09 with separate fx and fy, which
+    // absorb an apparent error in the tags' z coordinates).
+    assert!(mean < 0.17);
 }
 
 #[test]
@@ -126,7 +147,7 @@ fn solve_pnp_with_prior_intrinsics() -> anyhow::Result<()> {
     let cams_bufs = vec![include_bytes!("data-single-cam/all.csv").to_vec()];
 
     let mut cam_name = None;
-    let per_camera_2d = cams_bufs
+    let per_camera_2d: std::collections::BTreeMap<_, _> = cams_bufs
         .into_iter()
         .map(|buf| {
             let detections = parse_csv::<AprilTagCoords2D>("camera-detections.csv".into(), &buf);
@@ -155,6 +176,15 @@ fn solve_pnp_with_prior_intrinsics() -> anyhow::Result<()> {
     named_intrinsics.name = cam_name.clone();
 
     all_intrinsics.insert(cam_name.clone(), named_intrinsics);
+
+    // These tags are all at z = 0. Without intrinsics, that is refused.
+    let without_intrinsics = CalData {
+        fiducial_3d_coords: fiducial_3d_coords.clone(),
+        per_camera_2d: per_camera_2d.clone(),
+        known_good_intrinsics: None,
+    };
+    let err = run_sqpnp_or_dlt(&without_intrinsics).err().unwrap();
+    assert!(err.msg.contains("one plane"), "{err}");
 
     let src_data = CalData {
         fiducial_3d_coords,
