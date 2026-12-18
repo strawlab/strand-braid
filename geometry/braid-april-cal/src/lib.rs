@@ -353,6 +353,10 @@ fn run_sqpnp<'a>(
 /// distortion.
 const MIN_POINTS_FOR_DISTORTION: usize = 13;
 
+/// Minimum number of points for DLT, which estimates the 11 degrees of freedom
+/// of a projection matrix from 2 equations per point.
+const MIN_POINTS_FOR_DLT: usize = 6;
+
 /// Minimum ratio of the thinnest to the widest extent of the 3D points for DLT.
 ///
 /// The extents are the standard deviations along the principal axes of the
@@ -403,12 +407,22 @@ fn refine(
     let (fitted, report) =
         BundleAdjuster::resection(observed, points3d, cam.as_ref().clone(), model_type)
             .map_err(|e| MyError::new(format!("restricted camera estimation: {e}")))?;
-    let fitted = braid_mvg::Camera::new(
+    let fitted = match braid_mvg::Camera::new(
         cam.width(),
         cam.height(),
         fitted.extrinsics().clone(),
         fitted.intrinsics().clone(),
-    )?;
+    ) {
+        Ok(fitted) => fitted,
+        Err(e) => {
+            // For example, when the fit diverged to non-finite parameters.
+            tracing::warn!(
+                "{model_type:?} fit gave an invalid camera ({:?}, {e}); keeping the previous camera",
+                report.termination,
+            );
+            return Ok(cam);
+        }
+    };
     let after = rms_reproj_dist(&fitted, points);
     tracing::debug!(
         "{model_type:?} fit: {:?} after {} evaluations, RMS reprojection distance {before:.3} -> {after:.3} pixels",
@@ -449,28 +463,53 @@ fn dlt_then_restricted_fit<'a>(
     cfg: &AprilConfig,
     points: &'a [AprilTagCorrespondingPoint<f64>],
 ) -> Result<CamSolution<'a>, MyError> {
+    let n = points.len();
+    let cam_error = |msg: String| MyError {
+        cam_name: Some(cfg.camera_name.clone()),
+        msg: format!("Camera \"{}\": {msg}", cfg.camera_name),
+    };
+    const ADVICE: &str = "Supply known-good intrinsics (e.g. from a checkerboard calibration), \
+        with which 4 points in any arrangement suffice, or add AprilTags with known 3D \
+        coordinates, spread through the volume.";
+    let dlt_failure =
+        format!("This happens when there are too few points or they are badly spread. {ADVICE}");
+
+    if n < MIN_POINTS_FOR_DLT {
+        return Err(cam_error(format!(
+            "{n} AprilTags with known 3D coordinates were detected. Without known \
+            intrinsics, the camera is calibrated by DLT, which needs at least \
+            {MIN_POINTS_FOR_DLT} (and {MIN_POINTS_FOR_DISTORTION} to also fit lens \
+            distortion). {ADVICE}"
+        )));
+    }
+
     let nonplanarity = nonplanarity(points);
     if nonplanarity < MIN_NONPLANARITY_FOR_DLT {
-        return Err(MyError {
-            cam_name: Some(cfg.camera_name.clone()),
-            msg: format!(
-                "Camera \"{}\": the 3D coordinates of its {} AprilTags lie (nearly) in one plane \
-                (thinnest / widest extent: {nonplanarity:.3}, minimum {MIN_NONPLANARITY_FOR_DLT}). \
-                Without known intrinsics, the camera is calibrated by DLT, which needs points \
-                that are not in one plane. Supply known-good intrinsics, which work with \
-                coplanar points, or place tags out of the plane.",
-                cfg.camera_name,
-                points.len(),
-            ),
-        });
+        return Err(cam_error(format!(
+            "the 3D coordinates of its {n} AprilTags lie (nearly) in one plane \
+            (thinnest / widest extent: {nonplanarity:.3}, minimum {MIN_NONPLANARITY_FOR_DLT}). \
+            Without known intrinsics, the camera is calibrated by DLT, which needs points \
+            that are not in one plane. {ADVICE}"
+        )));
     }
 
     let dlt_points: Vec<_> = points.iter().map(|x| x.clone().into()).collect();
-    let linear_cam = dlt(cfg, &dlt_points)?;
+    let linear_cam = dlt(cfg, &dlt_points).map_err(|e| {
+        cam_error(format!(
+            "DLT failed with {n} AprilTags ({e}). {dlt_failure}"
+        ))
+    })?;
 
     // Drop skew and use the geometric mean focal length (keep everything
     // else) to initialize the restricted model.
     let i = linear_cam.intrinsics();
+    if !(i.fx() > 0.0 && i.fy() > 0.0) {
+        return Err(cam_error(format!(
+            "DLT gave a non-physical camera (fx {:.0}, fy {:.0}) from {n} AprilTags. {dlt_failure}",
+            i.fx(),
+            i.fy(),
+        )));
+    }
     let f = (i.fx() * i.fy()).sqrt();
     let zero_skew = opencv_ros_camera::RosOpenCvIntrinsics::from_params(f, f, i.cx(), i.cy());
     let cam0 = braid_mvg::Camera::new(
@@ -478,11 +517,12 @@ fn dlt_then_restricted_fit<'a>(
         linear_cam.height(),
         linear_cam.extrinsics().clone(),
         zero_skew,
-    )?;
+    )
+    .map_err(|e| cam_error(format!("invalid camera from DLT ({e}). {ADVICE}")))?;
 
-    let mut cam = refine(cam0, points, CameraModelType::OpenCV0)?;
-    if points.len() >= MIN_POINTS_FOR_DISTORTION {
-        cam = refine(cam, points, CameraModelType::OpenCV4)?;
+    let mut cam = refine(cam0, points, CameraModelType::OpenCV0).map_err(|e| cam_error(e.msg))?;
+    if n >= MIN_POINTS_FOR_DISTORTION {
+        cam = refine(cam, points, CameraModelType::OpenCV4).map_err(|e| cam_error(e.msg))?;
     } else {
         tracing::info!(
             "Camera {}: {} points, fewer than the {MIN_POINTS_FOR_DISTORTION} needed to fit lens distortion; fitting without distortion.",
@@ -784,6 +824,15 @@ mod test {
         let ok = synthetic_points(5, 0.03, 1.0);
         let sln = dlt_then_restricted_fit(&cfg, &ok).unwrap();
         assert!(compute_mean_reproj_dist(&sln.final_cam, &ok) < 0.5);
+    }
+
+    #[test]
+    fn too_few_points_are_refused() {
+        let cfg = cfg();
+        let points: Vec<_> = synthetic_points(2, 0.6, 1.0).into_iter().take(5).collect();
+        let err = dlt_then_restricted_fit(&cfg, &points).err().unwrap();
+        assert_eq!(err.cam_name.as_deref(), Some("synthetic"));
+        assert!(err.msg.contains("needs at least 6"), "{err}");
     }
 
     #[test]
