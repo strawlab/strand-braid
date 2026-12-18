@@ -12,7 +12,7 @@ use na::{DefaultAllocator, RealField, allocator::Allocator};
 use nalgebra as na;
 use num_traits::{One, Zero};
 
-use opencv_ros_camera::UndistortedPixels;
+use opencv_ros_camera::{DistortionModel, UndistortedPixels};
 
 use crate::pymvg_support::PymvgCamera;
 use crate::{
@@ -467,6 +467,11 @@ impl<R: RealField + Copy> Camera<R> {
     ///
     /// A [`PymvgCamera`] struct containing the camera parameters in PyMVG format
     ///
+    /// # Errors
+    ///
+    /// [`MvgError::UnknownDistortionModel`] if the distortion is not the
+    /// plumb bob model, which is the only one the PyMVG format holds.
+    ///
     /// # Example
     ///
     /// ```rust
@@ -475,11 +480,14 @@ impl<R: RealField + Copy> Camera<R> {
     /// let camera = Camera::new(640, 480,
     ///     extrinsics::make_default_extrinsics::<f64>(),
     ///     make_default_intrinsics::<f64>())?;
-    /// let pymvg_camera = camera.to_pymvg("camera1");
+    /// let pymvg_camera = camera.to_pymvg("camera1")?;
     /// # Ok::<(), braid_mvg::MvgError>(())
     /// ```
-    pub fn to_pymvg(&self, name: &str) -> PymvgCamera<R> {
-        let d = &self.intrinsics().distortion();
+    pub fn to_pymvg(&self, name: &str) -> Result<PymvgCamera<R>> {
+        let d = self.intrinsics().distortion();
+        if d.model() != DistortionModel::PlumbBob {
+            return Err(MvgError::UnknownDistortionModel);
+        }
         let dvec = Vector5::new(
             d.radial1(),
             d.radial2(),
@@ -487,7 +495,7 @@ impl<R: RealField + Copy> Camera<R> {
             d.tangential2(),
             d.radial3(),
         );
-        PymvgCamera {
+        Ok(PymvgCamera {
             name: name.to_string(),
             width: self.width,
             height: self.height,
@@ -497,7 +505,7 @@ impl<R: RealField + Copy> Camera<R> {
             R: *self.intrinsics().rect(),
             Q: *self.extrinsics().rotation().matrix(),
             translation: *self.extrinsics().translation(),
-        }
+        })
     }
 
     pub(crate) fn from_pymvg(cam: &PymvgCamera<R>) -> Result<(String, Self)> {
@@ -1085,6 +1093,25 @@ mod tests {
             let cam2 = cam1.flip().expect("flip cam");
             assert!(is_similar(&cam1, &cam2), "results not similar for {name}");
         }
+    }
+
+    #[test]
+    fn test_pymvg_rejects_rational_polynomial() {
+        use opencv_ros_camera::{Distortion, DistortionModel, RosOpenCvIntrinsics};
+        let distortion = Distortion::new(
+            DistortionModel::RationalPolynomial,
+            &[0.1, 0.01, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0],
+        )
+        .unwrap();
+        let intrinsics = RosOpenCvIntrinsics::from_params_with_distortion(
+            100.0, 100.0, 320.0, 240.0, distortion,
+        );
+        let extrinsics = crate::extrinsics::make_default_extrinsics();
+        let cam = crate::Camera::new(640, 480, extrinsics, intrinsics).unwrap();
+        assert!(matches!(
+            cam.to_pymvg("cam1"),
+            Err(crate::MvgError::UnknownDistortionModel)
+        ));
     }
 
     #[test]

@@ -16,7 +16,7 @@ use nalgebra::{
 };
 
 use cam_geom::ExtrinsicParameters;
-use opencv_ros_camera::{Distortion, RosOpenCvIntrinsics};
+use opencv_ros_camera::{Distortion, DistortionModel, RosOpenCvIntrinsics};
 
 use braid_mvg::{
     Camera, DistortedPixel, MultiCameraSystem, MvgError, PointWorldFrame,
@@ -885,6 +885,14 @@ impl<R: RealField + Copy + serde::Serialize> FlydraCamera<R> for Camera<R> {
         let cam_id = name.to_string();
         let k = self.intrinsics().k();
         let distortion = self.intrinsics().distortion();
+        if distortion.model() != DistortionModel::PlumbBob {
+            return Err(FlydraMvgError::FailedFlydraXmlConversion {
+                msg: format!(
+                    "flydra XML holds only the plumb_bob distortion model, not {}",
+                    distortion.model().ros_name()
+                ),
+            });
+        }
         let alpha_c = k[(0, 1)] / k[(0, 0)];
 
         let non_linear_parameters = FlydraDistortionModel {

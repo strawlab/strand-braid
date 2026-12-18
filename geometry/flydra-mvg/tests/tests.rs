@@ -238,3 +238,20 @@ fn test_jacobian() {
         }
     }
 }
+
+#[test]
+fn test_flydra_xml_rejects_rational_polynomial() {
+    use flydra_mvg::FlydraCamera;
+    use opencv_ros_camera::{Distortion, DistortionModel, RosOpenCvIntrinsics};
+
+    let distortion = Distortion::new(
+        DistortionModel::RationalPolynomial,
+        &[0.1, 0.01, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0],
+    )
+    .unwrap();
+    let intrinsics =
+        RosOpenCvIntrinsics::from_params_with_distortion(100.0, 100.0, 320.0, 240.0, distortion);
+    let extrinsics = braid_mvg::extrinsics::make_default_extrinsics();
+    let cam = braid_mvg::Camera::new(640, 480, extrinsics, intrinsics).unwrap();
+    assert!(cam.to_flydra("cam1").is_err());
+}

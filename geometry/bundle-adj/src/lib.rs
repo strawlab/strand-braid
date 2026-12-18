@@ -260,6 +260,11 @@ impl<F: na::RealField + Float> BundleAdjuster<F> {
             for (cami, cam) in cams0.iter().enumerate() {
                 let i = cam.intrinsics();
                 let cam_name = &cam_names[cami];
+                if i.distortion().model() != opencv_ros_camera::DistortionModel::PlumbBob {
+                    return Err(Error::InconsistentData(
+                        "bundle adjustment supports only the plumb_bob distortion model",
+                    ));
+                }
                 if model_type != CameraModelType::ExtrinsicsOnly && i.fx() != i.fy() {
                     tracing::warn!(
                         "Camera {cam_name} has fx != fy ({} != {}), but model requires fx == fy. Using fx for both.",

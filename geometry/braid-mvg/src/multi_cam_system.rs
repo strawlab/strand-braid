@@ -249,7 +249,7 @@ impl<R: RealField + Default + Serialize + Copy> MultiCameraSystem<R> {
                 .cams_by_name
                 .iter()
                 .map(|(name, cam)| cam.to_pymvg(name))
-                .collect(),
+                .collect::<Result<_>>()?,
         })
     }
 
