@@ -23,7 +23,7 @@ You can view `.braidz` files at https://braidz.strawlab.org/.
 
 ## License
 
-The works in this directory are Copyright (C) 2020 by their authors.
+The works in this directory are Copyright (C) The Strand-Braid Authors.
 
 Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
 http://www.apache.org/licenses/LICENSE-2.0> or the MIT license <LICENSE-MIT or

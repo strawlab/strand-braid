@@ -5,7 +5,7 @@ Reimplementation of the Robot Operating System
 
 ## License
 
-This crate is Copyright (C) 2020 Andrew Straw <strawman@astraw.com>.
+This crate is Copyright (C) The Strand-Braid Authors.
 
 Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
 http://www.apache.org/licenses/LICENSE-2.0> or the MIT license <LICENSE-MIT or
