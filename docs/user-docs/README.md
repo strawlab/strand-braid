@@ -3,6 +3,12 @@
 Files and support for users of Strand Camera and Braid software from the Straw
 Lab.
 
+## User's Guide
+
+The [User's Guide for Braid and Strand
+Camera](https://strawlab.github.io/strand-braid/) covers installation,
+calibration and troubleshooting. Its source is in the `users-guide` directory.
+
 ## Downloads
 
 The most recent files can be downloaded [here](https://github.com/strawlab/strand-braid/releases).
