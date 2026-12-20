@@ -242,6 +242,8 @@ pub struct VideoOutputOptions {
     ///
     /// The default value of `None` will resolve to [`crate::DEFAULT_CAMERA_TEXT_STYLE`].
     pub cam_text_style: Option<String>,
+    /// Optional single line across the bottom of the composite movie.
+    pub caption: Option<String>,
     /// The title of the saved video, set in the segment metadata.
     ///
     /// The default value of `None` means this value will not be set in the
