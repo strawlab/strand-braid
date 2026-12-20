@@ -9,6 +9,15 @@ use strand_dynamic_frame::DynamicFrameOwned;
 
 use crate::{OutTimepointPerCamera, PerCamRenderFrame, config::VideoOutputOptions};
 
+fn dilated_timestamp(
+    first: &jiff::ZonedDateTime,
+    current: &jiff::ZonedDateTime,
+    factor: f32,
+) -> jiff::ZonedDateTime {
+    let micros = current.duration_since(first).as_micros();
+    first + jiff::SignedDuration::from_micros((micros as f64 * f64::from(factor)).round() as i64)
+}
+
 pub(crate) struct VideoStorage<'lib, 'fonts> {
     pub(crate) path: std::path::PathBuf,
     pub(crate) mp4_writer: mp4_writer::Mp4Writer<'lib, std::fs::File>,
@@ -140,6 +149,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         let n_pics = synced_pics.len();
 
         let composite_margin_pixels = self.composite_margin_pixels;
+        let options = &self.video_options;
         let feature_radius = &self.feature_radius;
         let reprojected_radius = &self.reprojected_radius;
         let feature_style = &self.feature_style;
@@ -148,19 +158,9 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 
         let ts = &synced_data.timestamp;
 
-        // If there is no new data, we do not write a frame.
-
-        let save_ts = if let Some(time_dilation_factor) = self.video_options.time_dilation_factor {
-            if self.first_timestamp.is_none() {
-                self.first_timestamp = Some(ts.clone());
-            }
-
-            let actual_time_delta = ts.duration_since(self.first_timestamp.as_ref().unwrap());
-            let actual_time_delta_micros = actual_time_delta.as_micros() as i64;
-            let saved_time_delta =
-                (actual_time_delta_micros as f64 * time_dilation_factor as f64).round() as i64;
-            let saved_time_delta = jiff::SignedDuration::from_micros(saved_time_delta);
-            ts + saved_time_delta
+        let save_ts = if let Some(factor) = options.time_dilation_factor {
+            let first = self.first_timestamp.get_or_insert_with(|| ts.clone());
+            dilated_timestamp(first, ts, factor)
         } else {
             ts.clone()
         };
@@ -336,5 +336,21 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         drop(mp4_writer);
         pending.commit()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn slow_motion_is_relative_to_first_frame() {
+        let first = jiff::ZonedDateTime::now();
+        let second = &first + jiff::SignedDuration::from_millis(25);
+        assert_eq!(
+            dilated_timestamp(&first, &second, 2.)
+                .duration_since(&first)
+                .as_millis(),
+            50
+        );
     }
 }
