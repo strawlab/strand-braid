@@ -844,6 +844,15 @@ pub async fn run_config(
 
     let mut history_state = HistoryState::new();
 
+    // Retain at most one complete frame per camera, shared by video outputs.
+    // Debug and BRAIDZ sinks always receive only the current measurements.
+    let hold = output_storage
+        .iter()
+        .any(|o| matches!(o, OutputStorage::Video(v) if v.video_options.hold_last_frame));
+    let mut previous = Vec::new();
+    if hold {
+        previous.resize_with(sources.len(), || None);
+    }
     // Iterate over all output frames.
     for (out_fno, synced_data) in moment_iter.enumerate() {
         if let Some(pb) = pb.as_mut() {
@@ -880,8 +889,13 @@ pub async fn run_config(
         // --- Done collecting input data for this timepoint. -----
         for output in output_storage.iter_mut() {
             output
-                .render_frame(out_fno, &synced_data, &all_cam_render_data)
+                .render_frame(out_fno, &synced_data, &all_cam_render_data, &previous)
                 .await?;
+        }
+        for (slot, current) in previous.iter_mut().zip(all_cam_render_data) {
+            if current.png_buf.is_some() {
+                *slot = Some(current);
+            }
         }
     }
 

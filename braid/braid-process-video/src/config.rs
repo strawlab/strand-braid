@@ -192,6 +192,9 @@ pub enum VideoCodecConfig {
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct VideoOutputOptions {
+    /// Keep a camera's last image, overlays and label together across gaps.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub hold_last_frame: bool,
     /// The codec to use when encoding video.
     #[serde(default)]
     pub codec: VideoCodecConfig,
