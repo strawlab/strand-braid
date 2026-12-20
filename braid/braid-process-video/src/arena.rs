@@ -89,7 +89,7 @@ impl Arena {
                 }))
             })
             .collect();
-        let rig = rig.filter(|_| options.show_cameras);
+        let rig = rig.filter(|_| options.show_cameras || options.show_rays_to_3d_object);
         let mut min = [f64::INFINITY; 2];
         let mut max = [f64::NEG_INFINITY; 2];
         let camera_bounds = rig
@@ -167,6 +167,9 @@ impl Arena {
         {
             rig.draw_cameras(&mut svg, &self.view, panel.camera_frustum_depth);
         }
+        if let Some(legend) = &panel.legend {
+            draw_legend(&mut svg, legend, width, height).unwrap();
+        }
         let now = frame.frame_num;
         // Never join tracks across gaps, even if an ID returns later.
         self.history.retain(|_, track| {
@@ -185,6 +188,11 @@ impl Arena {
                 .pixel(self.view.projection.project([row.x, row.y, row.z]));
             if !p.iter().all(|v| v.is_finite()) {
                 continue;
+            }
+            if let Some(rig) = &self.rig
+                && panel.show_rays_to_3d_object
+            {
+                rig.draw_rays_to_3d_object(&mut svg, &self.view, row, p, color);
             }
             let track = self.history.entry(id).or_default();
             track.push_back((now, p));
@@ -210,6 +218,20 @@ impl Arena {
         write!(svg,r#"<path d="M20,24h{bar}" stroke="white" stroke-width="3"/><text x="20" y="62" font-size="32" font-family="DejaVu Sans, Arial, sans-serif" fill="white">{label}</text>"#).unwrap();
         svg
     }
+}
+
+/// Draw a line of text, escaped for SVG, near the bottom of the arena panel.
+fn draw_legend(svg: &mut String, text: &str, width: usize, height: usize) -> std::fmt::Result {
+    tagger::new(svg)
+        .elem("text", |d| {
+            d.attr("x", width / 2)?;
+            d.attr("y", height - std::cmp::min(height / 8, 200))?;
+            d.attr("text-anchor", "middle")?;
+            d.attr("font-size", 40)?;
+            d.attr("font-family", "DejaVu Sans, Arial, sans-serif")?;
+            d.attr("fill", "white")
+        })?
+        .build(|w| w.put_raw(text))
 }
 
 /// A length in metres as centimetres below one metre, e.g. "10 cm" or "2.5 m".
@@ -304,6 +326,14 @@ trail_frames = 1
         assert_eq!(scale_bar_label(0.1), "10 cm");
         assert_eq!(scale_bar_label(0.025), "2.5 cm");
         assert_eq!(scale_bar_label(2.5), "2.5 m");
+        Ok(())
+    }
+
+    #[test]
+    fn legend_escapes_svg_content() -> Result<()> {
+        let mut svg = String::new();
+        draw_legend(&mut svg, "a < b & c", 640, 360)?;
+        assert!(svg.contains("a &lt; b &amp; c</text>"), "{svg}");
         Ok(())
     }
 }
