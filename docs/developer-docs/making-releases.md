@@ -164,7 +164,12 @@ it takes.
 
 The GitHub Actions workflow
 [`.github/workflows/build-strand-braid-deb.yml`](../../.github/workflows/build-strand-braid-deb.yml)
-runs on every push, but on a **tag push** the shared composite action
+runs on pushes to `main`, on tag pushes, on pull requests and when started by
+hand (`workflow_dispatch`); so do the Windows and macOS workflows. Pushes to
+other branches do **not** build the packages, so changes made on a development
+branch are first packaged when they reach `main` or when a workflow is started
+by hand on the branch (Actions tab, "Run workflow"). On a **tag push** the
+shared composite action
 [`.github/actions/package-strand-braid-deb`](../../.github/actions/package-strand-braid-deb/action.yml)
 additionally publishes the per-platform `.zip` to the GitHub Release (via
 `softprops/action-gh-release`, gated on `github.ref_type == 'tag'`).
@@ -232,6 +237,19 @@ git pull
 git status   # should be clean
 ```
 
+The repository is usually used with `jj` (colocated). The equivalent is:
+
+```
+jj git fetch
+jj new main
+jj status   # the working copy should be empty
+```
+
+If the release is cut from a development branch (such as `dec-dev`) which is
+to become `main`, start from that branch instead and move `main` to the
+release commit in step 5. `main` must be an ancestor of it, so that the move
+is a fast-forward.
+
 Decide the version number ([semver](https://semver.org/); release candidates use
 the `-rc.N` suffix).
 
@@ -259,9 +277,18 @@ dependencies and pull unrelated churn into the release commit).
 
 Edit [`CHANGELOG.md`](../../CHANGELOG.md):
 
-- Rename the top `## Unreleased` heading to `## 1.0.0-rc.3 - YYYY-MM-DD` (use the
+- Rename the top `## unreleased` heading to `## 1.0.0-rc.3 - YYYY-MM-DD` (use the
   release date).
 - Read through the entries and make sure they describe this release accurately.
+  Compare them with the commits since the previous tag
+  (`git log --no-merges <previous-tag>..`): user-visible changes are easily
+  left out of the changelog when they are made.
+- Start the section with a short `### Highlights` list of the headline
+  changes. It is the first thing users read, and the source of the release
+  notes (step 8).
+- If a change alters a step of the Braid protocol paper (which describes
+  1.0.0-rc.6), add it to the User's Guide page
+  [Changes since the protocol paper](../user-docs/users-guide/src/protocol-paper-changes.md).
 
 ### 4. Build locally to sanity-check (recommended)
 
@@ -272,10 +299,20 @@ still builds and the lockfile is consistent:
 cargo check --workspace
 ```
 
+Better, run all the checks of [`AGENTS.md`](../../AGENTS.md) (`cargo fmt
+--check`, `cargo clippy --all-targets --workspace -- -D warnings`,
+`workspace-docs --check` and `license-check`), which CI also runs.
+
 To exercise the actual packaging end-to-end (requires the build dependencies
 from [`building-for-development.md`](building-for-development.md) plus `trunk`),
 you can reproduce what CI does — build the binaries, collect them into `build/`,
-then `make -C _packaging`. The authoritative recipe is the composite action
+then `make -C _packaging`. Besides `trunk` this needs `debhelper`
+(`dpkg-buildpackage`), `zip`, and `cargo-bundle-licenses`, which the action
+installs with `cargo install cargo-bundle-licenses --locked`. Build from a
+`git` checkout (e.g. `git worktree add --detach <dir> <commit>`), not a
+secondary `jj` workspace, which has no `.git` from which the build could take
+the git hash that tag builds are checked for. The authoritative recipe is the
+composite action
 [`.github/actions/package-strand-braid-deb/action.yml`](../../.github/actions/package-strand-braid-deb/action.yml);
 the GitHub Release is built from exactly those steps, so a local rebuild is
 optional.
@@ -293,9 +330,27 @@ Push the commit first, then the tag. **Pushing the tag is what triggers the
 build and publishes the public GitHub Release** — do this only when you are
 ready.
 
+Pushing `main` starts the three packaging workflows on the release commit
+(see [How automated is it?](#how-automated-is-it)). If the release brings
+changes which have not been packaged on `main` before, wait until they pass
+before pushing the tag: a tag whose build fails leaves a partial public
+release, which then has to be removed (see
+[Fixing a mistake](#fixing-a-mistake)).
+
 ```
 git push origin main
+# wait for the packaging workflows of main to pass
 git tag 1.0.0-rc.3
+git push origin 1.0.0-rc.3
+```
+
+With `jj`:
+
+```
+jj bookmark set main -r <release commit>
+jj git push --bookmark main
+# wait for the packaging workflows of main to pass
+git tag 1.0.0-rc.3 <release commit>
 git push origin 1.0.0-rc.3
 ```
 
@@ -367,7 +422,7 @@ release.
 
 ### 10. Prepare for future development
 
-Add a fresh empty `## Unreleased` section at the start of CHANGELOG.md for
+Add a fresh empty `## unreleased` section at the start of CHANGELOG.md for
 future work.
 
 ## Fixing a mistake
