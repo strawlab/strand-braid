@@ -69,7 +69,11 @@ switch settings.
 clock".** Braid converts the cameras' PTP time to UTC using `utc_offset_secs`
 in the `[trigger]` section of the Braid configuration (see
 [PtpSync](./braid_configuration_and_launching.md#ptpsync--gige-cameras-synchronized-over-the-network-with-ptp)),
-and each camera checks this at startup.
+and each camera checks this at startup. Because a camera which has just been
+powered on can take some seconds to follow the grandmaster, Strand Camera first
+waits up to 60 seconds for the mismatch to go away, logging "waiting 1 second
+in case the camera has not yet synchronized to the grandmaster", and stops only
+if it persists.
 
 - About 37 seconds ahead: the grandmaster uses the PTP timescale (TAI). Set
   `utc_offset_secs` to the whole number of seconds the error names: 37, the

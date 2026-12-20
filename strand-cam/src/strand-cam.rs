@@ -1846,27 +1846,49 @@ where
         }
         // If period not set, default to 1 millisecond.
         let clock_sync_threshold_nanos = clock_sync_threshold_usecs.unwrap_or(1_000) * 1_000;
+        // Shortly after power-on a camera can still be its own PTP master,
+        // counting from when it started, until it has heard the grandmaster.
+        // Its offset from "the master" (itself) is then zero, so the
+        // convergence loop passes while its PTP time is not yet the
+        // grandmaster's. A wrong timescale is therefore reported only if it
+        // persists for `PTP_TIMESCALE_SETTLE`.
+        let settle_deadline = std::time::Instant::now() + PTP_TIMESCALE_SETTLE;
         loop {
-            cam.command_execute("PtpDataSetLatch", true)?;
-            let ptp_offset_from_master = cam.feature_int("PtpOffsetFromMaster")?;
-            // Basler docs: "PtpOffsetFromMaster: Indicates the estimated
-            // temporal offset between the master clock and the clock of the
-            // current PTP device in ticks (1 tick = 1 nanosecond)."
-            tracing::debug!("PTP clock offset {ptp_offset_from_master} nanoseconds.");
-            if ptp_offset_from_master.abs() < clock_sync_threshold_nanos {
-                // if within threshold from master, call it good enough.
-                break;
+            loop {
+                cam.command_execute("PtpDataSetLatch", true)?;
+                let ptp_offset_from_master = cam.feature_int("PtpOffsetFromMaster")?;
+                // Basler docs: "PtpOffsetFromMaster: Indicates the estimated
+                // temporal offset between the master clock and the clock of the
+                // current PTP device in ticks (1 tick = 1 nanosecond)."
+                tracing::debug!("PTP clock offset {ptp_offset_from_master} nanoseconds.");
+                if ptp_offset_from_master.abs() < clock_sync_threshold_nanos {
+                    // if within threshold from master, call it good enough.
+                    break;
+                }
+                tracing::info!(
+                    "PTP clock offset {ptp_offset_from_master} nanoseconds (threshold \
+                        {clock_sync_threshold_nanos}), waiting 1 second for convergence."
+                );
+                tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
             }
             tracing::info!(
-                "PTP clock offset {ptp_offset_from_master} nanoseconds (threshold \
-                        {clock_sync_threshold_nanos}), waiting 1 second for convergence."
+                "PTP clock within threshold {clock_sync_threshold_nanos} nanoseconds from master."
             );
-            tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+            let measured_offset_secs = measure_ptp_utc_offset_secs(&cam)?;
+            match ptp_utc_offset_verdict(measured_offset_secs, ptpcfg.utc_offset_secs) {
+                Ok(()) => break,
+                Err(_) if std::time::Instant::now() < settle_deadline => {
+                    tracing::info!(
+                        "PTP time is {measured_offset_secs:.3} seconds ahead of this \
+                        computer's clock, not {} seconds as configured. Waiting 1 second \
+                        in case the camera has not yet synchronized to the grandmaster.",
+                        ptpcfg.utc_offset_secs
+                    );
+                    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+                }
+                Err(e) => return Err(e),
+            }
         }
-        tracing::info!(
-            "PTP clock within threshold {clock_sync_threshold_nanos} nanoseconds from master."
-        );
-        check_ptp_utc_offset(&cam, ptpcfg.utc_offset_secs)?;
 
         if cam.feature_enum("TriggerMode")? != "On" {
             cam.feature_enum_set("TriggerMode", "On")?;
@@ -2826,13 +2848,22 @@ const PLAUSIBLE_TAI_MINUS_UTC_SECS: std::ops::RangeInclusive<i32> = 30..=45;
 /// whole seconds.
 const PTP_UTC_OFFSET_TOLERANCE_SECS: f64 = 0.5;
 
-/// Check that PTP time is `utc_offset_secs` ahead of UTC, as configured.
+/// How long the camera's PTP time may disagree with the configured timescale
+/// at startup before Strand Camera stops with an error.
 ///
-/// Braid turns PTP time into UTC with `utc_offset_secs`. If that is wrong,
-/// every saved timestamp is wrong by a constant (37 s for a TAI grandmaster
-/// taken as UTC). If PTP time is behind the host clock, no frame can be
-/// synchronized at all.
-fn check_ptp_utc_offset<C>(cam: &C, utc_offset_secs: i32) -> Result<()>
+/// After power-on, a camera follows its own clock until it has heard the
+/// grandmaster's announce messages and synchronized to it, which takes
+/// seconds.
+const PTP_TIMESCALE_SETTLE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Measure how many seconds the camera's PTP time is ahead of the host's UTC
+/// clock.
+///
+/// It should be `utc_offset_secs` (see [ptp_utc_offset_verdict]). Braid turns
+/// PTP time into UTC with `utc_offset_secs`. If that is wrong, every saved
+/// timestamp is wrong by a constant (37 s for a TAI grandmaster taken as UTC).
+/// If PTP time is behind the host clock, no frame can be synchronized at all.
+fn measure_ptp_utc_offset_secs<C>(cam: &C) -> Result<f64>
 where
     C: ci2::Camera,
 {
@@ -2844,11 +2875,8 @@ where
     );
     let cam_ptp_as_utc = cam_ptp.to_utc(0).map_err(|e| eyre!(e))?;
     let measured_offset_secs = (cam_ptp_as_utc - host_utc).as_secs_f64();
-    tracing::debug!(
-        "PTP time is {measured_offset_secs:.3} seconds ahead of the host clock \
-        (configured utc_offset_secs: {utc_offset_secs})."
-    );
-    ptp_utc_offset_verdict(measured_offset_secs, utc_offset_secs)
+    tracing::debug!("PTP time is {measured_offset_secs:.3} seconds ahead of the host clock.");
+    Ok(measured_offset_secs)
 }
 
 /// Compare the measured offset of PTP time ahead of the host's UTC clock with
