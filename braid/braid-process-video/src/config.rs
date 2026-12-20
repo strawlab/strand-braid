@@ -160,8 +160,6 @@ impl Validate for VideoOutputConfig {
     fn validate<P: AsRef<Path>>(self, basedir: Option<P>) -> Result<Valid<Self>> {
         // Validate `filename`
         let filename = base_join_inner(self.filename, basedir)?;
-
-        // Validate `video_options`.
         let video_options = self.video_options.validate()?.0;
         Ok(Valid(Self {
             filename,
@@ -241,7 +239,11 @@ pub struct VideoOutputOptions {
 
 impl VideoOutputOptions {
     fn validate(self) -> Result<Valid<Self>> {
-        // Validate `time_dilation_factor`.
+        anyhow::ensure!(
+            self.time_dilation_factor
+                .is_none_or(|v| v.is_finite() && v > 0.),
+            "time_dilation_factor must be finite and positive"
+        );
         let time_dilation_factor = if self.time_dilation_factor == Some(1.0) {
             None
         } else {
