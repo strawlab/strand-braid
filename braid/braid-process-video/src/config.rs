@@ -193,6 +193,7 @@ pub enum VideoCodecConfig {
 #[serde(deny_unknown_fields)]
 pub struct VideoOutputOptions {
     /// The codec to use when encoding video.
+    #[serde(default)]
     pub codec: VideoCodecConfig,
     /// The space surrounding each image in the composite view.
     ///
