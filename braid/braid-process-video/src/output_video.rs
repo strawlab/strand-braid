@@ -84,6 +84,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         v: &crate::config::VideoOutputConfig,
         output_filename: &std::path::Path,
         sources: &[crate::CameraSource],
+        rig: Option<&crate::arena::CameraRig>,
     ) -> Result<Self> {
         if output_filename
             .extension()
@@ -158,7 +159,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         let arena = options
             .arena
             .as_ref()
-            .map(|options| Arena::load(options, camera_width, height))
+            .map(|options| Arena::load(options, camera_width, height, rig))
             .transpose()?;
         let width = if arena.is_some() {
             camera_width * 2
@@ -368,6 +369,26 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                         Ok(())
                     })?
                     .build(|w| {
+                        if options.arena.as_ref().is_some_and(|a| a.show_cameras) {
+                            w.single("rect", |d| {
+                                d.attr("x", 20)?;
+                                d.attr("y", 20)?;
+                                d.attr("width", 88)?;
+                                d.attr("height", 72)?;
+                                d.attr("rx", 10)?;
+                                d.attr("fill", "#ffcf66")
+                            })?;
+                            w.elem("text", |d| {
+                                d.attr("x", 64)?;
+                                d.attr("y", 77)?;
+                                d.attr("text-anchor", "middle")?;
+                                d.attr("font-family", "DejaVu Sans, Arial, sans-serif")?;
+                                d.attr("font-size", 58)?;
+                                d.attr("font-weight", "bold")?;
+                                d.attr("fill", "#142d50")
+                            })?
+                            .build(|w| w.put_raw(cam_idx + 1))?;
+                        }
                         // Draw text annotation with camera names
                         {
                             let cam_text = format!(
@@ -376,7 +397,14 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                                 strand_datetime_conversion::display_compat(&cam_render_data.pts_dt)
                             );
                             w.elem("text", |d| {
-                                d.attr("x", format!("{}", 10))?;
+                                d.attr(
+                                    "x",
+                                    if options.arena.as_ref().is_some_and(|a| a.show_cameras) {
+                                        124
+                                    } else {
+                                        10
+                                    },
+                                )?;
                                 d.attr("y", format!("{}", 10))?;
                                 d.attr("dy", "1em")?;
                                 d.attr("style", cam_text_style)?;

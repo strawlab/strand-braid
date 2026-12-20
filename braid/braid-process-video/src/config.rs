@@ -217,6 +217,13 @@ pub struct ArenaOptions {
     /// Length in metres of the scale bar.
     #[serde(default = "default_scale_bar_length")]
     pub scale_bar_length: f64,
+    /// Draw calibrated cameras and their truncated fields of view.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub show_cameras: bool,
+    /// Length in metres of the frustum drawn for each camera, measured along
+    /// its optical axis.
+    #[serde(default = "default_camera_frustum_depth")]
+    pub camera_frustum_depth: f64,
 }
 
 // The default view was chosen for the flight tunnel of the example gallery.
@@ -230,6 +237,10 @@ fn default_view_elevation_degrees() -> f64 {
 
 fn default_scale_bar_length() -> f64 {
     0.1
+}
+
+fn default_camera_frustum_depth() -> f64 {
+    0.15
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Clone)]
@@ -340,6 +351,10 @@ impl VideoOutputOptions {
             anyhow::ensure!(
                 panel.scale_bar_length.is_finite() && panel.scale_bar_length > 0.,
                 "arena scale_bar_length must be finite and positive"
+            );
+            anyhow::ensure!(
+                panel.camera_frustum_depth.is_finite() && panel.camera_frustum_depth > 0.,
+                "arena camera_frustum_depth must be finite and positive"
             );
         }
         anyhow::ensure!(
