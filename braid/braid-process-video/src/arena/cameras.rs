@@ -1,12 +1,13 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::fmt::Write;
+use std::{fmt::Write, sync::Arc};
 
 use eyre::{Result, ensure, eyre};
 use nalgebra::{Point2, Point3, Vector3};
 
 use braid_mvg::{Camera, DistortedPixel};
+use braid_types::{CamNum, DataAssocRow, KalmanEstimatesRow};
 use braidz_parser::BraidzArchive;
 
 use super::{Point, Projection, View};
@@ -14,6 +15,7 @@ use crate::{OutputConfig, braidz_iter::as_ros_camid};
 
 #[derive(Clone)]
 struct Frustum {
+    number: Option<CamNum>,
     panel: Option<usize>,
     center: Point3<f64>,
     /// The back-projected ray of each image corner, with its depth along the
@@ -22,7 +24,7 @@ struct Frustum {
 }
 
 impl Frustum {
-    fn new(cam: &Camera<f64>, panel: Option<usize>) -> Result<Self> {
+    fn new(cam: &Camera<f64>, number: Option<CamNum>, panel: Option<usize>) -> Result<Self> {
         let center = cam.extrinsics().camcenter();
         let forward = cam.extrinsics().forward();
         let w = cam.width() as f64;
@@ -47,6 +49,7 @@ impl Frustum {
             *corner = (ray, depth);
         }
         Ok(Self {
+            number,
             panel,
             center: *center,
             corner_rays,
@@ -69,6 +72,7 @@ impl Frustum {
 #[derive(Clone)]
 pub(crate) struct CameraRig {
     cameras: Vec<Frustum>,
+    associations: Arc<Vec<DataAssocRow>>,
 }
 
 impl CameraRig {
@@ -81,7 +85,8 @@ impl CameraRig {
             OutputConfig::Video(v) => v.video_options.arena.as_ref(),
             _ => None,
         });
-        if !panels.any(|a| a.show_cameras) {
+        let rays = panels.clone().any(|a| a.show_rays_to_3d_object);
+        if !rays && !panels.any(|a| a.show_cameras) {
             return Ok(None);
         }
         let archive = archive.ok_or_else(|| eyre!("Camera views require input_braidz"))?;
@@ -92,9 +97,35 @@ impl CameraRig {
         let mut cameras = Vec::new();
         for (name, cam) in calibration.cameras.cams_by_name() {
             let same = |id: &str| id == name || as_ros_camid(id) == as_ros_camid(name);
-            cameras.push(Frustum::new(cam, names.iter().position(|id| same(id)))?);
+            let number = archive.cam_info.camid2camn.get(name).copied().or_else(|| {
+                archive
+                    .cam_info
+                    .camid2camn
+                    .iter()
+                    .find(|(id, _)| same(id))
+                    .map(|(_, n)| *n)
+            });
+            cameras.push(Frustum::new(
+                cam,
+                number,
+                names.iter().position(|id| same(id)),
+            )?);
         }
-        Ok(Some(Self { cameras }))
+        let mut associations = Vec::new();
+        if rays {
+            ensure!(
+                calibration.water.is_none(),
+                "Straight camera rays cannot represent refraction"
+            );
+            associations = archive.data_association.take().ok_or_else(|| {
+                eyre!("show_rays_to_3d_object requires a BRAIDZ data association table")
+            })?;
+            associations.sort_unstable_by_key(|r| (r.frame, r.obj_id, r.cam_num));
+        }
+        Ok(Some(Self {
+            cameras,
+            associations: Arc::new(associations),
+        }))
     }
 
     pub(super) fn bounds(
@@ -144,11 +175,35 @@ impl CameraRig {
             }
         }
     }
+
+    pub(super) fn draw_rays_to_3d_object(
+        &self,
+        svg: &mut String,
+        view: &View,
+        row: &KalmanEstimatesRow,
+        [x, y]: Point,
+        color: &str,
+    ) {
+        for cam in &self.cameras {
+            let Some(number) = cam.number else { continue };
+            let key = (row.frame, row.obj_id, number);
+            if self
+                .associations
+                .binary_search_by_key(&key, |r| (r.frame, r.obj_id, r.cam_num))
+                .is_err()
+            {
+                continue;
+            }
+            let [u, v] = view.pixel(cam.center(&view.projection));
+            write!(svg,r#"<path d="M{u},{v}L{x},{y}" stroke="{color}" stroke-width="3" stroke-opacity="0.65"/>"#).unwrap();
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use braid_types::SyncFno;
 
     fn view() -> View {
         let options: crate::config::ArenaOptions = toml::from_str(r#"stl = "arena.stl""#).unwrap();
@@ -162,7 +217,7 @@ mod tests {
     #[test]
     fn calibrated_frustum_corners_and_panel_highlight() -> Result<()> {
         let camera = Camera::default();
-        let frustum = Frustum::new(&camera, Some(0))?;
+        let frustum = Frustum::new(&camera, Some(CamNum(2)), Some(0))?;
         let pose = camera.extrinsics();
         // The default 640x480 pinhole camera has a focal length of 1000 px.
         let corner = pose.camcenter() + pose.forward().as_ref() * 0.15
@@ -177,13 +232,52 @@ mod tests {
             assert!((x - y).abs() < 1e-8);
         }
         let rig = CameraRig {
-            cameras: vec![frustum, Frustum::new(&camera, None)?],
+            cameras: vec![frustum, Frustum::new(&camera, Some(CamNum(3)), None)?],
+            associations: Arc::default(),
         };
         let mut svg = String::new();
         rig.draw_cameras(&mut svg, &view, 0.15);
         assert_eq!(svg.matches("<polygon").count(), 2);
         assert!(svg.contains(">1</text>"));
         assert_eq!(svg.matches("<text").count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn rays_to_3d_object_are_opt_in() -> Result<()> {
+        let stl = r#"stl = "arena.stl""#;
+        let defaults: crate::config::ArenaOptions = toml::from_str(stl)?;
+        assert!(!defaults.show_rays_to_3d_object);
+        let enabled: crate::config::ArenaOptions =
+            toml::from_str(&format!("{stl}\nshow_rays_to_3d_object = true"))?;
+        assert!(enabled.show_rays_to_3d_object);
+        Ok(())
+    }
+
+    #[test]
+    fn rays_require_matching_frame_object_and_camera() -> Result<()> {
+        let csv = "obj_id,frame,timestamp,x,y,z,xvel,yvel,zvel,P00,P01,P02,P11,P12,P22,P33,P44,P55\n8,1,1.0,0.2,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0\n";
+        let row: KalmanEstimatesRow = csv::Reader::from_reader(csv.as_bytes())
+            .deserialize()
+            .next()
+            .unwrap()?;
+        let mut rig = CameraRig {
+            cameras: vec![Frustum::new(&Camera::default(), Some(CamNum(3)), None)?],
+            associations: Arc::default(),
+        };
+        for (frame, obj_id, cam, expected) in
+            [(1, 8, 3, 1), (2, 8, 3, 0), (1, 9, 3, 0), (1, 8, 4, 0)]
+        {
+            rig.associations = Arc::new(vec![DataAssocRow {
+                frame: SyncFno(frame),
+                obj_id,
+                cam_num: CamNum(cam),
+                pt_idx: 0,
+            }]);
+            let mut svg = String::new();
+            rig.draw_rays_to_3d_object(&mut svg, &view(), &row, [1., 2.], "white");
+            assert_eq!(svg.matches("<path").count(), expected);
+        }
         Ok(())
     }
 }

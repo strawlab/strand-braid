@@ -224,6 +224,11 @@ pub struct ArenaOptions {
     /// its optical axis.
     #[serde(default = "default_camera_frustum_depth")]
     pub camera_frustum_depth: f64,
+    /// Connect contributing camera centers to the estimated 3D object position.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub show_rays_to_3d_object: bool,
+    /// Optional single line of text near the bottom of the arena panel.
+    pub legend: Option<String>,
 }
 
 // The default view was chosen for the flight tunnel of the example gallery.
