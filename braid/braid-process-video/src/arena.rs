@@ -9,6 +9,9 @@ use std::{
 
 use eyre::{Result, WrapErr, ensure};
 
+mod cameras;
+pub(crate) use cameras::CameraRig;
+
 use crate::{
     BraidzFrameInfo,
     config::{ArenaOptions, VideoOutputOptions},
@@ -63,10 +66,16 @@ pub(crate) struct Arena {
     edges: String,
     history: BTreeMap<u32, VecDeque<(i64, Point)>>,
     trail_frames: usize,
+    rig: Option<CameraRig>,
 }
 
 impl Arena {
-    pub fn load(options: &ArenaOptions, width: usize, height: usize) -> Result<Self> {
+    pub fn load(
+        options: &ArenaOptions,
+        width: usize,
+        height: usize,
+        rig: Option<&CameraRig>,
+    ) -> Result<Self> {
         let path = &options.stl;
         let mut file = File::open(path).wrap_err_with(|| format!("Opening arena {path}"))?;
         let mesh = stl_io::read_stl(&mut file).wrap_err_with(|| format!("Reading arena {path}"))?;
@@ -80,9 +89,13 @@ impl Arena {
                 }))
             })
             .collect();
+        let rig = rig.filter(|_| options.show_cameras);
         let mut min = [f64::INFINITY; 2];
         let mut max = [f64::NEG_INFINITY; 2];
-        for p in vertices.iter() {
+        let camera_bounds = rig
+            .into_iter()
+            .flat_map(|rig| rig.bounds(&projection, options.camera_frustum_depth));
+        for p in vertices.iter().copied().chain(camera_bounds) {
             for i in 0..2 {
                 ensure!(p[i].is_finite(), "Invalid vertex in {path}");
                 min[i] = min[i].min(p[i]);
@@ -133,6 +146,7 @@ impl Arena {
             edges,
             history: BTreeMap::new(),
             trail_frames: options.trail_frames,
+            rig: rig.cloned(),
         })
     }
 
@@ -148,6 +162,11 @@ impl Arena {
             self.edges
         );
         let panel = opts.arena.as_ref().expect("arena configured");
+        if let Some(rig) = &self.rig
+            && panel.show_cameras
+        {
+            rig.draw_cameras(&mut svg, &self.view, panel.camera_frustum_depth);
+        }
         let now = frame.frame_num;
         // Never join tracks across gaps, even if an ID returns later.
         self.history.retain(|_, track| {
@@ -233,7 +252,7 @@ trail_frames = 1
         assert_eq!(opts.color(8), Some("#123abc"));
         assert_eq!(opts.color(1), Some("#fed123"));
         assert_eq!(opts.color(2), None);
-        let mut arena = Arena::load(opts.arena.as_ref().unwrap(), 640, 360)?;
+        let mut arena = Arena::load(opts.arena.as_ref().unwrap(), 640, 360, None)?;
         assert!(!arena.edges.is_empty());
         assert!(arena.view.scale > 500.);
         let csv = "obj_id,frame,timestamp,x,y,z,xvel,yvel,zvel,P00,P01,P02,P11,P12,P22,P33,P44,P55\n8,1,1.0,0.2,0.1,0,0,0,0,0,0,0,0,0,0,0,0,0\n";

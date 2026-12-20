@@ -691,6 +691,8 @@ pub async fn run_config(
         })
         .collect::<Result<_>>()?;
 
+    let rig = arena::CameraRig::from_archive(&cfg.output, braid_archive.as_mut(), &camera_names)?;
+
     // Build iterator to iterate over output frames. This is equivalent to
     // iterating over synchronized input frames.
     let moment_iter: Box<dyn Iterator<Item = _>> = if braidz_only {
@@ -806,7 +808,7 @@ pub async fn run_config(
 
             match output {
                 OutputConfig::Video(v) => Ok(OutputStorage::Video(Box::new(
-                    output_video::VideoStorage::new(&v, &output_filename, &sources)?,
+                    output_video::VideoStorage::new(&v, &output_filename, &sources, rig.as_ref())?,
                 ))),
                 OutputConfig::DebugTxt(_) => {
                     Ok(OutputStorage::Debug(DebugStorage::new(&output_filename)?))
