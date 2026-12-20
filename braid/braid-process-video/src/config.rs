@@ -200,6 +200,12 @@ pub struct VideoOutputOptions {
     /// CSS stroke colors, cycled by object ID or index in object_ids.
     #[serde(default, skip_serializing_if = "is_default")]
     pub object_colors: Vec<String>,
+    /// Crop every camera to [left, top, width, height] in source pixels.
+    pub crop: Option<[u32; 4]>,
+    /// Maximum number of camera panels per row.
+    pub columns: Option<usize>,
+    /// Pixel width of the entire movie, preserving aspect ratio.
+    pub output_width: Option<u32>,
     /// The codec to use when encoding video.
     #[serde(default)]
     pub codec: VideoCodecConfig,
@@ -261,6 +267,12 @@ impl VideoOutputOptions {
     }
 
     fn validate(self) -> Result<Valid<Self>> {
+        anyhow::ensure!(self.columns != Some(0), "columns must be positive");
+        anyhow::ensure!(
+            self.output_width
+                .is_none_or(|w| w >= 2 && w.is_multiple_of(2)),
+            "output_width must be positive and even"
+        );
         for color in &self.object_colors {
             anyhow::ensure!(
                 color.len() == 7
