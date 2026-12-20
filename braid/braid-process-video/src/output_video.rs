@@ -9,6 +9,18 @@ use strand_dynamic_frame::DynamicFrameOwned;
 
 use crate::{OutTimepointPerCamera, PerCamRenderFrame, config::VideoOutputOptions};
 
+fn display_frame<'a, 'cam>(
+    options: &VideoOutputOptions,
+    current: &'a PerCamRenderFrame<'cam>,
+    previous: Option<&'a PerCamRenderFrame<'cam>>,
+) -> &'a PerCamRenderFrame<'cam> {
+    if options.hold_last_frame && current.png_buf.is_none() {
+        previous.unwrap_or(current)
+    } else {
+        current
+    }
+}
+
 fn dilated_timestamp(
     first: &jiff::ZonedDateTime,
     current: &jiff::ZonedDateTime,
@@ -144,6 +156,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         out_fno: usize,
         synced_data: &crate::SyncedPictures,
         all_cam_render_data: &[PerCamRenderFrame<'_>],
+        previous: &[Option<PerCamRenderFrame<'_>>],
     ) -> Result<()> {
         let synced_pics: &[OutTimepointPerCamera] = &synced_data.camera_pictures;
         let n_pics = synced_pics.len();
@@ -189,6 +202,11 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                 let mut curx = 0;
                 for (cam_idx, cam_render_data) in all_cam_render_data.iter().enumerate() {
                     curx += composite_margin_pixels;
+                    let cam_render_data = display_frame(
+                        options,
+                        cam_render_data,
+                        previous.get(cam_idx).and_then(Option::as_ref),
+                    );
 
                     // Create a clipPath for the camera image size.
                     w.elem("clipPath", |d| {
@@ -342,6 +360,39 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::PerCamRender;
+    use braid_types::RawCamName;
+
+    #[test]
+    fn holding_is_per_output_and_keeps_the_whole_frame() {
+        let camera = PerCamRender {
+            best_name: "a".into(),
+            raw_name: RawCamName::new("a".into()),
+            frame0_png_buf: vec![].into(),
+            width: 10,
+            height: 10,
+        };
+        let mut last = camera.new_render_data(jiff::ZonedDateTime::now());
+        last.png_buf = Some(vec![1]);
+        let mut current = camera.new_render_data(jiff::ZonedDateTime::now());
+        let mut opts = VideoOutputOptions::default();
+        assert!(std::ptr::eq(
+            display_frame(&opts, &current, Some(&last)),
+            &current
+        ));
+        opts.hold_last_frame = true;
+        assert!(std::ptr::eq(display_frame(&opts, &current, None), &current));
+        assert!(std::ptr::eq(
+            display_frame(&opts, &current, Some(&last)),
+            &last
+        ));
+        current.png_buf = Some(vec![2]);
+        assert!(std::ptr::eq(
+            display_frame(&opts, &current, Some(&last)),
+            &current
+        ));
+    }
+
     #[test]
     fn slow_motion_is_relative_to_first_frame() {
         let first = jiff::ZonedDateTime::now();
