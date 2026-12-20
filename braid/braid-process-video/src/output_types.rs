@@ -120,7 +120,12 @@ impl DebugStorage {
                 Ok::<_, eyre::Error>(())
             };
             write_it(&cam_render_data.points, "feature")?;
-            write_it(&cam_render_data.reprojected_points, "reprojected")?;
+            let pixels: Vec<_> = cam_render_data
+                .reprojected_points
+                .iter()
+                .map(|p| p.xy)
+                .collect();
+            write_it(&pixels, "reprojected")?;
         }
         Ok(())
     }

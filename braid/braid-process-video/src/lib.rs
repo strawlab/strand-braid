@@ -90,12 +90,17 @@ pub(crate) struct SyncedPictures {
     pub(crate) recon: Option<FlydraMultiCameraSystem<f64>>,
 }
 
+struct Reprojection {
+    id: u32,
+    xy: (NotNan<f64>, NotNan<f64>),
+}
+
 impl SyncedPictures {
     fn project_kests(
         &self,
         cam: &CameraSource,
         recon: &Option<FlydraMultiCameraSystem<f64>>,
-    ) -> Vec<(NotNan<f64>, NotNan<f64>)> {
+    ) -> Vec<Reprojection> {
         let recon = match recon {
             Some(recon) => recon,
             None => {
@@ -122,7 +127,10 @@ impl SyncedPictures {
                     let x = pix2d.coords.x;
                     let y = pix2d.coords.y;
                     if x >= 0.0 && y >= 0.0 && x <= cam.width() as f64 && y <= cam.height() as f64 {
-                        Some((NotNan::new(x).unwrap(), NotNan::new(y).unwrap()))
+                        Some(Reprojection {
+                            id: kest_row.obj_id,
+                            xy: (NotNan::new(x).unwrap(), NotNan::new(y).unwrap()),
+                        })
                     } else {
                         None
                     }
@@ -309,7 +317,7 @@ pub(crate) struct PerCamRenderFrame<'a> {
     pub(crate) p: &'a PerCamRender,
     pub(crate) png_buf: Option<Vec<u8>>,
     pub(crate) points: Vec<(NotNan<f64>, NotNan<f64>)>,
-    pub(crate) reprojected_points: Vec<(NotNan<f64>, NotNan<f64>)>,
+    pub(crate) reprojected_points: Vec<Reprojection>,
     pub(crate) pts_dt: jiff::ZonedDateTime,
 }
 
