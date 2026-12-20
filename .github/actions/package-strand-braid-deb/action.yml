@@ -252,8 +252,10 @@ runs:
           echo "ERROR: licenses/PYLON-SHIM-NOTICE.txt is missing from $OUTDIR." >&2
           exit 1
         fi
+        # Not `grep -q`: it would stop reading at the first match, and
+        # dpkg-deb, killed by SIGPIPE, would fail the pipeline (pipefail).
         if ! dpkg --contents "$OUTDIR"/*.deb \
-            | grep -q 'usr/share/doc/strand-braid/licenses/PYLON-SHIM-NOTICE.txt$'; then
+            | grep 'usr/share/doc/strand-braid/licenses/PYLON-SHIM-NOTICE.txt$' >/dev/null; then
           echo "ERROR: PYLON-SHIM-NOTICE.txt is missing from the .deb." >&2
           exit 1
         fi
