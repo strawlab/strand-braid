@@ -1,4 +1,42 @@
-## unreleased
+## 1.0.0-rc.7 - 2026-12-20
+
+### Highlights
+
+* **Windows and macOS packages (experimental).** Every release now has a
+  portable `.zip` for Windows (x86_64) and macOS (Apple Silicon) beside the
+  Linux `.deb` packages. The Windows `.zip` bundles the Basler Pylon shim and
+  needs no Visual C++ Redistributable. There is also a `.deb` for Debian 13
+  (Trixie), and each download has a `.sha256` checksum file.
+* **Correct timestamps with any PTP grandmaster.** The new `utc_offset_secs`
+  setting of `PtpSync` triggering says how far the grandmaster's timescale
+  runs ahead of UTC: 0 for `ptpd`, 37 for a hardware grandmaster on TAI.
+  Strand Camera checks this at startup and names the setting to use, instead
+  of Braid silently saving timestamps 37 s late or dropping every frame with
+  "Is time running backwards?".
+* **Recordings know their time zone.** `.braidz` files, MP4 files and the
+  object detection CSV files save the name of the time zone of the recording
+  (e.g. `Europe/Berlin`) beside its UTC offset, and `braidz-cli` shows times
+  of day in it, correctly across changes to or from daylight saving time.
+* **Files appear only when complete.** A recording or output file is written
+  as `<name>.partial` and gets its own name only once it is finished, so an
+  interrupted recording or a failed conversion can no longer be mistaken for
+  a complete file.
+* **Shorter configuration files.** Every object detection parameter now has
+  a default, so a Braid configuration lists only the parameters it changes.
+* **Better calibration without known intrinsics.** `braid-april-cal` follows
+  DLT with a fit with zero skew and square pixels, which lowers the
+  reprojection error, and refuses, with an explanation, AprilTags that lie in
+  a plane.
+* **Opening the browser interface.** The QR codes are no longer printed in
+  the terminal; they are in the **Connect a device** dialog of the browser
+  interface. On the computer running Braid, `http://127.0.0.1:<port>/` works
+  without a token.
+* **Rerun 0.45.** Use a Rerun viewer of version 0.45 to open the `.rrd` files
+  and live streams of this release.
+* Readers of the Braid protocol paper ("Low-Latency Multicamera 3D Tracking of
+  Insects With Braid", which uses 1.0.0-rc.6) will find what changed in each
+  of its steps in the User's Guide, under "Changes since the protocol paper".
+
 
 ### Added
 
@@ -73,6 +111,30 @@
 * Each `.zip` of a release has a checksum file beside it, `<name>.zip.sha256`,
   with which a download can be checked: `sha256sum -c <name>.zip.sha256` (on
   macOS, `shasum -a 256 -c <name>.zip.sha256`).
+* Releases have a `.deb` package for Debian 13 (Trixie), as
+  `strand-braid-debian-trixie-<version>.zip`.
+* `strand-cam --list-cameras --json` prints the cameras found, with their
+  names, models and serial numbers, as JSON.
+* `strand-cam --disable-imops` leaves out the ImOps detector, and its panel in
+  the browser interface, for applications which detect objects themselves.
+* `strand-cam --show-pylon-shim` prints which Pylon shim library the Pylon
+  backend would load, and exits.
+* The "Connect a device" dialog says until when its QR codes are valid, and
+  closes with Esc or the × in its title bar. Each `Predicted URL:` in the log
+  of Braid and Strand Camera carrying an access token is followed by the time
+  until which it is valid.
+* A request which is not authorized is answered with the reason (e.g. an
+  expired token), not only "Request is not authorized".
+* `braid-mvg`: `Camera::relative_skew()` and `Camera::has_significant_skew()`.
+  `braid-april-cal`, `braidz-mcsc` and `gocal` warn about a skewed camera,
+  which a real camera practically never is.
+* `bundle-adj`: `BundleAdjuster::resection()` fits one camera to fixed 3D
+  points.
+* Strand Camera has an embedding API for host applications, which can read
+  its frames and run their own detection.
+* The MP4 writer can be told to refuse (`OpenH264Options::error_if_cropped`)
+  a frame of odd width or height for OpenH264, which otherwise drops its last
+  column or row, as H.264 with 4:2:0 chroma cannot store it.
 
 ### Changed
 
@@ -190,6 +252,41 @@
   Strand Camera sends by UDP (ImOps detection). The bytes sent are the same as
   before, so Strand Camera and Braid of this version work with those of
   earlier versions, and a device receiving image moments sees no difference.
+* Braid and Strand Camera no longer print QR codes in the terminal. The
+  addresses of the browser interface are logged on lines beginning with
+  `Predicted URL:`, and QR codes for them are in the **Connect a device**
+  dialog of the browser interface.
+* Clients on the same computer (loopback) are always trusted and need no
+  access token, also when Braid or Strand Camera listens on other addresses as
+  well, as with `http_api_server_addr = "0.0.0.0:<port>"`. Addresses in a
+  configured trusted network are logged without a token.
+* Rerun is updated from 0.33 to 0.45. `.rrd` files written by `braidz-export-rrd`,
+  `braid-april-cal-cli --rerun-save`, `video2rrd` and `braidz-mcsc`, and live
+  streaming with `RERUN_VIEWER_URL`, need a Rerun viewer of a compatible
+  version, e.g. `pip install rerun-sdk==0.45.*`. The `.braidz` viewer
+  `rerun-braidz-viewer` is built in and needs nothing installed.
+* `braid-april-cal` without known intrinsics follows DLT with a
+  Levenberg-Marquardt fit with zero skew and square pixels (and then, with at
+  least 13 points, distortion), keeping each stage only if it lowers the
+  reprojection error. It refuses AprilTags which are coplanar or collinear,
+  and fewer than 6 per camera, with an error naming the camera and what to do
+  (give intrinsics, or spread the tags through the volume). With intrinsics,
+  as in the protocol paper, nothing changes.
+* With `PtpSync` triggering, Strand Camera waits up to 60 s for a camera's PTP
+  time to agree with `utc_offset_secs` before stopping with an error, as a
+  camera which has just been powered on can follow its own clock for some
+  seconds.
+* The packaged `strand-cam-flydratrax` shows an error which stops it in its
+  window, instead of leaving a window behind which nothing runs.
+* A post-trigger MP4 recording is named for the time of its first frame, as
+  the browser interface already reported. It was named for the trigger.
+* TLS connections (the version check, downloads) use the `aws-lc-rs` provider,
+  with post-quantum key exchange, instead of `ring`.
+* For users of the crates: `nalgebra` is updated to 0.35, `eframe` to 0.35,
+  and `opencv-ros-camera` to 0.18. `braid_mvg::Camera::to_pymvg()` returns a
+  `Result`, and `braid-mvg`, `flydra-mvg` and `bundle-adj` refuse distortion
+  models which they cannot represent (such as `rational_polynomial`) instead
+  of dropping coefficients.
 
 ### Fixed
 
@@ -221,6 +318,20 @@
   beside it, also when the program was started through a symbolic link in
   another directory, as a package manager may install it. On macOS and Windows
   they looked only in the directory of the link.
+* Every camera's object detection settings are saved in a `.braidz` file
+  (`feature_detect_settings/`), also when recording starts before the camera
+  has reported them. Such a camera was left out.
+* The packaged `strand-cam-flydratrax` and `led-box-standalone` start in an
+  X11 session on Linux. Version 1.0.0-rc.6 started them only under Wayland.
+* Braid and Strand Camera no longer panic at startup when bound to an IPv6
+  address.
+* A missing LED box serial port is reported as an error instead of a panic.
+* `braid-process-video` no longer panics (in debug builds) on a montage of odd
+  width or height.
+* `show-timestamps --output every-frame` no longer panics on timestamps which
+  are not increasing, as in decode order with B-frames.
+* Checkerboard detection converts color images to grayscale with the right
+  channel order (RGB, not BGR).
 
 ### Removed
 
