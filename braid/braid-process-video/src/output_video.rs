@@ -30,6 +30,33 @@ fn dilated_timestamp(
     first + jiff::SignedDuration::from_micros((micros as f64 * f64::from(factor)).round() as i64)
 }
 
+fn draw_caption(
+    w: &mut tagger::ElemWriter<impl std::fmt::Write>,
+    text: &str,
+    svg_width: usize,
+    svg_height: usize,
+) -> std::fmt::Result {
+    let size = (svg_width as f64 / 60.).min(svg_height as f64 / 14.);
+    let height = svg_height as f64;
+    w.single("rect", |d| {
+        d.attr("x", 0)?;
+        d.attr("y", height - 2. * size)?;
+        d.attr("width", svg_width)?;
+        d.attr("height", 2. * size)?;
+        d.attr("fill", "#07192d")?;
+        d.attr("fill-opacity", 0.9)
+    })?;
+    w.elem("text", |d| {
+        d.attr("x", svg_width / 2)?;
+        d.attr("y", height - 0.65 * size)?;
+        d.attr("text-anchor", "middle")?;
+        d.attr("font-family", "DejaVu Sans, Arial, sans-serif")?;
+        d.attr("font-size", size)?;
+        d.attr("fill", "white")
+    })?
+    .build(|w| w.put_raw(text))
+}
+
 pub(crate) struct VideoStorage<'lib, 'fonts> {
     pub(crate) path: std::path::PathBuf,
     pub(crate) mp4_writer: mp4_writer::Mp4Writer<'lib, std::fs::File>,
@@ -339,6 +366,9 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                         Ok(())
                     })?;
                 }
+                if let Some(text) = &options.caption {
+                    draw_caption(w, text, svg_width, svg_height)?;
+                }
                 Ok(())
             })?;
             Ok(())
@@ -401,6 +431,15 @@ mod tests {
     use super::*;
     use crate::PerCamRender;
     use braid_types::RawCamName;
+
+    #[test]
+    fn caption_escapes_svg_content() {
+        let mut writer = tagger::new(String::new());
+        draw_caption(&mut writer, "20 fps & <40 Hz>", 1600, 502).unwrap();
+        let svg = writer.into_writer();
+        assert!(svg.contains("20 fps &amp; &lt;40 Hz&gt;"));
+        assert!(svg.contains("text-anchor=\"middle\""));
+    }
 
     #[test]
     fn holding_is_per_output_and_keeps_the_whole_frame() {
