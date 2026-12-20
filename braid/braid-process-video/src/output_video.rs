@@ -132,7 +132,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             feature_style,
             reprojected_style,
             cam_text_style,
-            video_options: v.video_options.clone(),
+            video_options: (*v.video_options).clone(),
             cum_width,
             cum_height,
             usvg_opt,

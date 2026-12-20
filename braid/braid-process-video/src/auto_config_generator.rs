@@ -64,7 +64,7 @@ pub fn auto_config<P: AsRef<std::path::Path>>(
     };
     let mut output = vec![OutputConfig::Video(VideoOutputConfig {
         filename: path_to_string(output_video_path)?,
-        video_options,
+        video_options: Box::new(video_options),
     })];
 
     if with_debug_file {
