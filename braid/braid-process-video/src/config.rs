@@ -159,8 +159,11 @@ impl Validate for VideoOutputConfig {
     /// filenames.
     fn validate<P: AsRef<Path>>(self, basedir: Option<P>) -> Result<Valid<Self>> {
         // Validate `filename`
-        let filename = base_join_inner(self.filename, basedir)?;
-        let video_options = Box::new(self.video_options.validate()?.0);
+        let filename = base_join_inner(self.filename, basedir.as_ref())?;
+        let mut video_options = Box::new(self.video_options.validate()?.0);
+        if let Some(panel) = &mut video_options.arena {
+            panel.stl = base_join_inner(std::mem::take(&mut panel.stl), basedir)?;
+        }
         Ok(Valid(Self {
             filename,
             video_options,
@@ -189,6 +192,46 @@ pub enum VideoCodecConfig {
     LessAvc,
 }
 
+/// Orthographic view of an STL in the same coordinate system as the calibration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ArenaOptions {
+    pub stl: String,
+    /// Metres per model unit.
+    pub scale: Option<f64>,
+    /// Translation in metres after scaling.
+    #[serde(default)]
+    pub offset: [f64; 3],
+    #[serde(default)]
+    pub trail_frames: usize,
+    /// Direction of the orthographic view, in degrees, as a rotation about
+    /// the Z axis of the calibration. At 0 the view looks along +Y with +X
+    /// pointing right in the image. Positive values turn the view
+    /// counterclockwise as seen from +Z.
+    #[serde(default = "default_view_azimuth_degrees")]
+    pub view_azimuth_degrees: f64,
+    /// Angle in degrees by which the view looks down on the XY plane: 0 is a
+    /// side view with +Z pointing up in the image and 90 looks along -Z.
+    #[serde(default = "default_view_elevation_degrees")]
+    pub view_elevation_degrees: f64,
+    /// Length in metres of the scale bar.
+    #[serde(default = "default_scale_bar_length")]
+    pub scale_bar_length: f64,
+}
+
+// The default view was chosen for the flight tunnel of the example gallery.
+fn default_view_azimuth_degrees() -> f64 {
+    (std::f64::consts::PI + 0.32).to_degrees()
+}
+
+fn default_view_elevation_degrees() -> f64 {
+    0.42_f64.to_degrees()
+}
+
+fn default_scale_bar_length() -> f64 {
+    0.1
+}
+
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct VideoOutputOptions {
@@ -206,6 +249,7 @@ pub struct VideoOutputOptions {
     pub columns: Option<usize>,
     /// Pixel width of the entire movie, preserving aspect ratio.
     pub output_width: Option<u32>,
+    pub arena: Option<ArenaOptions>,
     /// The codec to use when encoding video.
     #[serde(default)]
     pub codec: VideoCodecConfig,
@@ -281,6 +325,21 @@ impl VideoOutputOptions {
                     && color.starts_with('#')
                     && color[1..].bytes().all(|b| b.is_ascii_hexdigit()),
                 "Expected #RRGGBB object color, got {color}"
+            );
+        }
+        if let Some(panel) = &self.arena {
+            anyhow::ensure!(
+                panel.scale.is_none_or(|s| s.is_finite() && s > 0.)
+                    && panel.offset.iter().all(|v| v.is_finite()),
+                "invalid arena scale or offset"
+            );
+            anyhow::ensure!(
+                panel.view_azimuth_degrees.is_finite() && panel.view_elevation_degrees.is_finite(),
+                "arena view angles must be finite"
+            );
+            anyhow::ensure!(
+                panel.scale_bar_length.is_finite() && panel.scale_bar_length > 0.,
+                "arena scale_bar_length must be finite and positive"
             );
         }
         anyhow::ensure!(

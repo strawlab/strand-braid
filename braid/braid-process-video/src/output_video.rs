@@ -7,7 +7,7 @@ use std::io::Write;
 use strand_cam_remote_control::{Mp4Codec, Mp4RecordingConfig};
 use strand_dynamic_frame::DynamicFrameOwned;
 
-use crate::{PerCamRenderFrame, config::VideoOutputOptions};
+use crate::{PerCamRenderFrame, arena::Arena, config::VideoOutputOptions};
 
 fn display_frame<'a, 'cam>(
     options: &VideoOutputOptions,
@@ -72,6 +72,8 @@ pub(crate) struct VideoStorage<'lib, 'fonts> {
     pub(crate) cam_text_style: String,
     pub(crate) video_options: VideoOutputOptions,
     positions: Vec<(usize, usize)>,
+    arena: Option<Arena>,
+    camera_width: usize,
     height: usize,
     width: usize,
     pub(crate) usvg_opt: usvg::Options<'fonts>,
@@ -153,7 +155,16 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             camera_width = camera_width.max(x);
             height += row_height;
         }
-        let width = camera_width;
+        let arena = options
+            .arena
+            .as_ref()
+            .map(|options| Arena::load(options, camera_width, height))
+            .transpose()?;
+        let width = if arena.is_some() {
+            camera_width * 2
+        } else {
+            camera_width
+        };
         let feature_radius = v
             .video_options
             .feature_radius
@@ -197,6 +208,8 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             cam_text_style,
             video_options: (*v.video_options).clone(),
             positions,
+            arena,
+            camera_width,
             width,
             height,
             usvg_opt,
@@ -212,6 +225,15 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
     ) -> Result<()> {
         let options = &self.video_options;
         let positions = &self.positions;
+        let arena_svg = if let Some(arena) = &mut self.arena {
+            let frame = synced_data
+                .braidz_info
+                .as_ref()
+                .ok_or_else(|| anyhow::eyre!("Arena view needs input_braidz"))?;
+            Some(arena.render(frame, options, self.camera_width, self.height))
+        } else {
+            None
+        };
         let feature_radius = &self.feature_radius;
         let reprojected_radius = &self.reprojected_radius;
         let feature_style = &self.feature_style;
@@ -365,6 +387,14 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 
                         Ok(())
                     })?;
+                }
+                if let Some(svg) = arena_svg {
+                    w.elem("svg", |d| {
+                        d.attr("x", self.camera_width)?;
+                        d.attr("width", self.camera_width)?;
+                        d.attr("height", self.height)
+                    })?
+                    .build(|w| w.put_raw_escapable(svg))?;
                 }
                 if let Some(text) = &options.caption {
                     draw_caption(w, text, svg_width, svg_height)?;
