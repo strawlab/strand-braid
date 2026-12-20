@@ -149,7 +149,7 @@ pub struct VideoOutputConfig {
     pub filename: String,
     /// If the output type is "mp4", the options for the emitted MP4 file.
     #[serde(default)]
-    pub video_options: VideoOutputOptions,
+    pub video_options: Box<VideoOutputOptions>,
 }
 
 impl Validate for VideoOutputConfig {
@@ -160,7 +160,7 @@ impl Validate for VideoOutputConfig {
     fn validate<P: AsRef<Path>>(self, basedir: Option<P>) -> Result<Valid<Self>> {
         // Validate `filename`
         let filename = base_join_inner(self.filename, basedir)?;
-        let video_options = self.video_options.validate()?.0;
+        let video_options = Box::new(self.video_options.validate()?.0);
         Ok(Valid(Self {
             filename,
             video_options,
@@ -172,7 +172,7 @@ impl Default for VideoOutputConfig {
     fn default() -> Self {
         Self {
             filename: "output.mp4".to_string(),
-            video_options: VideoOutputOptions::default(),
+            video_options: Box::default(),
         }
     }
 }
