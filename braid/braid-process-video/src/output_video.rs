@@ -7,7 +7,7 @@ use std::io::Write;
 use strand_cam_remote_control::{Mp4Codec, Mp4RecordingConfig};
 use strand_dynamic_frame::DynamicFrameOwned;
 
-use crate::{OutTimepointPerCamera, PerCamRenderFrame, config::VideoOutputOptions};
+use crate::{PerCamRenderFrame, config::VideoOutputOptions};
 
 fn display_frame<'a, 'cam>(
     options: &VideoOutputOptions,
@@ -38,15 +38,15 @@ pub(crate) struct VideoStorage<'lib, 'fonts> {
     pending: pending_file::PendingFile,
     /// timestamp of first frame
     pub(crate) first_timestamp: Option<jiff::ZonedDateTime>,
-    pub(crate) composite_margin_pixels: usize,
     pub(crate) feature_radius: String,
     pub(crate) reprojected_radius: String,
     pub(crate) feature_style: String,
     pub(crate) reprojected_style: String,
     pub(crate) cam_text_style: String,
     pub(crate) video_options: VideoOutputOptions,
-    pub(crate) cum_width: usize,
-    pub(crate) cum_height: usize,
+    positions: Vec<(usize, usize)>,
+    height: usize,
+    width: usize,
     pub(crate) usvg_opt: usvg::Options<'fonts>,
 }
 
@@ -56,14 +56,6 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         output_filename: &std::path::Path,
         sources: &[crate::CameraSource],
     ) -> Result<Self> {
-        // compute output width and height
-        let cum_width: usize = sources.iter().map(|s| s.per_cam_render.width).sum();
-        let cum_height: usize = sources
-            .iter()
-            .map(|s| s.per_cam_render.height)
-            .max()
-            .unwrap();
-
         if output_filename
             .extension()
             .and_then(|x| x.to_str())
@@ -102,6 +94,39 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             .composite_margin_pixels
             .unwrap_or(crate::DEFAULT_COMPOSITE_MARGIN_PIXELS);
 
+        let options = &v.video_options;
+        let columns = options.columns.unwrap_or(sources.len());
+        let margin = composite_margin_pixels;
+        let mut positions = Vec::new();
+        let mut camera_width = 0;
+        let mut height = 0;
+        for row in sources.chunks(columns) {
+            let mut x = 0;
+            let mut row_height = 0;
+            for source in row {
+                let cam = &source.per_cam_render;
+                let (w, h) = if let Some([left, top, w, h]) = options.crop {
+                    let (w, h) = (w as usize, h as usize);
+                    anyhow::ensure!(
+                        w > 0
+                            && h > 0
+                            && left as usize + w <= cam.width
+                            && top as usize + h <= cam.height,
+                        "Crop outside image for {}",
+                        cam.best_name
+                    );
+                    (w, h)
+                } else {
+                    (cam.width, cam.height)
+                };
+                positions.push((x + margin, height + margin));
+                x += w + 2 * margin;
+                row_height = row_height.max(h + 2 * margin);
+            }
+            camera_width = camera_width.max(x);
+            height += row_height;
+        }
+        let width = camera_width;
         let feature_radius = v
             .video_options
             .feature_radius
@@ -138,15 +163,15 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             mp4_writer,
             pending,
             first_timestamp: None,
-            composite_margin_pixels,
             feature_radius,
             reprojected_radius,
             feature_style,
             reprojected_style,
             cam_text_style,
             video_options: (*v.video_options).clone(),
-            cum_width,
-            cum_height,
+            positions,
+            width,
+            height,
             usvg_opt,
         })
     }
@@ -158,11 +183,8 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         all_cam_render_data: &[PerCamRenderFrame<'_>],
         previous: &[Option<PerCamRenderFrame<'_>>],
     ) -> Result<()> {
-        let synced_pics: &[OutTimepointPerCamera] = &synced_data.camera_pictures;
-        let n_pics = synced_pics.len();
-
-        let composite_margin_pixels = self.composite_margin_pixels;
         let options = &self.video_options;
+        let positions = &self.positions;
         let feature_radius = &self.feature_radius;
         let reprojected_radius = &self.reprojected_radius;
         let feature_style = &self.feature_style;
@@ -180,11 +202,19 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 
         // Draw SVG
         let mut wtr = tagger::new(tagger::upgrade_write(Vec::<u8>::new()));
-        let svg_width = self.cum_width + n_pics * 2 * composite_margin_pixels;
-        let svg_height = self.cum_height + 2 * composite_margin_pixels;
+        let svg_width = self.width;
+        let svg_height = self.height;
         wtr.elem("svg", |d| {
             d.attr("xmlns", "http://www.w3.org/2000/svg")?;
             d.attr("xmlns:xlink", "http://www.w3.org/1999/xlink")?;
+            if let Some(width) = options.output_width {
+                let height = (width as f64 * svg_height as f64 / svg_width as f64 / 2.)
+                    .round()
+                    .max(1.) as usize
+                    * 2;
+                d.attr("width", width)?;
+                d.attr("height", height)?;
+            }
             d.attr("viewBox", format_args!("0 0 {} {}", svg_width, svg_height))
         })?
         .build(|w| {
@@ -199,14 +229,19 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 
             // Create an SVG group.
             w.elem("g", |_| Ok(()))?.build(|w| {
-                let mut curx = 0;
                 for (cam_idx, cam_render_data) in all_cam_render_data.iter().enumerate() {
-                    curx += composite_margin_pixels;
+                    let (curx, cury) = positions[cam_idx];
                     let cam_render_data = display_frame(
                         options,
                         cam_render_data,
                         previous.get(cam_idx).and_then(Option::as_ref),
                     );
+                    let [left, top, width, height] = options.crop.unwrap_or([
+                        0,
+                        0,
+                        cam_render_data.p.width as u32,
+                        cam_render_data.p.height as u32,
+                    ]);
 
                     // Create a clipPath for the camera image size.
                     w.elem("clipPath", |d| {
@@ -214,11 +249,10 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                     })?
                     .build(|w| {
                         w.single("rect", |d| {
-                            d.attr("x", 0)?;
-                            d.attr("y", 0)?;
-                            d.attr("width", cam_render_data.p.width)?;
-                            d.attr("height", cam_render_data.p.height)?;
-                            // d.attr("style", "fill:green")?;
+                            d.attr("x", left)?;
+                            d.attr("y", top)?;
+                            d.attr("width", width)?;
+                            d.attr("height", height)?;
                             Ok(())
                         })?;
                         Ok(())
@@ -228,7 +262,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                     w.elem("g", |d| {
                         d.attr(
                             "transform",
-                            format!("translate({},{})", curx, composite_margin_pixels),
+                            format!("translate({curx},{cury}) translate(-{left},-{top})"),
                         )?;
                         d.attr("clip-path", format!("url(#clip-path-{})", cam_idx))
                     })?
@@ -281,10 +315,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 
                     // Create a group as above but without clipping
                     w.elem("g", |d| {
-                        d.attr(
-                            "transform",
-                            format!("translate({},{})", curx, composite_margin_pixels),
-                        )?;
+                        d.attr("transform", format!("translate({curx},{cury})"))?;
                         Ok(())
                     })?
                     .build(|w| {
@@ -307,8 +338,6 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
 
                         Ok(())
                     })?;
-
-                    curx += cam_render_data.p.width + composite_margin_pixels;
                 }
                 Ok(())
             })?;
@@ -328,6 +357,8 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         let pixmap_size = rtree.size().to_int_size();
         let mut pixmap =
             resvg::tiny_skia::Pixmap::new(pixmap_size.width(), pixmap_size.height()).unwrap();
+        // A rounded output height can leave partial pixels at the viewBox edges.
+        pixmap.fill(resvg::tiny_skia::Color::WHITE);
         resvg::render(
             &rtree,
             resvg::tiny_skia::Transform::default(),
