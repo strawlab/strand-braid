@@ -33,7 +33,8 @@ solves both at once.
 > **Note:** Tailscale is for reaching Braid from a device you control and can
 > install software on. It is **not** a way to hand anonymous, zero-install access
 > to a random phone — that device must join your tailnet first. For one-off local
-> access, the printed token URL / QR code remains the right tool.
+> access, the token URL logged by Braid, or a QR code from its **Connect a
+> device** dialog, remains the right tool.
 
 ## How it works (briefly)
 
@@ -182,7 +183,8 @@ anywhere.
 
 - **Every device must run Tailscale and be signed into your tailnet.** This is
   ideal for lab members and named collaborators, but not for handing a stranger
-  ad-hoc access — for that, the local token URL / QR code is still the tool.
+  ad-hoc access — for that, the local token URL or a QR code from the
+  **Connect a device** dialog is still the tool.
 - **Tailscale's relays may be used** when a direct path is impossible (e.g. both
   ends behind strict NAT). Throughput over a relay is lower than a direct
   connection; this matters only for live video previews, not for control or for

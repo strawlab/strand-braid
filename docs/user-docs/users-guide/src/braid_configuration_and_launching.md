@@ -11,6 +11,24 @@ braid run braid-config.toml
 
 The `braid-config.toml` is the path of a Braid TOML configuration file.
 
+### Opening the Braid browser interface
+
+Braid is operated from a web browser. When it starts, Braid logs the addresses
+at which its browser interface can be reached, each on a line beginning with
+`Predicted URL:`. Copy one into a browser. An address which carries an access
+token (`?token=...`) is followed by the time until which the token is valid;
+a browser that has once opened the interface keeps a session and does not need
+the token again.
+
+On the computer running Braid itself, `http://127.0.0.1:<port>/` also works,
+where `<port>` is the port of `http_api_server_addr` in the `[mainbrain]`
+section of the configuration. Clients on this computer (loopback) are always
+trusted, so no token is needed.
+
+To open the interface on another device, such as a phone, click **Connect a
+device 📱** in the browser interface. It shows a QR code for each address.
+(Before version 1.0.0-rc.7, the QR codes were printed in the terminal.)
+
 ## Braid TOML configuration files
 
 The Braid configuration file, in the [TOML format](https://toml.io/), specifies
