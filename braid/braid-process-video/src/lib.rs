@@ -21,6 +21,7 @@ use peek2::Peek2;
 pub(crate) type FrameReader =
     Peek2<Box<dyn Iterator<Item = Result<FrameData, frame_source::Error>>>>;
 
+mod arena;
 mod argmin;
 
 use strand_dynamic_frame::{DynamicFrame, DynamicFrameOwned};
