@@ -195,6 +195,11 @@ pub struct VideoOutputOptions {
     /// Keep a camera's last image, overlays and label together across gaps.
     #[serde(default, skip_serializing_if = "is_default")]
     pub hold_last_frame: bool,
+    /// Restrict Kalman overlays and arena tracks to these IDs, in palette order.
+    pub object_ids: Option<Vec<u32>>,
+    /// CSS stroke colors, cycled by object ID or index in object_ids.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub object_colors: Vec<String>,
     /// The codec to use when encoding video.
     #[serde(default)]
     pub codec: VideoCodecConfig,
@@ -242,7 +247,28 @@ pub struct VideoOutputOptions {
 }
 
 impl VideoOutputOptions {
+    pub(crate) fn color(&self, id: u32) -> Option<&str> {
+        let index = match &self.object_ids {
+            Some(ids) => ids.iter().position(|&i| i == id)?,
+            None => id as usize,
+        };
+        // An empty string preserves the configured SVG style.
+        Some(if self.object_colors.is_empty() {
+            ""
+        } else {
+            &self.object_colors[index % self.object_colors.len()]
+        })
+    }
+
     fn validate(self) -> Result<Valid<Self>> {
+        for color in &self.object_colors {
+            anyhow::ensure!(
+                color.len() == 7
+                    && color.starts_with('#')
+                    && color[1..].bytes().all(|b| b.is_ascii_hexdigit()),
+                "Expected #RRGGBB object color, got {color}"
+            );
+        }
         anyhow::ensure!(
             self.time_dilation_factor
                 .is_none_or(|v| v.is_finite() && v > 0.),

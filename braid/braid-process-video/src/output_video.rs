@@ -259,12 +259,20 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                         }
 
                         // Draw 3d points
-                        for xy in cam_render_data.reprojected_points.iter() {
+                        for point in &cam_render_data.reprojected_points {
+                            let Some(color) = options.color(point.id) else {
+                                continue;
+                            };
+                            let xy = point.xy;
                             w.single("circle", |d| {
                                 d.attr("cx", xy.0.as_ref())?;
                                 d.attr("cy", xy.1.as_ref())?;
                                 d.attr("r", reprojected_radius)?;
-                                d.attr("style", reprojected_style)
+                                if color.is_empty() {
+                                    d.attr("style", reprojected_style)
+                                } else {
+                                    d.attr("style", format!("{reprojected_style};stroke:{color}"))
+                                }
                             })?;
                         }
 
