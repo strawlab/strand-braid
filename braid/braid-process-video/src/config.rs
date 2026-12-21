@@ -379,9 +379,29 @@ impl VideoOutputOptions {
     }
 }
 
+/// The clock of the timestamps saved with the frames of the input videos,
+/// which selects the BRAIDZ timestamps they are matched to.
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TimestampClock {
+    /// Use the clock named in the H.264 metadata of the video. For a video
+    /// without it, require that the frame timestamps agree with exactly one
+    /// of the clocks in the BRAIDZ archive.
+    #[default]
+    Automatic,
+    /// `timestamp` in `data2d_distorted.csv.gz`.
+    BraidTime,
+    /// `cam_received_timestamp` in `data2d_distorted.csv.gz`.
+    CameraHostReceiveTime,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BraidRetrackVideoConfig {
+    /// The clock used to match video frames to the BRAIDZ archive. It is
+    /// determined for each video and all videos must agree.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub timestamp_clock: TimestampClock,
     /// Specifies the maximum duration between frames to count as "synchronous",
     /// defaults to half of `frame_duration_microsecs`.
     pub sync_threshold_microseconds: Option<u64>,
@@ -407,6 +427,7 @@ pub struct BraidRetrackVideoConfig {
 impl Default for BraidRetrackVideoConfig {
     fn default() -> Self {
         Self {
+            timestamp_clock: TimestampClock::Automatic,
             sync_threshold_microseconds: None,
             frame_duration_microsecs: None,
             disable_local_time: false,
