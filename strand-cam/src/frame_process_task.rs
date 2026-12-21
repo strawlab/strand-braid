@@ -45,6 +45,7 @@ use crate::host_annotation::HostAnnotation;
 use crate::host_frame_sink::HostFrame;
 use crate::host_options::StrandCamHostOptions;
 use crate::imops_processor::{ImOpsFrameMetadata, ImOpsProcessor, ImOpsProcessorConfig};
+use crate::mp4_recording::{Mp4Recording, RecordingTimestamp};
 use crate::{
     CentroidToDevice, FRAME_PROCESSOR_PROCESSING_FIRST_FRAME, FRAME_PROCESSOR_READY,
     FRAME_PROCESSOR_WAITING_FOR_FIRST_FRAME, FinalMp4RecordingConfig, FmfWriteInfo, FpsCalc,
@@ -162,7 +163,7 @@ pub(crate) async fn frame_process_task<'a>(
 
     #[cfg(feature = "fiducial")]
     let mut apriltag_writer: Option<_> = None;
-    let mut my_mp4_writer: Option<bg_movie_writer::BgMovieWriter> = None;
+    let mut my_mp4_writer: Option<Mp4Recording> = None;
     let mut fmf_writer: Option<FmfWriteInfo<_>> = None;
 
     // Abort an in-progress MP4 recording without taking down acquisition: log
@@ -604,11 +605,11 @@ pub(crate) async fn frame_process_task<'a>(
                 // by the duration of the buffer.
                 let mp4_path = data_dir.join(&filename);
 
-                let mut raw = bg_movie_writer::BgMovieWriter::new(
-                    mp4_recording_config.final_cfg,
-                    frames.len() + 100,
-                    mp4_path,
-                );
+                let mut raw = Mp4Recording::Pending {
+                    config: Box::new(mp4_recording_config.final_cfg),
+                    queue_size: frames.len() + 100,
+                    path: mp4_path,
+                };
                 let mut write_err = None;
                 for frame in frames.into_iter() {
                     let clipped = {
@@ -641,10 +642,9 @@ pub(crate) async fn frame_process_task<'a>(
                         device_clock_model.as_ref(),
                         local_and_cam_time0.as_ref(),
                     );
-                    let mp4_timestamp = braid_ts
-                        .map(Into::into)
-                        .unwrap_or(clipped.host_timing.datetime);
-                    if let Err(e) = raw.write(clipped.image, mp4_timestamp) {
+                    let stamp =
+                        recording_timestamp(braid_ts.as_ref(), clipped.host_timing.datetime);
+                    if let Err(e) = raw.write(clipped.image, &stamp) {
                         write_err = Some(e);
                         break;
                     }
@@ -721,15 +721,7 @@ pub(crate) async fn frame_process_task<'a>(
                     device_clock_model.as_ref(),
                     local_and_cam_time0.as_ref(),
                 );
-                // Use Braid timestamp if possible, otherwise host timestamp.
-                let (timestamp_source, save_mp4_fmf_stamp) = if let Some(stamp) = &braid_ts {
-                    (TimestampSource::BraidTrigger, stamp.into())
-                } else {
-                    (
-                        TimestampSource::HostAcquiredTimestamp,
-                        frame.host_timing.datetime,
-                    )
-                };
+                let stamp = recording_timestamp(braid_ts.as_ref(), frame.host_timing.datetime);
 
                 // Estimate the frame rate from the most acquisition-faithful
                 // timestamp available (in nanoseconds). Prefer the trigger
@@ -802,8 +794,8 @@ pub(crate) async fn frame_process_task<'a>(
                         .send(HostFrame {
                             image: frame.image.clone(),
                             frame_number: frame.host_timing.fno as u64,
-                            timestamp: save_mp4_fmf_stamp,
-                            timestamp_source: timestamp_source.clone(),
+                            timestamp: stamp.time,
+                            timestamp_source: stamp.source.clone(),
                         })
                         .await
                         .is_err()
@@ -1016,8 +1008,8 @@ pub(crate) async fn frame_process_task<'a>(
                                 OImage::copy_from(&mono8),
                                 ImOpsFrameMetadata {
                                     frame_number: framenumber,
-                                    timestamp: save_mp4_fmf_stamp,
-                                    timestamp_source: timestamp_source.clone(),
+                                    timestamp: stamp.time,
+                                    timestamp_source: stamp.source.clone(),
                                     camera_name: cam_name.as_str().to_owned(),
                                 },
                             );
@@ -1407,7 +1399,7 @@ pub(crate) async fn frame_process_task<'a>(
 
                 if let Some(ref mut inner) = my_mp4_writer {
                     let data = frame.image.clone(); // clones the Arc, not image data
-                    if let Err(e) = inner.write(data, save_mp4_fmf_stamp) {
+                    if let Err(e) = inner.write(data, &stamp) {
                         // Drop the mutable borrow of `my_mp4_writer` before the
                         // macro reassigns it.
                         abort_mp4_recording!(e, my_mp4_writer, shared_store_arc);
@@ -1418,8 +1410,8 @@ pub(crate) async fn frame_process_task<'a>(
                     // Based on our recording framerate, do we need to save this frame?
                     let do_save = match inner.last_saved_stamp {
                         None => true,
-                        Some(stamp) => {
-                            let elapsed = save_mp4_fmf_stamp - stamp;
+                        Some(previous) => {
+                            let elapsed = stamp.time - previous;
                             elapsed
                                 >= jiff::SignedDuration::try_from(
                                     inner.recording_framerate.interval(),
@@ -1431,10 +1423,10 @@ pub(crate) async fn frame_process_task<'a>(
                         match_all_dynamic_fmts!(
                             src_ref,
                             x,
-                            inner.writer.write(&x, save_mp4_fmf_stamp)?,
+                            inner.writer.write(&x, stamp.time)?,
                             eyre::eyre!("unknown pixel format in fmf writer")
                         );
-                        inner.last_saved_stamp = Some(save_mp4_fmf_stamp);
+                        inner.last_saved_stamp = Some(stamp.time);
                     }
                 }
 
@@ -1629,7 +1621,7 @@ pub(crate) async fn frame_process_task<'a>(
                 triggerbox_clock_model = cm;
             }
             Msg::StopMp4 => {
-                if let Some(mut inner) = my_mp4_writer.take() {
+                if let Some(inner) = my_mp4_writer.take() {
                     // Finishing may fail (e.g. a deferred writer error surfaces
                     // here). Log it but keep the camera running; the recording
                     // state is cleared below regardless.
@@ -1826,6 +1818,19 @@ fn extract_backend_data(frame: &ci2::DynamicFrameWithInfo) -> (Option<u64>, Opti
     (None, None)
 }
 
+/// Use the Braid timestamp if possible, otherwise the host timestamp. Buffered
+/// images and live acquisition share this selection.
+fn recording_timestamp(
+    braid_time: Option<&FlydraFloatTimestampLocal<braid_types::Triggerbox>>,
+    receive_time: jiff::Timestamp,
+) -> RecordingTimestamp {
+    let (source, time) = match braid_time {
+        Some(stamp) => (TimestampSource::BraidTrigger, stamp.into()),
+        None => (TimestampSource::HostAcquiredTimestamp, receive_time),
+    };
+    RecordingTimestamp { source, time }
+}
+
 /// Compute the final timestamp that braid will save for this frame?
 fn calc_braid_timestamp(
     frame: &ci2::DynamicFrameWithInfo,
@@ -1931,6 +1936,20 @@ mod tests {
              6d65616e5f76616cfa4640e4006a73756d7371665f76616cf952f0",
         );
         assert_eq!(to_braid_packet(&packet), from_rc_6);
+    }
+
+    #[test]
+    fn recording_source_identifies_the_selected_timestamp() {
+        use strand_cam_remote_control::H264MetadataTimestampSource as Source;
+
+        let receive = jiff::Timestamp::new(100, 0).unwrap();
+        let braid = FlydraFloatTimestampLocal::from_f64(99.5);
+        let stamp = recording_timestamp(Some(&braid), receive);
+        assert_eq!(Source::from(stamp.source), Source::BraidTime);
+        assert_eq!(stamp.time.as_millisecond(), 99500);
+        let stamp = recording_timestamp(None, receive);
+        assert_eq!(Source::from(stamp.source), Source::CameraHostReceiveTime);
+        assert_eq!(stamp.time, receive);
     }
 
     /// A device listening for image moments gets the bytes it got from

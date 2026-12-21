@@ -116,6 +116,7 @@ pub mod host_annotation;
 pub mod host_frame_sink;
 pub mod host_options;
 pub mod imops_processor;
+mod mp4_recording;
 
 mod cam_arg_task;
 mod cam_stream_task;
@@ -588,6 +589,16 @@ impl Default for ImPtDetectCfgSource {
 pub enum TimestampSource {
     BraidTrigger, // TODO: rename to CleverComputation or similar
     HostAcquiredTimestamp,
+}
+
+// Keep the public host API and the centroid protocol's existing wire names.
+impl From<TimestampSource> for strand_cam_remote_control::H264MetadataTimestampSource {
+    fn from(source: TimestampSource) -> Self {
+        match source {
+            TimestampSource::BraidTrigger => Self::BraidTime,
+            TimestampSource::HostAcquiredTimestamp => Self::CameraHostReceiveTime,
+        }
+    }
 }
 
 const MOMENT_CENTROID_SCHEMA_VERSION: u8 = 2;
