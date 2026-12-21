@@ -1,5 +1,17 @@
 ## unreleased
 
+* **MP4 files say which clock their frame timestamps are from.** Strand
+  Camera saves Braid time when it is available and otherwise the time the
+  host received the frame. The H.264 metadata of new recordings names the
+  clock in `timestamp_source` (`BraidTime` or `CameraHostReceiveTime`).
+  Older recordings do not have this field. A recording is now stopped, with
+  an error in the log, if the clock changes while it is running. Previously
+  such a file silently contained timestamps from both clocks. Braid
+  synchronizes its cameras once, at startup, and its browser page offers
+  recording only afterwards, so this can only affect a recording started
+  before that from the camera's own Strand Camera page. The MP4 file is
+  created when its first frame is saved rather than when recording is
+  started.
 * `braid-process-video` has new, optional video output settings: an arena
   panel showing the 3D tracks in the wireframe of an STL model (with the
   calibrated cameras and which of them contributed to each estimate), a
