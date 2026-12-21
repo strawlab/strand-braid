@@ -1,5 +1,19 @@
 # AGENTS.md — Coding agent guidance for strand-braid
 
+All work must consider that this code base is meant to be maintained in the long
+term for verifiable, reproducible scientific work and is already rather
+functional and stable. All potential changes should be consistent with
+correctness over convenience, although ideally we have both. Minimize creation
+of sprawling changes such duplication which will be challenging to keep
+up-to-date in the future. Furthermore, the audience is scientifically literate
+and is appropriately suspicious of masking of technical concerns. Therefore, not
+only is there a desire to solve such concerns, it is important to be transparent
+about how they were solved. It is not acceptable to "solve" them by making
+something that looks ok but obscures an underlying concern. For example, if
+synchronization of timestamps is a potential problem with a dataset, it may be
+that the right solution is simply to abort processing (ideally with an
+appropriate error message) than to continue with a best guess.
+
 ## Before declaring a task done
 
 Run every step with the current stable toolchain (`rustup update stable`); CI
