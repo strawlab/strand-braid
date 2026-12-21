@@ -1485,7 +1485,6 @@ version = "1.0.0-rc.6"
 dependencies = [
  "braid-config-data",
  "clap",
- "dotenv",
  "env-tracing-logger",
  "exe-dirs",
  "eyre",
@@ -1696,6 +1695,7 @@ dependencies = [
  "resvg 0.47.0",
  "serde",
  "serde_json",
+ "stl_io",
  "strand-cam-remote-control",
  "strand-datetime-conversion",
  "strand-dynamic-frame",
@@ -1966,7 +1966,7 @@ dependencies = [
  "csv",
  "csv-eof",
  "download-verify",
- "env_logger",
+ "env-tracing-logger",
  "flydra-mvg",
  "groupby",
  "hdrhistogram",
@@ -2489,7 +2489,7 @@ dependencies = [
  "ci2-pylon",
  "ci2-vimba",
  "clap",
- "env_logger",
+ "env-tracing-logger",
  "tracing",
 ]
 
@@ -2547,7 +2547,7 @@ dependencies = [
  "ci2-vimba",
  "ci2-vimba-types",
  "clap",
- "env_logger",
+ "env-tracing-logger",
  "futures",
 ]
 
@@ -2560,7 +2560,7 @@ dependencies = [
  "ci2-pylon",
  "ci2-vimba",
  "clap",
- "env_logger",
+ "env-tracing-logger",
 ]
 
 [[package]]
@@ -4319,12 +4319,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dotenv"
-version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77c90badedccf4105eca100756a0b1289e191f6fcbdadd3cee1d2f614f97da8f"
-
-[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5025,20 +5019,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "900d271a03799a1ee8d1ca9b19893b48ca674a9284fefcfb85f05e74ed314217"
 dependencies = [
  "log",
- "regex",
-]
-
-[[package]]
-name = "env_logger"
-version = "0.11.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de671bd27a75a797dc9ae289ba1e77276e75e2026408aab65185384e2d5cd3f6"
-dependencies = [
- "anstream",
- "anstyle",
- "env_filter",
- "jiff 0.2.37",
- "log",
 ]
 
 [[package]]
@@ -5327,7 +5307,7 @@ name = "ffmpeg-writer"
 version = "0.1.0"
 dependencies = [
  "convert-image",
- "env_logger",
+ "env-tracing-logger",
  "eyre",
  "font-drawing",
  "image",
@@ -5428,7 +5408,7 @@ dependencies = [
  "braid-types",
  "cast",
  "download-verify",
- "env_logger",
+ "env-tracing-logger",
  "eyre",
  "fastfreeimage",
  "flydra-feature-detector-types",
@@ -5551,7 +5531,7 @@ dependencies = [
  "clap",
  "convert-image",
  "download-verify",
- "env_logger",
+ "env-tracing-logger",
  "eyre",
  "image",
  "machine-vision-formats",
@@ -5621,7 +5601,7 @@ dependencies = [
  "anyhow",
  "clap",
  "convert-image",
- "env_logger",
+ "env-tracing-logger",
  "fmf",
  "glob",
  "image",
@@ -5849,7 +5829,7 @@ dependencies = [
  "braid-mvg",
  "cam-geom",
  "clap",
- "env_logger",
+ "env-tracing-logger",
  "freemovr-calibration",
  "jiff 1.0.1",
  "nalgebra 0.35.0",
@@ -8060,7 +8040,7 @@ name = "less-avc-wrapper"
 version = "0.1.0"
 dependencies = [
  "convert-image",
- "env_logger",
+ "env-tracing-logger",
  "eyre",
  "font-drawing",
  "image",
@@ -16162,7 +16142,6 @@ dependencies = [
  "cookie_store",
  "csv",
  "directories 6.0.0",
- "dotenv",
  "eframe 0.35.0",
  "env-tracing-logger",
  "event-stream-types",
@@ -16173,6 +16152,7 @@ dependencies = [
  "flydra-mvg",
  "flydra2",
  "fmf",
+ "frame-source",
  "futures",
  "home",
  "http 1.5.0",
@@ -16207,6 +16187,7 @@ dependencies = [
  "strand-version-check",
  "strand-yaml",
  "target",
+ "tempfile",
  "tokio",
  "tokio-serial",
  "tokio-stream",
@@ -18221,7 +18202,7 @@ name = "vimba"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "env_logger",
+ "env-tracing-logger",
  "libloading 0.8.9",
  "machine-vision-formats",
  "thiserror 2.0.21",
