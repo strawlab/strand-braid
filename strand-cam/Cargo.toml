@@ -114,6 +114,11 @@ strand-yaml.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 v4l = "0.14"
 
+[dev-dependencies]
+tempfile.workspace = true
+
+frame-source.workspace = true
+
 [build-dependencies]
 build-util.workspace = true
 
