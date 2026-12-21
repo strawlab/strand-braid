@@ -310,6 +310,12 @@ pub struct H264Metadata {
     /// Optional gamma correction value
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gamma: Option<f32>,
+
+    /// Source of the per-frame precision timestamps throughout this stream.
+    /// Absence means the source is unknown, including for older recordings.
+    /// It does not imply either clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamp_source: Option<H264MetadataTimestampSource>,
 }
 
 impl H264Metadata {
@@ -321,8 +327,20 @@ impl H264Metadata {
             creation_time_zone: None,
             camera_name: None,
             gamma: None,
+            timestamp_source: None,
         }
     }
+}
+
+/// Clock used for the precision timestamps embedded in an H.264 stream.
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize)]
+pub enum H264MetadataTimestampSource {
+    /// Time computed using Braid's synchronization method. Corresponds to
+    /// `timestamp` in the associated BRAIDZ `data2d_distorted.csv.gz`.
+    BraidTime,
+    /// Time the camera host received the image. Corresponds to
+    /// `cam_received_timestamp` in the associated BRAIDZ `data2d_distorted.csv.gz`.
+    CameraHostReceiveTime,
 }
 
 /// CSV recording configuration.
