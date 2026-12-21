@@ -1,0 +1,31 @@
+{
+  "source": "https://doi.org/10.5281/zenodo.18480289",
+  "paper": "https://doi.org/10.21769/BioProtoc.5901",
+  "authors": [
+    "Michael JM Harrap",
+    "Andrew D. Straw"
+  ],
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "source_files_sha256": {
+    "20250630_142704_original.braidz": "4f2449154f26220c791633cc0297366552963609ceb837ad71ca01f73293749f",
+    "movie20250630_142707.695382455_Basler-40290624.mp4": "d2a01857985490dbf2dd4451a219596acef84e64f26f8084774df8600ce52510",
+    "movie20250630_142707.695850255_Basler-40290626.mp4": "96daf966c1de96cb94dabc030f14ca1355dc836622931745e6d9b3e6241c72f6",
+    "movie20250630_142707.696101988_Basler-40311076.mp4": "fcb005633ae5b6b495a11bb9fe10a162eda7c8ba111382d0ff94d82e91004365",
+    "movie20250630_142707.696504505_Basler-40423939.mp4": "758e91c82ce6594a675cce3aca011ea24be5ebe11332dfce39a7de2011a2e1ef",
+    "movie20250630_142707.696702327_Basler-40454395.mp4": "e7a749c290d648bfc3dd959a33928d8554a2ec7da24e5195897af906522b050d",
+    "tunnelonlywithflower.stl": "d1abd28f732d9dd9dcaa16a594edd6d333069b1ce24a2a4a47d4f08bbaff56d4"
+  },
+  "recording_directory": "braid_tracking_data.zip/braid_tracking_data/bee_tracking/bee_tracking_data/1427/",
+  "model": "protocol_downloads.zip/protocol_downloads/custom_equipment_cad_files/Insect_flight_arena_with_frame/tunnelonlywithflower.stl",
+  "tracking_hz": 40,
+  "command": "braid-process-video config-toml --config-toml bee-second-approach-to-flower.toml",
+  "output": "bee-second-approach-to-flower.mp4",
+  "frames_inclusive": [
+    19030,
+    19790
+  ],
+  "video_seconds_inclusive": [
+    52.0,
+    71.0
+  ]
+}
