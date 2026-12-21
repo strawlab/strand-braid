@@ -56,7 +56,70 @@ With such a configuration file, run the program like so:
 braid-process-video config-toml --config-toml braid-bundle-videos.toml
 ```
 
-## TODO
+## Selecting frames
 
-There are many more options which can be configured in the `.toml` configuration
-file and they should be documented.
+`skip_n_first_output_frames` and `max_num_frames`, set before the first TOML
+table, count from the start of the synchronized input. For example, 2080 and
+2841 render the frames with indices 2080 through 2840.
+
+## Video output options
+
+The following fields can be set under `[output.video_options]`.
+
+- `time_dilation_factor` slows the output. A value of 2.0 doubles the playback
+  duration.
+- `hold_last_frame = true` keeps each camera's last available image together
+  with its annotations and timestamp until another image arrives. This is
+  useful when the cameras saved images at a lower rate than the tracking rate.
+  It is off by default. A camera remains blank until its first image in the
+  rendered interval. Holding never inserts observations into BRAIDZ output.
+- `crop = [left, top, width, height]` uses source pixels and applies to every
+  camera before scaling. The rectangle must fit each input.
+- `columns` sets the maximum number of camera views per row. By default all
+  cameras share one row.
+- `output_width` sets the width of the output movie in pixels and must be an
+  even number. The aspect ratio is preserved.
+- `caption` adds a single line of text over the bottom of the movie.
+- `object_ids` restricts the 3D estimates, and their reprojections into the
+  camera views, to the listed IDs. Colors in `object_colors` use `#RRGGBB` and
+  are assigned in the order of the ID list, or by ID modulo the number of
+  colors when the list is omitted.
+- `feature_style` and `feature_radius` style the 2D detections, and
+  `reprojected_style` and `reprojected_radius` the reprojected 3D estimates.
+  A style of `"display:none"` hides either.
+
+### Arena view
+
+The table `[output.video_options.arena]` adds a panel to the right of the
+camera views. It shows the tracked 3D positions in a wireframe of an STL model
+of the arena in an orthographic view.
+
+- `stl` is the path of an ASCII or binary STL file, relative to the
+  configuration file. The model must use the coordinate system of the camera
+  calibration.
+- `scale` gives metres per model unit (default 1.0) and `offset` a translation
+  in metres applied after scaling (default zero).
+- `trail_frames` is the number of preceding tracking frames shown as a trail
+  behind each object (default zero). Trails break at gaps in tracking.
+- `view_azimuth_degrees` and `view_elevation_degrees` set the view direction.
+  With an azimuth of 0 the view looks along +Y with +X pointing right in the
+  image, and positive values turn it counterclockwise as seen from +Z. The
+  elevation is the angle by which the view looks down on the XY plane: 0 is a
+  side view with +Z pointing up and 90 looks along -Z. The defaults, about
+  198.3 and 24.1, were chosen for the flight tunnel of the
+  [examples](examples/gallery.md).
+- `scale_bar_length` is the length of the scale bar in metres (default 0.1).
+- `legend` adds a single line of text near the bottom of the panel.
+- `show_cameras = true` draws each calibrated camera with a frustum. Its
+  corners are back-projected through the lens model onto a plane in front of
+  the camera at the distance `camera_frustum_depth` in metres (default 0.15).
+  Gold numbers identify the cameras whose videos are shown, in
+  the order of the camera views. The remaining cameras are gray.
+- `show_rays_to_3d_object = true` connects each 3D estimate to the centers of
+  the cameras that contributed to it, as recorded for each object and tracking
+  frame in the data association table of the BRAIDZ archive. These lines show
+  which cameras contributed. They do not trace the measured pixel rays. A
+  calibration with a refractive interface is refused.
+
+The wireframe gives spatial context. Measurements of distances to surfaces
+depend on how well the model is aligned with the camera calibration.
