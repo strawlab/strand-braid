@@ -77,6 +77,7 @@ fn get_metadata<P: AsRef<Path>>(fname: P) -> Result<H264Metadata> {
                 gamma,
                 creation_time,
                 creation_time_zone: None,
+                timestamp_source: None,
             })
         }
         Some("mp4") => {
