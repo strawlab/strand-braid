@@ -1,0 +1,20 @@
+.example-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 1.5em;
+}
+.example-card:first-child { grid-row: span 2; }
+.example-card { display: flex; flex-direction: column; gap: .35em; }
+.example-card strong { font-size: 1.15em; }
+.example-card span, .example-card small { color: var(--fg); }
+.example-card img, .example-player {
+    display: block;
+    width: 100%;
+    max-width: 840px;
+    height: auto;
+    background: #142d50;
+}
+.example-card img { margin-bottom: .35em; }
+@media (max-width: 740px) {
+    .example-grid { grid-template-columns: 1fr; }
+}

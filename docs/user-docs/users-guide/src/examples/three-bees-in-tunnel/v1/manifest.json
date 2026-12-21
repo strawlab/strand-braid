@@ -1,0 +1,27 @@
+{
+  "source": "https://doi.org/10.5281/zenodo.18480289",
+  "paper": "https://doi.org/10.21769/BioProtoc.5901",
+  "authors": [
+    "Michael JM Harrap",
+    "Andrew D. Straw"
+  ],
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "source_files_sha256": {
+    "20251015_172023_original.braidz": "25736e9fb3def7fe1238ae4ce72cf29f8d0786a4ff4f459d0102d8f8da271f28",
+    "movie20251015_172029.646554245_Basler-40290626.mp4": "014f7a66bdbccbedaae10bc97220c4f4c2be40cf7a8f104b21990a03f91d1baa",
+    "tunnelonlywithflower.stl": "d1abd28f732d9dd9dcaa16a594edd6d333069b1ce24a2a4a47d4f08bbaff56d4"
+  },
+  "recording_directory": "braid_tracking_data.zip/braid_tracking_data/bee_tracking/multibee_tracking_data/1720/",
+  "model": "protocol_downloads.zip/protocol_downloads/custom_equipment_cad_files/Insect_flight_arena_with_frame/tunnelonlywithflower.stl",
+  "tracking_hz": 40,
+  "command": "braid-process-video config-toml --config-toml three-bees-in-tunnel.toml",
+  "output": "three-bees-in-tunnel.mp4",
+  "frames_inclusive": [
+    811,
+    1016
+  ],
+  "video_seconds_inclusive": [
+    6.975,
+    12.1
+  ]
+}
