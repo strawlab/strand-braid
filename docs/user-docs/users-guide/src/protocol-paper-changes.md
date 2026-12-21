@@ -1,8 +1,9 @@
 # Changes since the protocol paper
 
-The protocol paper "Low-Latency Multicamera 3D Tracking of Insects With Braid"
-(Bio-protocol; [preprint](https://www.biorxiv.org/content/10.64898/2026.08.21.745392),
-[data and downloads](https://doi.org/10.5281/zenodo.24309102)) describes
+[Harrap and Straw (2026)](https://doi.org/10.21769/BioProtoc.5901) published
+*Low-Latency Multicamera 3D Tracking of Insects With Braid*
+in *Bio-protocol* 16(24), e5901. The paper and its
+[data and downloads](https://doi.org/10.5281/zenodo.24309102) describe
 Strand-Braid version **1.0.0-rc.6**. This page lists, step by step, what is
 different in later versions and two corrections to the paper itself. Versions
 1.0.0-rc.7 and later are covered. The full list of changes is in

@@ -2,59 +2,94 @@
 
 ## Overview
 
-The `braid-process-video` program will takes video files and process them to
-produce various outputs.
+`braid-process-video` combines recordings from one or more cameras into a
+single MP4. It uses the timestamps embedded in the recordings to align
+the camera views, even when the cameras saved different numbers of images.
+The original recordings remain unchanged.
 
-<!--- todo: convert image to show .mp4 not .mkv -->
+A BRAIDZ archive from the same experiment adds tracking information.
+The renderer can mark 2D detections in each image, project the estimated
+3D positions back into the camera views, or show the trajectories
+alongside a model of the arena. These overlays use the saved tracking
+results. [Offline retracking](braid_offline_retracking.md) describes how
+to recompute the trajectories.
 
-![images/braid-process-video.png](images/braid-process-video.png)
+The input videos must be saved by Braid or Strand Camera, which store a
+timestamp with every frame.
 
-As shown in the figure, this program takes `.mp4` (or `.fmf`) video input files
-saved by Braid and a configuration file and then creates an output `.mp4` video
-which stitches the input videos together. Optionally, it can also plot 2D
-detections from a `.braidz` file on top of the raw video.
+![Camera recordings, an optional TOML configuration and an optional BRAIDZ archive produce a composite MP4.](images/braid-process-video.png)
 
-## Note
+## Automatic configuration
 
-- The input videos must be saved by Braid to ensure that the timestamps for each
-  frame in the file are correctly stored.
+For a directory containing camera movies recorded by Braid and at most
+one BRAIDZ archive, the following command generates a default configuration
+and renders the video.
 
-## Example usage 1: Automatic determination of inputs
-
-If a directory contains a single `.braidz` file and one or more video files,
-`braid-process-video` can automatically generate a video with default options.
-In this case run it like so:
-
-```ignore
-braid-process-video auto-config --input-dir /path/to/video-and-braidz-files
+```sh
+braid-process-video auto-config --input-dir /path/to/experiment
 ```
 
-## Example usage 2: Use of a `.toml` configuration file
+The output is `/path/to/experiment-rendered.mp4`. Before rendering,
+`auto-config` prints the TOML configuration it will use in the terminal
+log. The text between the lines of three backticks can be saved as
+`experiment.toml` and edited for subsequent runs. Absolute input paths
+remain valid if the configuration file moves.
 
-Here is an example configuration file `braid-bundle-videos.toml`:
+## Custom configuration
 
-```ignore
-# The .braidz file with 2D detection data (optional).
+This configuration combines two camera views and overlays the 2D detections
+from the corresponding BRAIDZ archive. Relative paths refer to the
+directory containing the TOML file.
+
+```toml
 input_braidz = "20211011_163203.braidz"
 
-# This stanza specified that an output video will be made.
+[[input_video]]
+filename = "movie20211011_163224.mp4"
+
+[[input_video]]
+filename = "movie20211011_163228.mp4"
+
 [[output]]
-type = 'video'
-filename = 'composite.mp4'
-
-# The following sections specify video sources to use as input.
-[[input_video]]
-filename = 'movie20211011_163224.mp4'
-
-[[input_video]]
-filename = 'movie20211011_163228.mp4'
+type = "video"
+filename = "composite.mp4"
 ```
 
-With such a configuration file, run the program like so:
+With this configuration saved as `experiment.toml`, the following command
+writes `composite.mp4`.
 
-```ignore
-braid-process-video config-toml --config-toml braid-bundle-videos.toml
+```sh
+braid-process-video config-toml --config-toml experiment.toml
 ```
+
+## Examples
+
+The [Braid examples](examples/gallery.md) show three honey bee flights from
+[Harrap and Straw (2026)](https://doi.org/10.21769/BioProtoc.5901). Each
+example page has the complete TOML file used to render its video and a ZIP
+with the tracking archive, the camera recordings and the tunnel model.
+
+| Recording | Rendering settings |
+| --- | --- |
+| [A bee flying to a flower](examples/bee-flying-to-flower.md) | Two camera views and the positions of all five cameras |
+| [A bee approaching a flower twice](examples/bee-second-approach-to-flower.md) | A 19-second interval with a three-second trail |
+| [Three bees](examples/three-bees-in-tunnel.md) | Separate colors for tracks 1, 3 and 8 |
+
+The same input files are in the
+[source dataset on Zenodo](https://doi.org/10.5281/zenodo.18480289).
+
+- `braid_tracking_data.zip` contains the BRAIDZ and camera files under
+  `braid_tracking_data/bee_tracking/` in `bee_tracking_data/1740/`,
+  `bee_tracking_data/1427/` and `multibee_tracking_data/1720/`.
+- `protocol_downloads.zip` contains
+  `custom_equipment_cad_files/Insect_flight_arena_with_frame/tunnelonlywithflower.stl`
+  under its top-level folder.
+
+The frame timestamps in these camera recordings are Braid time. The camera
+receive times in the BRAIDZ archives are about 24 ms later, almost one 25 ms
+tracking interval, so matching these recordings to receive times would assign
+each image to the preceding tracking frame. The next section describes how
+this is avoided.
 
 ## Matching video frames to tracking data
 

@@ -33,6 +33,10 @@
   views, an output width, a caption, and holding each camera image with its
   overlays until the next image arrives. They are described in the User's
   Guide.
+* The User's Guide has a chapter of examples: three honey bee flights from
+  the Braid protocol paper, each with its rendered video, the
+  `braid-process-video` configuration that produced it and the downloadable
+  data.
 * Fixed `braid-process-video` slow motion. A `time_dilation_factor` of 2.0
   now doubles the duration. Previously it tripled it.
 * `braid-process-video` uses the default codec when `[output.video_options]`

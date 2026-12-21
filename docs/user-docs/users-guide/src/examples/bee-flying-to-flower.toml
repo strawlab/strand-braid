@@ -1,0 +1,36 @@
+# Put this file beside the BRAIDZ, camera movies and tunnelonlywithflower.stl.
+input_braidz = "20250630_174010_original.braidz"
+sync_threshold_microseconds = 10000
+skip_n_first_output_frames = 0
+max_num_frames = 241
+
+[[input_video]]
+filename = "movie20250630_174011.171790023_Basler-40311076.mp4"
+
+[[input_video]]
+filename = "movie20250630_174011.171549982_Basler-40290626.mp4"
+
+[[output]]
+type = "video"
+filename = "bee-flying-to-flower.mp4"
+
+[output.video_options]
+codec = "openh264"
+columns = 1
+output_width = 1600
+caption = "Recorded video  20 fps     |     2d data and 3d reconstruction  40 Hz     |     Replay: 0.5x speed"
+hold_last_frame = true
+time_dilation_factor = 2.0
+feature_style = "display:none"
+cam_text_style = "display:none"
+reprojected_style = "fill:none;stroke-width:6"
+reprojected_radius = "26"
+object_ids = [0]
+object_colors = ["#4be5ed", "#ff90c6", "#c0ed65"]
+
+[output.video_options.arena]
+stl = "tunnelonlywithflower.stl"
+trail_frames = 120
+show_cameras = true
+show_rays_to_3d_object = true
+legend = "Lines show cameras contributing to the 3D estimate"
