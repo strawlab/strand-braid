@@ -6,7 +6,7 @@ use machine_vision_formats::pixel_format::RGB8;
 
 use frame_source::h264_source::SeekRead;
 use frame_source::{FrameDataSource, Result};
-use strand_cam_remote_control::Mp4RecordingConfig;
+use strand_cam_remote_control::{H264Metadata, H264MetadataTimestampSource, Mp4RecordingConfig};
 use strand_dynamic_frame::DynamicFrameOwned;
 
 #[test]
@@ -295,4 +295,36 @@ fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
         &written.creation_time
     ));
     Ok(())
+}
+
+#[test]
+fn h264_timestamp_source_is_optional_and_round_trips() {
+    let legacy = serde_json::json!({
+        "version": strand_cam_remote_control::H264_METADATA_VERSION,
+        "writing_app": "strand-cam",
+        "creation_time": "2025-06-30T17:40:11.150002+02:00"
+    });
+    let mut metadata: H264Metadata = serde_json::from_value(legacy).unwrap();
+    assert_eq!(metadata.timestamp_source, None);
+    assert!(
+        serde_json::to_value(&metadata)
+            .unwrap()
+            .get("timestamp_source")
+            .is_none()
+    );
+    for (source, name) in [
+        (H264MetadataTimestampSource::BraidTime, "BraidTime"),
+        (
+            H264MetadataTimestampSource::CameraHostReceiveTime,
+            "CameraHostReceiveTime",
+        ),
+    ] {
+        metadata.timestamp_source = Some(source);
+        let value = serde_json::to_value(&metadata).unwrap();
+        assert_eq!(value["timestamp_source"], name);
+        assert_eq!(
+            serde_json::from_value::<H264Metadata>(value).unwrap(),
+            metadata
+        );
+    }
 }
