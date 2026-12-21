@@ -21,6 +21,7 @@ use peek2::Peek2;
 pub(crate) type FrameReader =
     Peek2<Box<dyn Iterator<Item = Result<FrameData, frame_source::Error>>>>;
 
+mod arena;
 mod argmin;
 
 use strand_dynamic_frame::{DynamicFrame, DynamicFrameOwned};
@@ -90,12 +91,17 @@ pub(crate) struct SyncedPictures {
     pub(crate) recon: Option<FlydraMultiCameraSystem<f64>>,
 }
 
+struct Reprojection {
+    id: u32,
+    xy: (NotNan<f64>, NotNan<f64>),
+}
+
 impl SyncedPictures {
     fn project_kests(
         &self,
         cam: &CameraSource,
         recon: &Option<FlydraMultiCameraSystem<f64>>,
-    ) -> Vec<(NotNan<f64>, NotNan<f64>)> {
+    ) -> Vec<Reprojection> {
         let recon = match recon {
             Some(recon) => recon,
             None => {
@@ -122,7 +128,10 @@ impl SyncedPictures {
                     let x = pix2d.coords.x;
                     let y = pix2d.coords.y;
                     if x >= 0.0 && y >= 0.0 && x <= cam.width() as f64 && y <= cam.height() as f64 {
-                        Some((NotNan::new(x).unwrap(), NotNan::new(y).unwrap()))
+                        Some(Reprojection {
+                            id: kest_row.obj_id,
+                            xy: (NotNan::new(x).unwrap(), NotNan::new(y).unwrap()),
+                        })
                     } else {
                         None
                     }
@@ -309,7 +318,7 @@ pub(crate) struct PerCamRenderFrame<'a> {
     pub(crate) p: &'a PerCamRender,
     pub(crate) png_buf: Option<Vec<u8>>,
     pub(crate) points: Vec<(NotNan<f64>, NotNan<f64>)>,
-    pub(crate) reprojected_points: Vec<(NotNan<f64>, NotNan<f64>)>,
+    pub(crate) reprojected_points: Vec<Reprojection>,
     pub(crate) pts_dt: jiff::ZonedDateTime,
 }
 
@@ -682,6 +691,8 @@ pub async fn run_config(
         })
         .collect::<Result<_>>()?;
 
+    let rig = arena::CameraRig::from_archive(&cfg.output, braid_archive.as_mut(), &camera_names)?;
+
     // Build iterator to iterate over output frames. This is equivalent to
     // iterating over synchronized input frames.
     let moment_iter: Box<dyn Iterator<Item = _>> = if braidz_only {
@@ -797,7 +808,7 @@ pub async fn run_config(
 
             match output {
                 OutputConfig::Video(v) => Ok(OutputStorage::Video(Box::new(
-                    output_video::VideoStorage::new(&v, &output_filename, &sources)?,
+                    output_video::VideoStorage::new(&v, &output_filename, &sources, rig.as_ref())?,
                 ))),
                 OutputConfig::DebugTxt(_) => {
                     Ok(OutputStorage::Debug(DebugStorage::new(&output_filename)?))
@@ -844,6 +855,15 @@ pub async fn run_config(
 
     let mut history_state = HistoryState::new();
 
+    // Retain at most one complete frame per camera, shared by video outputs.
+    // Debug and BRAIDZ sinks always receive only the current measurements.
+    let hold = output_storage
+        .iter()
+        .any(|o| matches!(o, OutputStorage::Video(v) if v.video_options.hold_last_frame));
+    let mut previous = Vec::new();
+    if hold {
+        previous.resize_with(sources.len(), || None);
+    }
     // Iterate over all output frames.
     for (out_fno, synced_data) in moment_iter.enumerate() {
         if let Some(pb) = pb.as_mut() {
@@ -880,8 +900,13 @@ pub async fn run_config(
         // --- Done collecting input data for this timepoint. -----
         for output in output_storage.iter_mut() {
             output
-                .render_frame(out_fno, &synced_data, &all_cam_render_data)
+                .render_frame(out_fno, &synced_data, &all_cam_render_data, &previous)
                 .await?;
+        }
+        for (slot, current) in previous.iter_mut().zip(all_cam_render_data) {
+            if current.png_buf.is_some() {
+                *slot = Some(current);
+            }
         }
     }
 
