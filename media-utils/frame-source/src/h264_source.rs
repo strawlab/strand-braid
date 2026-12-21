@@ -224,6 +224,18 @@ impl<H: SeekableH264Source> H264Source<H> {
         &self.seekable_h264_source
     }
 
+    /// Indexed precision times in decode order, only when MISP is the
+    /// selected timestamp source. Other timing modes may ignore embedded tags.
+    pub fn misp_timestamps(&self) -> Option<impl Iterator<Item = jiff::Timestamp> + '_> {
+        (self.timestamp_source == Some(TimestampSource::MispMicrosectime)).then(|| {
+            self.frame_time_info.iter().map(|frame| {
+                frame
+                    .precise_timestamp
+                    .expect("MISP timestamps checked on open")
+            })
+        })
+    }
+
     /// Per-sample timing (decode duration + composition offset) for MP4
     /// sources, indexed by frame number (see [`FrameData::idx`]). `None` for
     /// non-MP4 sources.
@@ -723,6 +735,17 @@ where
             }
         }
 
+        // The FPS estimate and the frame iterator both rely on a complete
+        // sequence when the selected timestamp source is MISP.
+        if timestamp_source == Some(TimestampSource::MispMicrosectime)
+            && let Some(i) = frame_time_info
+                .iter()
+                .position(|f| f.precise_timestamp.is_none())
+        {
+            return Err(crate::Error::H264TimestampError(format!(
+                "Missing MISP timestamp at sample {i}"
+            )));
+        }
         let average_fps = calc_avg_fps(&frame_time_info[..]);
 
         // Note that the source's per-sample timing (stts/ctts) is passed through
