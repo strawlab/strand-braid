@@ -149,7 +149,7 @@ pub struct VideoOutputConfig {
     pub filename: String,
     /// If the output type is "mp4", the options for the emitted MP4 file.
     #[serde(default)]
-    pub video_options: VideoOutputOptions,
+    pub video_options: Box<VideoOutputOptions>,
 }
 
 impl Validate for VideoOutputConfig {
@@ -159,10 +159,11 @@ impl Validate for VideoOutputConfig {
     /// filenames.
     fn validate<P: AsRef<Path>>(self, basedir: Option<P>) -> Result<Valid<Self>> {
         // Validate `filename`
-        let filename = base_join_inner(self.filename, basedir)?;
-
-        // Validate `video_options`.
-        let video_options = self.video_options.validate()?.0;
+        let filename = base_join_inner(self.filename, basedir.as_ref())?;
+        let mut video_options = Box::new(self.video_options.validate()?.0);
+        if let Some(panel) = &mut video_options.arena {
+            panel.stl = base_join_inner(std::mem::take(&mut panel.stl), basedir)?;
+        }
         Ok(Valid(Self {
             filename,
             video_options,
@@ -174,7 +175,7 @@ impl Default for VideoOutputConfig {
     fn default() -> Self {
         Self {
             filename: "output.mp4".to_string(),
-            video_options: VideoOutputOptions::default(),
+            video_options: Box::default(),
         }
     }
 }
@@ -191,10 +192,82 @@ pub enum VideoCodecConfig {
     LessAvc,
 }
 
+/// Orthographic view of an STL in the same coordinate system as the calibration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ArenaOptions {
+    pub stl: String,
+    /// Metres per model unit.
+    pub scale: Option<f64>,
+    /// Translation in metres after scaling.
+    #[serde(default)]
+    pub offset: [f64; 3],
+    #[serde(default)]
+    pub trail_frames: usize,
+    /// Direction of the orthographic view, in degrees, as a rotation about
+    /// the Z axis of the calibration. At 0 the view looks along +Y with +X
+    /// pointing right in the image. Positive values turn the view
+    /// counterclockwise as seen from +Z.
+    #[serde(default = "default_view_azimuth_degrees")]
+    pub view_azimuth_degrees: f64,
+    /// Angle in degrees by which the view looks down on the XY plane: 0 is a
+    /// side view with +Z pointing up in the image and 90 looks along -Z.
+    #[serde(default = "default_view_elevation_degrees")]
+    pub view_elevation_degrees: f64,
+    /// Length in metres of the scale bar.
+    #[serde(default = "default_scale_bar_length")]
+    pub scale_bar_length: f64,
+    /// Draw calibrated cameras and their truncated fields of view.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub show_cameras: bool,
+    /// Length in metres of the frustum drawn for each camera, measured along
+    /// its optical axis.
+    #[serde(default = "default_camera_frustum_depth")]
+    pub camera_frustum_depth: f64,
+    /// Connect contributing camera centers to the estimated 3D object position.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub show_rays_to_3d_object: bool,
+    /// Optional single line of text near the bottom of the arena panel.
+    pub legend: Option<String>,
+}
+
+// The default view was chosen for the flight tunnel of the example gallery.
+fn default_view_azimuth_degrees() -> f64 {
+    (std::f64::consts::PI + 0.32).to_degrees()
+}
+
+fn default_view_elevation_degrees() -> f64 {
+    0.42_f64.to_degrees()
+}
+
+fn default_scale_bar_length() -> f64 {
+    0.1
+}
+
+fn default_camera_frustum_depth() -> f64 {
+    0.15
+}
+
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct VideoOutputOptions {
+    /// Keep a camera's last image, overlays and label together across gaps.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub hold_last_frame: bool,
+    /// Restrict Kalman overlays and arena tracks to these IDs, in palette order.
+    pub object_ids: Option<Vec<u32>>,
+    /// CSS stroke colors, cycled by object ID or index in object_ids.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub object_colors: Vec<String>,
+    /// Crop every camera to [left, top, width, height] in source pixels.
+    pub crop: Option<[u32; 4]>,
+    /// Maximum number of camera panels per row.
+    pub columns: Option<usize>,
+    /// Pixel width of the entire movie, preserving aspect ratio.
+    pub output_width: Option<u32>,
+    pub arena: Option<ArenaOptions>,
     /// The codec to use when encoding video.
+    #[serde(default)]
     pub codec: VideoCodecConfig,
     /// The space surrounding each image in the composite view.
     ///
@@ -229,6 +302,8 @@ pub struct VideoOutputOptions {
     ///
     /// The default value of `None` will resolve to [`crate::DEFAULT_CAMERA_TEXT_STYLE`].
     pub cam_text_style: Option<String>,
+    /// Optional single line across the bottom of the composite movie.
+    pub caption: Option<String>,
     /// The title of the saved video, set in the segment metadata.
     ///
     /// The default value of `None` means this value will not be set in the
@@ -240,8 +315,58 @@ pub struct VideoOutputOptions {
 }
 
 impl VideoOutputOptions {
+    pub(crate) fn color(&self, id: u32) -> Option<&str> {
+        let index = match &self.object_ids {
+            Some(ids) => ids.iter().position(|&i| i == id)?,
+            None => id as usize,
+        };
+        // An empty string preserves the configured SVG style.
+        Some(if self.object_colors.is_empty() {
+            ""
+        } else {
+            &self.object_colors[index % self.object_colors.len()]
+        })
+    }
+
     fn validate(self) -> Result<Valid<Self>> {
-        // Validate `time_dilation_factor`.
+        anyhow::ensure!(self.columns != Some(0), "columns must be positive");
+        anyhow::ensure!(
+            self.output_width
+                .is_none_or(|w| w >= 2 && w.is_multiple_of(2)),
+            "output_width must be positive and even"
+        );
+        for color in &self.object_colors {
+            anyhow::ensure!(
+                color.len() == 7
+                    && color.starts_with('#')
+                    && color[1..].bytes().all(|b| b.is_ascii_hexdigit()),
+                "Expected #RRGGBB object color, got {color}"
+            );
+        }
+        if let Some(panel) = &self.arena {
+            anyhow::ensure!(
+                panel.scale.is_none_or(|s| s.is_finite() && s > 0.)
+                    && panel.offset.iter().all(|v| v.is_finite()),
+                "invalid arena scale or offset"
+            );
+            anyhow::ensure!(
+                panel.view_azimuth_degrees.is_finite() && panel.view_elevation_degrees.is_finite(),
+                "arena view angles must be finite"
+            );
+            anyhow::ensure!(
+                panel.scale_bar_length.is_finite() && panel.scale_bar_length > 0.,
+                "arena scale_bar_length must be finite and positive"
+            );
+            anyhow::ensure!(
+                panel.camera_frustum_depth.is_finite() && panel.camera_frustum_depth > 0.,
+                "arena camera_frustum_depth must be finite and positive"
+            );
+        }
+        anyhow::ensure!(
+            self.time_dilation_factor
+                .is_none_or(|v| v.is_finite() && v > 0.),
+            "time_dilation_factor must be finite and positive"
+        );
         let time_dilation_factor = if self.time_dilation_factor == Some(1.0) {
             None
         } else {

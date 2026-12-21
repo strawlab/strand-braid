@@ -261,6 +261,7 @@ serde-xml-rs = "0.8"
 serde_json = "1.0.142"
 shellexpand = "2.0"
 simba = { version = "0.10", default-features = false }
+stl_io = "0.11"
 stream-cancel = "0.8"
 tabled = "0.22.0"
 tagger = "4.0"

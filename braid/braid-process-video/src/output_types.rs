@@ -19,6 +19,7 @@ impl<'lib, 'fonts> OutputStorage<'lib, 'fonts> {
         out_fno: usize,
         synced_data: &crate::SyncedPictures,
         all_cam_render_data: &[PerCamRenderFrame<'_>],
+        previous: &[Option<PerCamRenderFrame<'_>>],
     ) -> Result<()> {
         match self {
             OutputStorage::Debug(d) => {
@@ -29,7 +30,7 @@ impl<'lib, 'fonts> OutputStorage<'lib, 'fonts> {
                     .await?;
             }
             OutputStorage::Video(v) => {
-                v.render_frame(out_fno, synced_data, all_cam_render_data)
+                v.render_frame(out_fno, synced_data, all_cam_render_data, previous)
                     .await?;
             }
         }
@@ -119,7 +120,12 @@ impl DebugStorage {
                 Ok::<_, eyre::Error>(())
             };
             write_it(&cam_render_data.points, "feature")?;
-            write_it(&cam_render_data.reprojected_points, "reprojected")?;
+            let pixels: Vec<_> = cam_render_data
+                .reprojected_points
+                .iter()
+                .map(|p| p.xy)
+                .collect();
+            write_it(&pixels, "reprojected")?;
         }
         Ok(())
     }
