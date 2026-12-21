@@ -228,3 +228,144 @@ fn infer(
         format!("{count} {kind}, maximum difference {max_error} µs"),
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use TimestampClock::Automatic;
+
+    #[test]
+    fn global_setting_defaults_to_automatic() -> Result<()> {
+        for (setting, expected) in [
+            ("", Automatic),
+            ("timestamp_clock = 'automatic'", Automatic),
+            ("timestamp_clock = 'braid_time'", TimestampClock::BraidTime),
+            (
+                "timestamp_clock = 'camera_host_receive_time'",
+                TimestampClock::CameraHostReceiveTime,
+            ),
+        ] {
+            let config: crate::BraidRetrackVideoConfig =
+                toml::from_str(&format!("{setting}\noutput = []"))?;
+            assert_eq!(config.timestamp_clock, expected);
+        }
+        Ok(())
+    }
+
+    fn rows() -> Vec<Data2dDistortedRow> {
+        // At 40 Hz, a delayed camera receive time nearly coincides with
+        // the next exposure. Two points in frame 531 still mean one image.
+        let csv = "camn,frame,timestamp,cam_received_timestamp,device_timestamp,block_id,x,y,area,slope,eccentricity,frame_pt_idx,cur_val,mean_val,sumsqf_val
+1,531,1.000,1.024998,,,10,10,3,1,1,0,0,0,0
+1,531,1.000,1.024998,,,20,20,3,1,1,1,0,0,0
+1,532,1.025,1.049,,,10,10,3,1,1,0,0,0,0
+1,533,1.050,1.074,,,10,10,3,1,1,0,0,0,0";
+        csv::Reader::from_reader(csv.as_bytes())
+            .deserialize()
+            .map(|row| row.unwrap())
+            .collect()
+    }
+
+    fn video(us: &[i64]) -> FrameTimestamps<'_> {
+        FrameTimestamps {
+            declared: None,
+            kind: "MISP timestamps",
+            read: Box::new(|| {
+                Ok(us
+                    .iter()
+                    .map(|&t| Timestamp::from_microsecond(t).unwrap())
+                    .collect())
+            }),
+        }
+    }
+
+    #[test]
+    fn timestamps_are_read_only_to_identify_the_clock() -> Result<()> {
+        let unreadable = || FrameTimestamps {
+            read: Box::new(|| bail!("unreadable")),
+            ..video(&[])
+        };
+        for (setting, clock) in [
+            (TimestampClock::BraidTime, BraidTime),
+            (TimestampClock::CameraHostReceiveTime, CameraHostReceiveTime),
+        ] {
+            assert_eq!(identify("cam", setting, unreadable(), &[])?.clock, clock);
+        }
+        let error = identify("cam", Automatic, unreadable(), &[]).unwrap_err();
+        assert_eq!(error.to_string(), "unreadable");
+        Ok(())
+    }
+
+    #[test]
+    fn exact_matches_beat_a_nearby_wrong_frame() -> Result<()> {
+        let rows = rows();
+        let selection = identify("cam", Automatic, video(&[1_025_000, 1_050_000]), &rows)?;
+        assert_eq!(selection.clock, BraidTime);
+        assert_eq!(
+            nearest(&index(&rows, selection.clock), 1_025_000),
+            Some((0, 532))
+        );
+        assert_eq!(
+            nearest(&index(&rows, CameraHostReceiveTime), 1_025_000),
+            Some((2, 531))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn converted_video_and_precision_limit() -> Result<()> {
+        let rows = rows();
+        let receive = identify("cam", Automatic, video(&[1_049_007, 1_074_010]), &rows)?;
+        assert_eq!(receive.clock, CameraHostReceiveTime);
+        let late = || video(&[1_049_007, 1_074_011]);
+        let error = identify("cam", Automatic, late(), &rows)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("11 µs") && error.contains("timestamp_clock"),
+            "{error}"
+        );
+        assert_eq!(
+            identify("cam", TimestampClock::CameraHostReceiveTime, late(), &rows)?.clock,
+            CameraHostReceiveTime
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn reject_insufficient_ambiguous_and_inconsistent_evidence() {
+        for times in [
+            &[1_025_000][..],
+            &[1_024_999, 1_024_999],
+            &[1_025_000, 1_074_000],
+        ] {
+            assert!(identify("cam", Automatic, video(times), &rows()).is_err());
+        }
+    }
+
+    #[test]
+    fn metadata_is_authoritative_and_cameras_must_agree() -> Result<()> {
+        let tagged = || FrameTimestamps {
+            declared: Some(BraidTime),
+            ..video(&[1_025_000])
+        };
+        let a = identify("left", Automatic, tagged(), &rows())?;
+        assert_eq!(a.clock, BraidTime);
+        assert!(
+            identify(
+                "left",
+                TimestampClock::CameraHostReceiveTime,
+                tagged(),
+                &rows()
+            )
+            .is_err()
+        );
+        let b = identify("right", Automatic, video(&[1_049_000, 1_074_000]), &rows())?;
+        let error = common_clock(&[a, b]).unwrap_err().to_string();
+        assert!(
+            error.contains("left BraidTime") && error.contains("right CameraHostReceiveTime"),
+            "{error}"
+        );
+        Ok(())
+    }
+}
