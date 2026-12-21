@@ -232,6 +232,7 @@ fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
     let first_frame = creation_time.timestamp() + Duration::from_millis(250);
 
     let mut h264_metadata = strand_cam_remote_control::H264Metadata::new("test", creation_time);
+    h264_metadata.timestamp_source = Some(H264MetadataTimestampSource::BraidTime);
     h264_metadata.creation_time_zone = Some("America/Sao_Paulo".to_string());
     let cfg = Mp4RecordingConfig {
         codec: strand_cam_remote_control::Mp4Codec::H264LessAvc,
@@ -268,20 +269,33 @@ fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
         wtr.finish().unwrap();
     }
 
-    let size = mp4_buf.len() as u64;
-    let buf_reader: Box<dyn SeekRead + Send> =
-        Box::new(std::io::BufReader::new(std::io::Cursor::new(mp4_buf)));
-    let mp4_reader = mp4::Mp4Reader::read_header(buf_reader, size)?;
-    let src = frame_source::mp4_source::from_reader_with_timestamp_source(
-        mp4_reader,
-        false,
-        frame_source::TimestampSource::BestGuess,
-        None,
-        false,
-        None,
-    )?;
+    let open = |timestamp_source| -> Result<_> {
+        let size = mp4_buf.len() as u64;
+        let buf_reader: Box<dyn SeekRead + Send> = Box::new(std::io::BufReader::new(
+            std::io::Cursor::new(mp4_buf.clone()),
+        ));
+        let mp4_reader = mp4::Mp4Reader::read_header(buf_reader, size)?;
+        frame_source::mp4_source::from_reader_with_timestamp_source(
+            mp4_reader,
+            false,
+            timestamp_source,
+            None,
+            false,
+            None,
+        )
+    };
+    // A user-selected timing mode must not inherit the embedded clock.
+    let pts = open(frame_source::TimestampSource::Mp4Pts)?;
+    assert!(pts.misp_timestamps().is_none());
 
+    let src = open(frame_source::TimestampSource::BestGuess)?;
+    let misp = src.misp_timestamps().unwrap();
+    assert!(misp.eq((0..3).map(|i| first_frame + Duration::from_millis(i * 40))));
     let written = src.h264_metadata.as_ref().expect("H.264 metadata");
+    assert_eq!(
+        written.timestamp_source,
+        Some(H264MetadataTimestampSource::BraidTime)
+    );
     assert_eq!(written.creation_time.timestamp(), first_frame);
     assert_eq!(
         strand_datetime_conversion::to_rfc3339(&written.creation_time),

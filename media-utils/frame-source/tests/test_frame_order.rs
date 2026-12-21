@@ -41,6 +41,27 @@ use frame_source::{FrameData, Timestamp, TimestampSource};
 const MP4_FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/bframes.mp4");
 const H264_FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/bframes.h264");
 
+#[test]
+fn inspect_h264_before_reading_frames() -> Result<()> {
+    use frame_source::{FrameSourceBuilder, OpenedSource};
+
+    for path in [MP4_FIXTURE, H264_FIXTURE] {
+        let opened = FrameSourceBuilder::new(path).do_decode_h264(false).open()?;
+        match &opened {
+            OpenedSource::Mp4(src) if path == MP4_FIXTURE => {
+                assert!(src.misp_timestamps().is_none())
+            }
+            OpenedSource::AnnexB(src) if path == H264_FIXTURE => {
+                assert!(src.misp_timestamps().is_none())
+            }
+            _ => panic!("unexpected reader for {path}"),
+        }
+        let mut reader = opened.into_boxed();
+        assert_eq!(reader.decode_order_iter().next().unwrap()?.idx(), 0);
+    }
+    Ok(())
+}
+
 /// Assert the emitted frames form a strict, gap-free decode sequence: `idx()` is
 /// `0, 1, 2, ... N-1` in the order yielded.
 fn assert_gap_free_decode_order(frames: &[FrameData]) {
