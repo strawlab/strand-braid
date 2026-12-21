@@ -1,5 +1,17 @@
 ## unreleased
 
+* `braid-process-video` has new, optional video output settings: an arena
+  panel showing the 3D tracks in the wireframe of an STL model (with the
+  calibrated cameras and which of them contributed to each estimate), a
+  selection of object IDs with a color per ID, cropping, a grid of camera
+  views, an output width, a caption, and holding each camera image with its
+  overlays until the next image arrives. They are described in the User's
+  Guide.
+* Fixed `braid-process-video` slow motion. A `time_dilation_factor` of 2.0
+  now doubles the duration. Previously it tripled it.
+* `braid-process-video` uses the default codec when `[output.video_options]`
+  is given without `codec`, instead of refusing the configuration.
+
 ## 1.0.0-rc.7 - 2026-12-20
 
 ### Highlights
