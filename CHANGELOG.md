@@ -12,6 +12,20 @@
   before that from the camera's own Strand Camera page. The MP4 file is
   created when its first frame is saved rather than when recording is
   started.
+* **`braid-process-video` matches video frames to tracking data on the
+  right clock.** Video frames were always matched to the camera receive times
+  in the BRAIDZ archive, although MP4 files saved while Braid was
+  synchronized carry Braid time. With an acquisition latency near the frame
+  interval, this could show an image with the tracking data of a neighboring
+  frame. The clock is now read from the H.264 metadata. For recordings
+  without it, the frame timestamps must agree exactly with one of the two
+  clocks in the BRAIDZ archive, and otherwise processing stops with an error.
+  The new `timestamp_clock` setting gives the clock explicitly. See
+  "Matching video frames to tracking data" in the User's Guide.
+* Problems when synchronizing videos with a BRAIDZ archive in
+  `braid-process-video` (a camera or its 2D data missing from the archive, or
+  no frame matching the start of the video) are reported as errors instead
+  of panics.
 * `braid-process-video` has new, optional video output settings: an arena
   panel showing the 3D tracks in the wireframe of an STL model (with the
   calibrated cameras and which of them contributed to each estimate), a

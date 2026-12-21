@@ -402,6 +402,25 @@ impl MyAsStr for Option<TimestampSource> {
     }
 }
 
+/// A reader opened by [FrameSourceBuilder::open]. H.264 readers retain their
+/// concrete types so callers can inspect the stream before decoding frames.
+pub enum OpenedSource {
+    Mp4(Box<h264_source::H264Source<mp4_source::Mp4Source>>),
+    AnnexB(Box<h264_source::H264Source<h264_source::H264AnnexBSource>>),
+    Other(Box<dyn FrameDataSource>),
+}
+
+impl OpenedSource {
+    /// Use the same reader through the format-independent interface.
+    pub fn into_boxed(self) -> Box<dyn FrameDataSource> {
+        match self {
+            Self::Mp4(reader) => reader,
+            Self::AnnexB(reader) => reader,
+            Self::Other(reader) => reader,
+        }
+    }
+}
+
 /// Builder for frame sources. Use this to set various options on the frame
 /// source.
 pub struct FrameSourceBuilder {
@@ -448,14 +467,50 @@ impl FrameSourceBuilder {
     }
     /// Create a [FrameDataSource]
     pub fn build_source(self) -> Result<Box<dyn FrameDataSource>> {
-        build_frame_source(
-            self.input,
-            self.do_decode_h264,
-            self.timestamp_source,
-            self.srt_file_path,
-            self.show_progress,
-        )
+        Ok(self.open()?.into_boxed())
     }
+
+    /// Detect the input format and open the reader, preserving access to
+    /// H.264 stream metadata and indexed timestamps for MP4 and Annex B.
+    pub fn open(self) -> Result<OpenedSource> {
+        let metadata = std::fs::metadata(&self.input)?;
+        if metadata.is_file() {
+            let ext = self.input.extension().unwrap_or_default();
+            if ext.eq_ignore_ascii_case("mp4") {
+                return Ok(OpenedSource::Mp4(Box::new(
+                    self.build_h264_in_mp4_source()?,
+                )));
+            }
+            if ext.eq_ignore_ascii_case("h264") {
+                if self.srt_file_path.is_some() {
+                    return Err(Error::NoSrtSupportForFileType);
+                }
+                return Ok(OpenedSource::AnnexB(Box::new(
+                    self.build_h264_annexb_source()?,
+                )));
+            }
+            if ext.eq_ignore_ascii_case("mkv") {
+                return Ok(OpenedSource::Other(Box::new(self.build_mkv_source()?)));
+            }
+            let path = self.input.to_string_lossy().to_ascii_lowercase();
+            if path.ends_with(".fmf") || path.ends_with(".fmf.gz") {
+                return Ok(OpenedSource::Other(Box::new(fmf_source::from_path(
+                    &self.input,
+                )?)));
+            }
+            return Err(Error::UnknownExtensionForFile(self.input));
+        }
+        if !metadata.is_dir() {
+            return Err(Error::TiffStackNotDir(self.input));
+        }
+        if self.srt_file_path.is_some() {
+            return Err(Error::NoSrtSupportForFileType);
+        }
+        let pattern = self.input.join("*.tif");
+        let stack = pv_tiff_stack::from_path_pattern(pattern.to_str().unwrap())?;
+        Ok(OpenedSource::Other(Box::new(stack)))
+    }
+
     pub fn build_h264_in_mp4_source(
         self,
     ) -> Result<h264_source::H264Source<mp4_source::Mp4Source>> {
@@ -507,80 +562,5 @@ impl FrameSourceBuilder {
             self.do_decode_h264,
             self.timestamp_source,
         )
-    }
-}
-
-fn build_frame_source(
-    input_path: PathBuf,
-    do_decode_h264: bool,
-    timestamp_source: TimestampSource,
-    srt_file_path: Option<PathBuf>,
-    show_progress: bool,
-) -> Result<Box<dyn FrameDataSource>> {
-    let is_file = std::fs::metadata(&input_path)?.is_file();
-    if is_file {
-        if let Some(extension) = input_path.extension() {
-            let lower_ext = extension.to_str().map(|x| x.to_string().to_lowercase());
-            match lower_ext.as_deref() {
-                Some("mkv") => {
-                    if srt_file_path.is_some() {
-                        return Err(Error::NoSrtSupportForFileType);
-                    }
-                    if show_progress {
-                        return Err(Error::UnsupportedOption);
-                    }
-                    let mkv_video =
-                        strand_cam_mkv_source::mkv_source_from_path_with_timestamp_source(
-                            &input_path,
-                            do_decode_h264,
-                            timestamp_source,
-                        )?;
-                    return Ok(Box::new(mkv_video));
-                }
-                Some("mp4") => {
-                    let mp4_video = mp4_source::open_h264_in_mp4(
-                        &input_path,
-                        do_decode_h264,
-                        timestamp_source,
-                        srt_file_path,
-                        show_progress,
-                        None,
-                    )?;
-                    return Ok(Box::new(mp4_video));
-                }
-                Some("h264") => {
-                    if srt_file_path.is_some() {
-                        return Err(Error::NoSrtSupportForFileType);
-                    }
-                    let h264_video = h264_source::from_annexb_path_with_timestamp_source(
-                        &input_path,
-                        do_decode_h264,
-                        timestamp_source,
-                        None,
-                        show_progress,
-                    )?;
-                    return Ok(Box::new(h264_video));
-                }
-                _ => {}
-            }
-        }
-        let fname_lower = input_path.to_string_lossy().to_lowercase();
-        if fname_lower.ends_with(".fmf") || fname_lower.ends_with(".fmf.gz") {
-            let fmf_video = fmf_source::from_path(&input_path)?;
-            return Ok(Box::new(fmf_video));
-        }
-        Err(Error::UnknownExtensionForFile(input_path))
-    } else {
-        let dirname = input_path;
-
-        if !std::fs::metadata(&dirname)?.is_dir() {
-            return Err(Error::TiffStackNotDir(dirname));
-        }
-        let pattern = dirname.join("*.tif");
-        if srt_file_path.is_some() {
-            return Err(Error::NoSrtSupportForFileType);
-        }
-        let stack = pv_tiff_stack::from_path_pattern(pattern.to_str().unwrap())?;
-        Ok(Box::new(stack))
     }
 }

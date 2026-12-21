@@ -56,6 +56,54 @@ With such a configuration file, run the program like so:
 braid-process-video config-toml --config-toml braid-bundle-videos.toml
 ```
 
+## Matching video frames to tracking data
+
+When a BRAIDZ archive accompanies the videos, each video frame is assigned to
+a tracking frame by comparing the timestamp saved with the video frame to the
+timestamps in `data2d_distorted.csv.gz` in the archive. For every camera and
+frame, the archive holds timestamps from two clocks. `timestamp` is Braid
+time, computed by Braid's synchronization. `cam_received_timestamp` is the
+time at which the camera host received the image, which is later by the
+acquisition latency. Strand Camera saves Braid time with the video frames when
+it is available and the receive time otherwise. Comparing video timestamps
+from one clock with BRAIDZ timestamps from the other can assign an image to
+the wrong tracking frame. Versions through 1.0.0-rc.7 always compared with the
+receive times.
+
+All videos must use the same clock. With the default global setting
+`timestamp_clock = "automatic"`, the clock of each video is determined as
+follows.
+
+- Recordings made by newer versions of Strand Camera name the clock in their
+  H.264 metadata, and this is used.
+- For any other input, every frame timestamp is compared with the nearest
+  value in each of the two BRAIDZ columns for that camera. One clock must be
+  the closer one consistently and within 10 µs for every frame, and the video
+  must have at least two frames. If both clocks are equally close and select
+  the same tracking frames, the choice makes no difference and receive time
+  is used. Otherwise, `braid-process-video` stops with an error rather than
+  guess. This applies to older MP4 recordings and to FMF and Strand Camera
+  MKV files. Which clock such a file carries depends on the version of Strand
+  Camera that saved it. For example, version 0.11 saved receive times in MKV
+  files. Only the timestamps embedded in an H.264 stream are indexed when the
+  file is opened. For other inputs, the comparison reads through the file
+  once more.
+
+`braid-process-video` logs the clock of each video and what it is based on.
+
+For a recording whose clock is known, the clock can be set before the first
+TOML table.
+
+| Setting | Column in `data2d_distorted.csv.gz` |
+| --- | --- |
+| `timestamp_clock = "braid_time"` | `timestamp` |
+| `timestamp_clock = "camera_host_receive_time"` | `cam_received_timestamp` |
+
+An explicit setting bypasses the comparison. It is an error if it contradicts
+the clock named in the H.264 metadata. The separate
+`sync_threshold_microseconds` setting is the tolerance for matching individual
+frames once the clock is known. It defaults to half of the frame interval.
+
 ## Selecting frames
 
 `skip_n_first_output_frames` and `max_num_frames`, set before the first TOML
