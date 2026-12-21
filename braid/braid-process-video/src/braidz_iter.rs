@@ -9,6 +9,7 @@ use eyre::{self as anyhow, Result};
 use braid_types::{CamNum, Data2dDistortedRow, KalmanEstimatesRow, SyncFno};
 use flydra_mvg::FlydraMultiCameraSystem;
 use frame_source::FrameData;
+use strand_cam_remote_control::H264MetadataTimestampSource as Clock;
 
 use crate::{SyncedPictures, argmin::Argmin, peek2::Peek2};
 
@@ -209,6 +210,19 @@ pub(crate) fn as_ros_camid(raw_name: &str) -> String {
     ros_name
 }
 
+pub(crate) fn camera_number(cameras: &BTreeMap<String, CamNum>, name: &str) -> Result<CamNum> {
+    cameras
+        .get(name)
+        .or_else(|| cameras.get(&as_ros_camid(name)))
+        .copied()
+        .ok_or_else(|| anyhow::eyre!("No camera {name} in BRAIDZ archive"))
+}
+
+fn sync_time(row: &Data2dDistortedRow, clock: Clock) -> Result<jiff::Timestamp> {
+    crate::timestamp_clock::row_time(row, clock)
+        .ok_or_else(|| anyhow::eyre!("Missing Braid timestamp at frame {}", row.frame))
+}
+
 /// Iterate across multiple movies with a simultaneously recorded .braidz file
 /// used to synchronize the frames.
 pub(crate) struct BraidArchiveSyncVideoData<'a> {
@@ -218,6 +232,7 @@ pub(crate) struct BraidArchiveSyncVideoData<'a> {
     sync_threshold: jiff::SignedDuration,
     cur_braidz_frame: i64,
     did_have_all: bool,
+    clock: Clock,
 }
 
 impl<'a> BraidArchiveSyncVideoData<'a> {
@@ -228,6 +243,7 @@ impl<'a> BraidArchiveSyncVideoData<'a> {
         frame_readers: Vec<crate::FrameReader>,
         sync_threshold: jiff::SignedDuration,
         frame0_times: Vec<jiff::ZonedDateTime>,
+        clock: Clock,
     ) -> Result<Self> {
         assert_eq!(camera_names.len(), frame_readers.len());
 
@@ -240,73 +256,53 @@ impl<'a> BraidArchiveSyncVideoData<'a> {
 
         let camid2camn = &archive.cam_info.camid2camn;
 
-        // Backwards compatibility with old ROS names.
-        let as_camid = if camid2camn.contains_key(*earliest_start_cam_name) {
-            // If the camid2camn table has the new, "raw" name, use it.
-            str::to_string
-        } else {
-            // Otherwise, use the old ROS name.
-            if !camid2camn.contains_key(&as_ros_camid(earliest_start_cam_name)) {
-                anyhow::bail!(
-                    "Braidz archive does not contain raw camera name, but it also does not contain a ROS name."
-                );
-            }
-            as_ros_camid
-        };
-
         let earliest_start = &frame0_times[i];
-        let earliest_start_cam_num = &camid2camn.get(&as_camid(earliest_start_cam_name)).unwrap();
+        let earliest_start_cam_num = camera_number(camid2camn, earliest_start_cam_name)?;
 
         // Now get data2d row with this timestamp to find the synchronized frame number.
-        let cam_rows = data2d.get(earliest_start_cam_num).ok_or_else(|| {
+        let cam_rows = data2d.get(&earliest_start_cam_num).ok_or_else(|| {
             anyhow::anyhow!(
                 "No data2d in braidz file '{}' for camera '{}'.",
                 archive.display(),
                 earliest_start_cam_name,
             )
         })?;
-        let mut found_frame = None;
-
-        for row in cam_rows.iter() {
-            let row_dt: jiff::Timestamp = (&row.cam_received_timestamp).into();
-            if clocks_within(row_dt, earliest_start.timestamp(), sync_threshold) {
-                if let Some(frame) = &found_frame {
-                    assert_eq!(row.frame, *frame);
-                } else {
-                    found_frame = Some(row.frame);
-                }
-                break;
-            }
-        }
-        let found_frame = found_frame.unwrap();
+        // The archive can start before synchronization was established, so
+        // rows without a time on this clock are skipped.
+        let start = earliest_start.timestamp();
+        let found_frame = cam_rows
+            .iter()
+            .filter_map(|row| {
+                let dt = crate::timestamp_clock::row_time(row, clock)?;
+                clocks_within(dt, start, sync_threshold)
+                    .then(|| (dt.as_nanosecond().abs_diff(start.as_nanosecond()), row.frame))
+            })
+            .min()
+            .map(|(_, frame)| frame)
+            .ok_or_else(|| {
+                anyhow::eyre!(
+                    "No BRAIDZ frame matches {earliest_start} for {earliest_start_cam_name} using {clock:?}"
+                )
+            })?;
 
         let per_cam = camera_names
             .iter()
             .zip(frame_readers)
             .zip(frame0_times.iter())
             .map(|((cam_name, frame_reader), f0_time)| {
-                let cam_num = *camid2camn.get(&as_camid(cam_name)).unwrap();
-
-                let cam_rows = data2d.get(&cam_num).unwrap();
-                for row in cam_rows.iter() {
-                    if row.frame == found_frame {
-                        break;
-                    }
-                }
-
-                // Get the rows exclusively for this camera.
-                let cam_rows = data2d.get(&cam_num).unwrap();
-                let cam_rows_peek_iter = cam_rows.iter().peekable();
-
-                BraidArchivePerCam {
+                let cam_num = camera_number(camid2camn, cam_name)?;
+                let cam_rows = data2d
+                    .get(&cam_num)
+                    .ok_or_else(|| anyhow::eyre!("No 2D data for {cam_name}"))?;
+                Ok(BraidArchivePerCam {
                     cam_name: cam_name.to_string(),
                     frame_reader,
                     cam_num,
-                    cam_rows_peek_iter,
+                    cam_rows_peek_iter: cam_rows.iter().peekable(),
                     f0_time: f0_time.clone(),
-                }
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>>>()?;
 
         let recon = archive.calibration_info.as_ref().map(|x| {
             let CalibrationInfo { water, cameras } = x;
@@ -321,6 +317,7 @@ impl<'a> BraidArchiveSyncVideoData<'a> {
             cur_braidz_frame: found_frame,
             sync_threshold,
             did_have_all: false,
+            clock,
         })
     }
 }
@@ -339,9 +336,10 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
             let mut n_cams_done = 0;
 
             let mut trigger_timestamp = None;
+            let mut movie_time = None;
 
             // Iterate across all input mp4 cameras.
-            let camera_pictures: Vec<frame_source::Result<crate::OutTimepointPerCamera>> = self
+            let camera_pictures: Vec<Result<crate::OutTimepointPerCamera>> = self
                 .per_cam
                 .iter_mut()
                 .map(|this_cam| {
@@ -370,28 +368,14 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
                         }
                     }
 
-                    if this_cam_this_frame.is_empty() {
-                        panic!(
-                            "missing 2d data in braid archive for frame {}",
-                            this_frame_num
-                        );
+                    let row0 = this_cam_this_frame.first().ok_or_else(|| {
+                        anyhow::eyre!("Missing 2D data for {cam_name} frame {this_frame_num}")
+                    })?;
+                    let need_dt = sync_time(row0, self.clock)?;
+                    movie_time.get_or_insert(need_dt);
+                    if trigger_timestamp.is_none() {
+                        trigger_timestamp = row0.timestamp.clone();
                     }
-
-                    let row0 = &this_cam_this_frame[0];
-                    let row0_pts_dt: jiff::Timestamp = (&row0.cam_received_timestamp).into();
-                    // Get the timestamp we need.
-                    let need_stamp = &row0.cam_received_timestamp;
-                    if let Some(tt) = &row0.timestamp {
-                        if let Some(_tt2) = &trigger_timestamp {
-                            // // Hmm, why are the trigger timestamps for
-                            // // multple cameras at the same frame number
-                            // // identical?
-                            // assert_eq!(tt,tt2);
-                        } else {
-                            trigger_timestamp = Some(tt.clone());
-                        }
-                    }
-                    let need_dt: jiff::Timestamp = need_stamp.into();
 
                     let mut found = false;
 
@@ -414,7 +398,7 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
                             // before first frame in MP4? Or is a frame
                             // skipped?)
                         } else {
-                            panic!("Cam {cam_name}: frame {idx} ({p1_pts_dt}) in video is missing from BRAIDZ.");
+                            anyhow::bail!("Cam {cam_name}: frame {idx} ({p1_pts_dt}) in video is missing from BRAIDZ.");
                         }
                     } else {
                         n_cams_done += 1;
@@ -431,14 +415,14 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
                     let mp4_frame = match mp4_frame {
                         Some(Ok(f)) => f.take_decoded(),
                         Some(Err(e)) => {
-                            return Err(e);
+                            return Err(e.into());
                         }
                         None => None,
                     };
 
                     Ok(crate::OutTimepointPerCamera::new(
                         strand_datetime_conversion::with_offset(
-                            &row0_pts_dt,
+                            &jiff::Timestamp::from(&row0.cam_received_timestamp),
                             jiff::tz::Offset::UTC,
                         ),
                         mp4_frame,
@@ -460,17 +444,22 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
                 kalman_estimates,
             });
 
-            let camera_pictures: frame_source::Result<Vec<crate::OutTimepointPerCamera>> =
+            let camera_pictures: Result<Vec<crate::OutTimepointPerCamera>> =
                 camera_pictures.into_iter().collect();
 
             let camera_pictures = match camera_pictures {
                 Ok(cp) => cp,
                 Err(e) => {
-                    return Some(Err(e.into()));
+                    return Some(Err(e));
                 }
             };
 
-            let timestamp = camera_pictures[0].timestamp.clone();
+            // Only the movie clock changes. Preserve each camera's receipt
+            // timestamp for its label and for any concurrent BRAIDZ output.
+            let timestamp = strand_datetime_conversion::with_offset(
+                &movie_time.expect("at least one camera"),
+                jiff::tz::Offset::UTC,
+            );
 
             if self.did_have_all {
                 return Some(Ok(SyncedPictures {
@@ -494,4 +483,21 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
             }
         }
     }
+}
+
+#[test]
+fn selected_clock_requires_its_own_timestamp() -> Result<()> {
+    let csv = "camn,frame,timestamp,cam_received_timestamp,device_timestamp,block_id,x,y,area,slope,eccentricity,frame_pt_idx,cur_val,mean_val,sumsqf_val\n1,10,1.0,1.125,,,10,10,3,1,1,0,0,0,0\n";
+    let mut row: Data2dDistortedRow = csv::Reader::from_reader(csv.as_bytes())
+        .deserialize()
+        .next()
+        .unwrap()?;
+    assert_eq!(sync_time(&row, Clock::BraidTime)?.as_millisecond(), 1000);
+    assert_eq!(
+        sync_time(&row, Clock::CameraHostReceiveTime)?.as_millisecond(),
+        1125
+    );
+    row.timestamp = None;
+    assert!(sync_time(&row, Clock::BraidTime).is_err());
+    Ok(())
 }

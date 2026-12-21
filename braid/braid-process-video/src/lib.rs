@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, io::Write};
 
 use eyre::{self as anyhow, Result, WrapErr};
 use flydra_mvg::FlydraMultiCameraSystem;
-use frame_source::{FrameData, FrameDataSource};
+use frame_source::FrameData;
 use futures::future::join_all;
 use indicatif::{ProgressBar, ProgressStyle};
 use ordered_float::NotNan;
@@ -28,12 +28,13 @@ use strand_dynamic_frame::{DynamicFrame, DynamicFrameOwned};
 
 mod braidz_iter;
 mod synced_iter;
+mod timestamp_clock;
 
 mod config;
 pub(crate) use config::FeatureDetectionMethod;
 pub use config::{
-    BraidRetrackVideoConfig, BraidzOutputConfig, OutputConfig, Valid, Validate, VideoOutputConfig,
-    VideoSourceConfig,
+    BraidRetrackVideoConfig, BraidzOutputConfig, OutputConfig, TimestampClock, Valid, Validate,
+    VideoOutputConfig, VideoSourceConfig,
 };
 
 mod auto_config_generator;
@@ -516,28 +517,36 @@ pub async fn run_config(
         .as_ref()
         .map(|archive| archive.expected_fps as f32);
 
+    let mut data2d = BTreeMap::new();
+    if let Some(ref mut braidz) = braid_archive.as_mut() {
+        for row in braidz.iter_data2d_distorted()? {
+            let row = row?;
+            let cam_entry = &mut data2d.entry(row.camn).or_insert_with(Vec::new);
+            cam_entry.push(row);
+        }
+    }
+
+    let mut clocks = Vec::new();
     tracing::debug!("Opening {} frame sources", cfg.input_video.len());
-    let frame_sources: Vec<_> = cfg
+    let frame_sources = cfg
         .input_video
         .iter()
         .map(|s| {
             tracing::debug!("Opening frame source {}", s.filename);
             frame_source::FrameSourceBuilder::new(&s.filename)
                 .timestamp_source(s.timestamp_source.clone())
-                .build_source()
+                .open()
         })
-        .collect::<frame_source::Result<Vec<Box<dyn FrameDataSource>>>>()?;
+        .collect::<frame_source::Result<Vec<_>>>()?;
     tracing::debug!("Frame sources opened");
-
-    let frame_sources = Box::new(frame_sources);
-    let frame_sources: &'static mut [Box<dyn FrameDataSource>] = frame_sources.leak();
 
     // Get `sources` from video inputs, parsing all camera names.
     let mut sources: Vec<CameraSource> = cfg
         .input_video
         .iter()
-        .zip(frame_sources.iter_mut())
-        .map(|(s, frame_source)| {
+        .zip(frame_sources)
+        .map(|(s, opened)| {
+            let (frame_source, frame_times) = timestamp_clock::inspect(&opened, s);
             let frame0_time = frame_source.frame0_time().ok_or_else(|| {
                 eyre::eyre!(
                     "could not determine first frame timestamp for {}",
@@ -560,11 +569,6 @@ pub async fn run_config(
 
             let title: Option<String> = frame_source.camera_name().map(Into::into);
 
-            // Synchronization across cameras relies on monotonically increasing
-            // per-frame timestamps, so read frames in presentation (display)
-            // order rather than decode order (they differ for B-frame streams).
-            let reader = Some(Peek2::new(frame_source.presentation_order_iter()?));
-
             let full_path = std::path::PathBuf::from(&s.filename);
 
             let (filename, cam_from_filename) = braidz_types::camera_name_from_filename(&full_path);
@@ -575,7 +579,7 @@ pub async fn run_config(
             };
             tracing::info!("Video source: {filename}, timestamp_source: {timestamp_source}, average framerate: {av_fps_str}");
 
-            let cam_id = CameraIdentifier::MovieOnly(MovieCamId {
+            let mut movie = MovieCamId {
                 _full_path: full_path,
                 filename,
                 timestamp_source,
@@ -583,9 +587,34 @@ pub async fn run_config(
                 title,
                 cam_from_filename,
                 frame0_time,
-                reader,
+                reader: None,
                 my_framerate,
-            });
+            };
+            if let Some(archive) = &braid_archive {
+                let name = movie
+                    .raw_name()
+                    .ok_or_else(|| eyre::eyre!("No camera name for {}", s.filename))?;
+                let cam = braidz_iter::camera_number(&archive.cam_info.camid2camn, &name)?;
+                let rows = data2d
+                    .get(&cam)
+                    .ok_or_else(|| eyre::eyre!("No 2D data for {name}"))?;
+                clocks.push(timestamp_clock::identify(
+                    &name,
+                    cfg.timestamp_clock,
+                    frame_times,
+                    rows,
+                )?);
+            } else {
+                drop(frame_times);
+            }
+
+            // Synchronization across cameras relies on monotonically increasing
+            // per-frame timestamps, so read frames in presentation (display)
+            // order rather than decode order (they differ for B-frame streams).
+            let frame_source = Box::leak(opened.into_boxed());
+            movie.reader = Some(Peek2::new(frame_source.presentation_order_iter()?));
+
+            let cam_id = CameraIdentifier::MovieOnly(movie);
 
             let per_cam_render = PerCamRender::from_reader(&cam_id);
 
@@ -671,15 +700,6 @@ pub async fn run_config(
     } else {
         false
     };
-
-    let mut data2d = BTreeMap::new();
-    if let Some(ref mut braidz) = braid_archive.as_mut() {
-        for row in braidz.iter_data2d_distorted()? {
-            let row = row?;
-            let cam_entry = &mut data2d.entry(row.camn).or_insert_with(Vec::new);
-            cam_entry.push(row);
-        }
-    }
 
     let camera_names: Vec<String> = sources
         .iter()
@@ -772,6 +792,7 @@ pub async fn run_config(
                 frame_readers,
                 sync_threshold,
                 frame0_times,
+                timestamp_clock::common_clock(&clocks)?,
             )?)
         } else if let Some(approx_start_time) = approx_start_time {
             // In this path, we use the timestamps in the saved videos as the source
