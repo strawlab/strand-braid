@@ -6,3 +6,7 @@ scratch/
 /licenses/
 /led-box/led-box/THIRD-PARTY-LICENSES.yml
 /led-box/led-box-standalone/THIRD-PARTY-LICENSES.yml
+
+# maturin output. maturin 1.17.0 packs every file in the crate directory that
+# git does not ignore into the sdist, including the sdist it is writing.
+/braidz/braidz-parser/braidz-chunked-iter/pybraidz-chunked-iter/dist/
