@@ -13,7 +13,6 @@ toml.workspace = true
 clap.workspace = true
 tracing.workspace = true
 eyre.workspace = true
-dotenv.workspace = true
 
 env-tracing-logger.workspace = true
 exe-dirs.workspace = true

@@ -100,15 +100,14 @@ where
 /// One-time process setup shared by every backend.
 fn init_process() {
     std::panic::set_hook(Box::new(tracing_panic::panic_hook));
-    dotenv::dotenv().ok();
 }
 
 /// Point `pylon-shimload` at a Pylon shim bundled next to this executable.
 ///
 /// The portable zip packages ship the shim beside `strand-cam`. An explicit
-/// `PYLON_CABI` (from the environment or a `.env` file) always wins; with no
-/// bundled shim, `pylon-shimload` falls back to the system library search (as
-/// used by the `.deb`, which installs a `libpylon-cabi.so` symlink).
+/// `PYLON_CABI` always wins; with no bundled shim, `pylon-shimload` falls back
+/// to the system library search (as used by the `.deb`, which installs a
+/// `libpylon-cabi.so` symlink).
 fn use_bundled_pylon_shim() {
     if std::env::var_os(ci2_pylon::SHIM_ENV_VAR).is_some() {
         return;
