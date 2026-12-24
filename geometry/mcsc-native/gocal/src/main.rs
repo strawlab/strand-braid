@@ -5,6 +5,7 @@ use camino::Utf8PathBuf;
 use clap::Parser;
 use eyre::{Context, Result, eyre};
 use mcsc_native::{ini_to_mcsc_config, load_mcsc_data, parse_mcsc_config, run_mcsc};
+use tracing_subscriber::EnvFilter;
 
 /// Multi-camera self-calibration tool
 #[derive(Parser, Debug)]
@@ -20,13 +21,12 @@ fn main() -> Result<()> {
         // Setup tracing but look just like a plain print for maximum
         // Octave-like readability.  Default to info level if RUST_LOG is not
         // set.
-        if std::env::var_os("RUST_LOG").is_none() {
-            // This is safe because we are at the start of main and no threads could
-            // have been spawned yet.
-            unsafe { std::env::set_var("RUST_LOG", "info") };
-        }
+        let filter = match std::env::var_os(EnvFilter::DEFAULT_ENV) {
+            Some(_) => EnvFilter::from_default_env(),
+            None => EnvFilter::new("info"),
+        };
         tracing_subscriber::fmt()
-            .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+            .with_env_filter(filter)
             .with_target(false)
             .without_time()
             .with_level(false)

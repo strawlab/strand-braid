@@ -358,12 +358,7 @@ fn export_y4m(x: ExportY4m) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "fmf=info,warn") };
-    }
-
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default("fmf=info,warn");
     let opt = Opt::parse();
 
     match opt {

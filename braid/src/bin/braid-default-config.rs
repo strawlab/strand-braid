@@ -15,7 +15,7 @@ fn main() -> Result<()> {
     // SAFETY: This is the only thread: nothing has been started yet.
     unsafe { braid_start("default-config") }?;
 
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default(braid::DEFAULT_LOG_FILTER);
 
     let version = format!("{} (git {})", env!("CARGO_PKG_VERSION"), env!("GIT_HASH"));
     tracing::info!("{} {}", env!("CARGO_PKG_NAME"), version);

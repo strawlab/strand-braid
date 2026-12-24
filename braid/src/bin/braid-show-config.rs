@@ -18,7 +18,7 @@ fn main() -> Result<()> {
     unsafe { braid_start("show-config") }
         .with_context(|| "launching show-config command".to_string())?;
 
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default(braid::DEFAULT_LOG_FILTER);
 
     let version = format!("{} (git {})", env!("CARGO_PKG_VERSION"), env!("GIT_HASH"));
     tracing::info!("{} {}", env!("CARGO_PKG_NAME"), version);

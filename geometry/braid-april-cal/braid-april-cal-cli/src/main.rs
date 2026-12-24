@@ -89,13 +89,7 @@ struct Cli {
 }
 
 fn main() -> eyre::Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // SAFETY: We ensure that this only happens in single-threaded code
-        // because this is immediately at the start of main() and no other
-        // threads have started.
-        unsafe { std::env::set_var("RUST_LOG", "info") };
-    }
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default("info");
     let opt = Cli::parse();
     perform_calibration(opt)
 }

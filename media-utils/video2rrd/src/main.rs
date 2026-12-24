@@ -87,11 +87,7 @@ fn get_timestamp(ts: &jiff::ZonedDateTime) -> i64 {
 }
 
 fn main() -> eyre::Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "info") };
-    }
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default("info");
     let opt = Opt::parse();
 
     let entity_path = if let Some(p) = opt.entity_path.as_ref() {

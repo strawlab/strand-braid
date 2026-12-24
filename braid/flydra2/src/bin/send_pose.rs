@@ -8,11 +8,7 @@ use flydra2::{Result, SendType, TimeDataPassthrough, new_model_server};
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "info") };
-    }
-    let _tracing_guard = env_tracing_logger::init();
+    let _tracing_guard = env_tracing_logger::init_with_default("info");
 
     let addr: std::net::SocketAddr = braid_types::DEFAULT_MODEL_SERVER_ADDR.parse().unwrap();
     tracing::info!("starting send_pose server at {addr}");

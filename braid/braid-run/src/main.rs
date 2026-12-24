@@ -136,8 +136,12 @@ async fn run() -> Result<()> {
     let log_file_name = std::path::PathBuf::from(shellexpand::full(&log_file_name)?.to_string());
     // TODO: delete log files older than, e.g. one week.
 
-    let _guard = env_tracing_logger::initiate_logging(Some(&log_file_name), args.disable_console)
-        .map_err(|e| eyre::eyre!("error initiating logging: {e}"))?;
+    let _guard = env_tracing_logger::initiate_logging(
+        Some(&log_file_name),
+        args.disable_console,
+        Some(braid::DEFAULT_LOG_FILTER),
+    )
+    .map_err(|e| eyre::eyre!("error initiating logging: {e}"))?;
 
     let version = format!("{} (git {})", env!("CARGO_PKG_VERSION"), env!("GIT_HASH"));
     tracing::info!("{} {}", "run", version);

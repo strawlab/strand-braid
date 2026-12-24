@@ -101,16 +101,6 @@ where
 fn init_process() {
     std::panic::set_hook(Box::new(tracing_panic::panic_hook));
     dotenv::dotenv().ok();
-
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe {
-            std::env::set_var(
-                "RUST_LOG",
-                "strand_cam=info,flydra_feature_detector=info,bg_movie_writer=info,warn",
-            )
-        };
-    }
 }
 
 /// Point `pylon-shimload` at a Pylon shim bundled next to this executable.
@@ -124,8 +114,8 @@ fn use_bundled_pylon_shim() {
         return;
     }
     if let Some(shim) = ci2_pylon::find_bundled_shim() {
-        // Like the `RUST_LOG` default in `init_process`, this runs early in
-        // startup, before the async runtime and the camera threads exist.
+        // This runs early in startup, before the async runtime and the camera
+        // threads exist.
         unsafe { std::env::set_var(ci2_pylon::SHIM_ENV_VAR, shim) };
     }
 }

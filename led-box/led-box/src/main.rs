@@ -116,11 +116,7 @@ struct Cli {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "info") };
-    }
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default("info");
 
     let cli = Cli::parse();
 
