@@ -27,8 +27,12 @@ pub struct GeneratedRun {
 /// Build the in-memory Braid configuration for a scenario: one `sim`-backed
 /// camera per scenario camera, FakeSync at the scenario frame rate, and the
 /// given calibration / output directory / control-API address.
+///
+/// `scenario_path` is the file `scenario` was read from. The cameras read it
+/// again when Braid starts them.
 pub fn build_braid_config(
     scenario: &Scenario,
+    scenario_path: &Path,
     calibration_path: &Path,
     braidz_output_dir: &Path,
     http_api_server_addr: &str,
@@ -48,6 +52,7 @@ pub fn build_braid_config(
         .map(|k| {
             let mut cam = BraidCameraConfig::default_absdiff_config(Scenario::camera_name(k));
             cam.start_backend = StartCameraBackend::Sim;
+            cam.sim_scenario_filename = Some(scenario_path.to_path_buf());
             cam
         })
         .collect();
@@ -64,10 +69,12 @@ pub fn braid_config_to_toml(config: &BraidConfig) -> eyre::Result<String> {
     Ok(toml::to_string(config)?)
 }
 
-/// Write the calibration XML and the Braid config TOML for `scenario` into
-/// `out_dir`, returning the resulting paths.
+/// Write the calibration XML and the Braid config TOML for `scenario`, which
+/// was read from `scenario_path`, into `out_dir`, returning the resulting
+/// paths.
 pub fn generate_run(
     scenario: &Scenario,
+    scenario_path: &Path,
     out_dir: &Path,
     http_api_server_addr: &str,
 ) -> eyre::Result<GeneratedRun> {
@@ -83,8 +90,12 @@ pub fn generate_run(
 
     let braidz_output_dir = out_dir.join("braid-data");
 
+    // The config is not in the directory of the scenario, and Braid resolves
+    // a relative path against the directory of the config.
+    let scenario_path = std::path::absolute(scenario_path)?;
     let config = build_braid_config(
         scenario,
+        &scenario_path,
         &calibration_path,
         &braidz_output_dir,
         http_api_server_addr,

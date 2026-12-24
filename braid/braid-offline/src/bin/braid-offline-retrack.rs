@@ -6,13 +6,9 @@ use eyre::{self as anyhow};
 use tracing_futures::Instrument;
 
 fn main() -> anyhow::Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "braid_offline=info,flydra2=info,warn") };
-    }
-
     // console_subscriber::init();
-    let _tracing_guard = env_tracing_logger::init();
+    let _tracing_guard =
+        env_tracing_logger::init_with_default("braid_offline=info,flydra2=info,warn");
 
     let opt = braid_offline::Cli::parse();
 

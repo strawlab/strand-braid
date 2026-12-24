@@ -5,7 +5,7 @@ use flydra_feature_detector::{BackgroundUpdateMode, FlydraFeatureDetector, Timin
 use strand_dynamic_frame::DynamicFrame;
 
 fn init() {
-    let _ = env_logger::builder().is_test(true).try_init();
+    let _ = env_tracing_logger::initiate_logging::<&str>(None, false, None);
 }
 
 #[tokio::test]

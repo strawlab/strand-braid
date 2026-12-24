@@ -101,9 +101,9 @@ CONFIG="$WORK_DIR/gen/braid-config.toml"
 BRAID_LOG="$WORK_DIR/braid-run.log"
 
 echo "=== Launching braid-run with sim cameras ==="
-# braid-run finds strand-cam next to itself; the sim backend reads the scenario
-# from STRAND_CAM_SIM_SPEC.
-STRAND_CAM_SIM_SPEC="$SIM_TOML" setsid "$TARGET_DIR/braid-run" "$CONFIG" \
+# braid-run finds strand-cam next to itself; the generated config names the
+# scenario the sim backend reads.
+setsid "$TARGET_DIR/braid-run" "$CONFIG" \
     > "$BRAID_LOG" 2>&1 &
 PIDS+=($!)
 

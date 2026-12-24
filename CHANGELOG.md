@@ -41,6 +41,17 @@
   now doubles the duration. Previously it tripled it.
 * `braid-process-video` uses the default codec when `[output.video_options]`
   is given without `codec`, instead of refusing the configuration.
+* `fmf`, `ci2`, `freemovr-calibration` and `flytrax-apriltags-calibration`
+  show their log messages again. They had shown none, whatever `RUST_LOG` was
+  set to.
+* Braid and Strand Camera no longer read a `.env` file. Set environment
+  variables, such as `RUST_LOG` or `PYLON_CABI`, in the environment itself.
+* A Strand Camera started by `braid run` logs what a Strand Camera started
+  by hand logs, unless `RUST_LOG` is set. It used to log what Braid logs.
+* The simulated camera backend, which is used for testing, takes its scenario
+  from the new `--sim-scenario` argument of Strand Camera, or from
+  `sim_scenario_filename` in the camera's section of a Braid configuration,
+  instead of from the `STRAND_CAM_SIM_SPEC` environment variable.
 
 ### Added
 

@@ -1121,6 +1121,10 @@ impl FirstMsgForced {
 
 // -----------
 
+/// What Strand Camera logs if the `RUST_LOG` environment variable is not set.
+const DEFAULT_LOG_FILTER: &str =
+    "strand_cam=info,flydra_feature_detector=info,bg_movie_writer=info,warn";
+
 /// top-level function once args are parsed from CLI.
 pub fn run_strand_cam_app<M, C, G>(
     mymod: ci2_async::ThreadedAsyncCameraModule<M, C, G>,
@@ -1166,9 +1170,12 @@ where
 
     let initial_log_file_name2 = initial_log_file_name.clone();
 
-    let _guard =
-        env_tracing_logger::initiate_logging(Some(&initial_log_file_name2), disable_console)
-            .map_err(|e| eyre!("error initiating logging: {e}"))?;
+    let _guard = env_tracing_logger::initiate_logging(
+        Some(&initial_log_file_name2),
+        disable_console,
+        Some(DEFAULT_LOG_FILTER),
+    )
+    .map_err(|e| eyre!("error initiating logging: {e}"))?;
 
     // create tokio runtime
     let runtime = tokio::runtime::Builder::new_multi_thread()

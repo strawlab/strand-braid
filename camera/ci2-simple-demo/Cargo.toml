@@ -11,6 +11,6 @@ anyhow.workspace = true
 clap.workspace = true
 
 ci2.workspace = true
-env_logger.workspace = true
+env-tracing-logger.workspace = true
 ci2-pylon.workspace = true
 ci2-vimba.workspace = true

@@ -103,12 +103,7 @@ fn dispatch<M: CameraModule>(mymod: M, command: Command) -> ci2::Result<()> {
 }
 
 fn main() -> anyhow::Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "ci2=info,warn") };
-    }
-
-    env_logger::init();
+    env_tracing_logger::init_with_default("ci2=info,warn");
     let cli = Cli::parse();
 
     // Only the selected backend's module is constructed, and neither backend

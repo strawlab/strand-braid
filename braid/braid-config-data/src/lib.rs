@@ -260,6 +260,9 @@ impl BraidConfig {
             {
                 fixup_relative_path(camera_settings_filename, &dirname)?;
             }
+            if let Some(sim_scenario_filename) = camera_config.sim_scenario_filename.as_mut() {
+                fixup_relative_path(sim_scenario_filename, &dirname)?;
+            }
         }
 
         Ok(())

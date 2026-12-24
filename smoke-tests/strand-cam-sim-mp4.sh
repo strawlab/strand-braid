@@ -99,8 +99,6 @@ uv_run() { env -u RUST_LOG uv run --no-project "$@"; }
 
 export DISABLE_VERSION_CHECK=1
 export RUST_LOG="info"
-# The sim backend renders the scenario named by this variable.
-export STRAND_CAM_SIM_SPEC="$SIM_TOML"
 
 cd "$WORK_DIR"
 
@@ -121,6 +119,7 @@ record_one() {
     echo "=== Recording $fmt MP4 from the sim backend via ffmpeg ==="
     setsid "$TARGET_DIR/strand-cam" \
         --camera-backend sim \
+        --sim-scenario "$SIM_TOML" \
         --camera-name simcam0 \
         --pixel-format "$fmt" \
         --no-browser \

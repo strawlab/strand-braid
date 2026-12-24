@@ -14,7 +14,6 @@ doc = false
 [dependencies]
 anyhow.workspace = true
 tracing.workspace = true
-env_logger.workspace = true
 clap.workspace = true
 nalgebra.workspace = true
 cam-geom.workspace = true
@@ -22,6 +21,7 @@ jiff.workspace = true
 
 freemovr-calibration = { path = ".." }
 braid-mvg.workspace = true
+env-tracing-logger.workspace = true
 
 [features]
 default = []

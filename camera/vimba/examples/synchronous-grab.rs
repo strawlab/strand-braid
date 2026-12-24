@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 fn main() -> anyhow::Result<()> {
-    env_logger::init();
+    env_tracing_logger::init();
     let lib = vimba::VimbaLibrary::new()?;
     let version_info = vimba::VersionInfo::new(&lib.vimba_lib)?;
     println!(

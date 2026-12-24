@@ -87,7 +87,7 @@ pub unsafe extern "C" fn callback_c(
 }
 
 fn main() -> anyhow::Result<()> {
-    env_logger::init();
+    env_tracing_logger::init();
 
     let version_info = vimba::VersionInfo::new(&VIMBA.vimba_lib)?;
     println!(

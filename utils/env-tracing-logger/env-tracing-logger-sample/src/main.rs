@@ -7,12 +7,7 @@ fn my_span(arg1: u8) {
 }
 
 fn main() {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "info") };
-    }
-
-    let _tracing_guard = env_tracing_logger::init();
+    let _tracing_guard = env_tracing_logger::init_with_default("info");
     tracing::info!("Hello, world!");
     log::info!("This is from log (not tracing).");
     tracing::trace!("This is at the trace level...");

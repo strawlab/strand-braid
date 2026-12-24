@@ -5,7 +5,6 @@ use clap::Parser;
 use eyre::{self, Result, WrapErr};
 use tracing::debug;
 
-use braid::braid_start;
 use braid_config_data::parse_config_file;
 use braid_types::{BraidCameraConfig, RawCamName, StartCameraBackend, TriggerType};
 use strand_bui_backend_session_types::BuiServerAddrInfo;
@@ -22,6 +21,30 @@ struct BraidRunCliArgs {
     /// Flag if logging to console should be disabled.
     #[arg(short, long)]
     disable_console: bool,
+}
+
+/// The scenario file a camera with the `sim` backend renders, or `None` for
+/// the other backends.
+///
+/// It is an error for a `sim` camera to have no scenario and for any other
+/// camera to have one.
+fn sim_scenario(camera: &BraidCameraConfig) -> Result<Option<&str>> {
+    let name = &camera.name;
+    match (&camera.start_backend, &camera.sim_scenario_filename) {
+        (StartCameraBackend::Sim, Some(path)) => Ok(Some(path.to_str().ok_or_else(|| {
+            eyre::eyre!(
+                "camera \"{name}\": `sim_scenario_filename` \"{}\" is not valid UTF-8",
+                path.display()
+            )
+        })?)),
+        (StartCameraBackend::Sim, None) => Err(eyre::eyre!(
+            "camera \"{name}\" uses the `sim` backend, which requires `sim_scenario_filename`"
+        )),
+        (_, Some(_)) => Err(eyre::eyre!(
+            "camera \"{name}\" has a `sim_scenario_filename`, which is only for the `sim` backend"
+        )),
+        (_, None) => Ok(None),
+    }
 }
 
 fn compute_strand_cam_args(
@@ -44,6 +67,10 @@ fn compute_strand_cam_args(
     if let Some(backend) = camera.start_backend.camera_backend_arg() {
         args.push("--camera-backend".into());
         args.push(backend.into());
+    }
+    if let Some(scenario) = sim_scenario(camera)? {
+        args.push("--sim-scenario".into());
+        args.push(scenario.into());
     }
     Ok(args)
 }
@@ -107,20 +134,10 @@ fn launch_strand_cam(
     Ok(())
 }
 
-fn main() -> Result<()> {
+#[tokio::main]
+async fn main() -> Result<()> {
     std::panic::set_hook(Box::new(tracing_panic::panic_hook));
-    // SAFETY: This is the only thread. In particular the tokio runtime, which
-    // starts worker threads, is built below rather than by `#[tokio::main]`
-    // around this function.
-    unsafe { braid_start("run") }?;
 
-    tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?
-        .block_on(run())
-}
-
-async fn run() -> Result<()> {
     let args = BraidRunCliArgs::parse();
     let cfg = parse_config_file(&args.config_file).with_context(|| {
         format!(
@@ -136,8 +153,12 @@ async fn run() -> Result<()> {
     let log_file_name = std::path::PathBuf::from(shellexpand::full(&log_file_name)?.to_string());
     // TODO: delete log files older than, e.g. one week.
 
-    let _guard = env_tracing_logger::initiate_logging(Some(&log_file_name), args.disable_console)
-        .map_err(|e| eyre::eyre!("error initiating logging: {e}"))?;
+    let _guard = env_tracing_logger::initiate_logging(
+        Some(&log_file_name),
+        args.disable_console,
+        Some(braid::DEFAULT_LOG_FILTER),
+    )
+    .map_err(|e| eyre::eyre!("error initiating logging: {e}"))?;
 
     let version = format!("{} (git {})", env!("CARGO_PKG_VERSION"), env!("GIT_HASH"));
     tracing::info!("{} {}", "run", version);
@@ -190,9 +211,7 @@ async fn run() -> Result<()> {
             tracing::info!(
                 "Not starting remote camera \"{}\". Use args: {}",
                 camera.name,
-                compute_strand_cam_args(&camera, &mainbrain_internal_addr)
-                    .unwrap()
-                    .join(" ")
+                compute_strand_cam_args(&camera, &mainbrain_internal_addr)?.join(" ")
             );
             // Insert dummy future that never completes so that the JoinSet does
             // not complete.
@@ -224,4 +243,29 @@ async fn run() -> Result<()> {
     debug!("done {}:{}", file!(), line!());
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn camera(start_backend: StartCameraBackend, scenario: Option<&str>) -> BraidCameraConfig {
+        let mut camera = BraidCameraConfig::default_absdiff_config("simcam0".to_string());
+        camera.start_backend = start_backend;
+        camera.sim_scenario_filename = scenario.map(Into::into);
+        camera
+    }
+
+    #[test]
+    fn sim_scenario_goes_with_the_sim_backend_only() {
+        use StartCameraBackend::{Pylon, Remote, Sim};
+        assert_eq!(
+            sim_scenario(&camera(Sim, Some("sim.toml"))).unwrap(),
+            Some("sim.toml")
+        );
+        assert!(sim_scenario(&camera(Sim, None)).is_err());
+        assert_eq!(sim_scenario(&camera(Pylon, None)).unwrap(), None);
+        assert!(sim_scenario(&camera(Pylon, Some("sim.toml"))).is_err());
+        assert!(sim_scenario(&camera(Remote, Some("sim.toml"))).is_err());
+    }
 }

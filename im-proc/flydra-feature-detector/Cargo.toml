@@ -27,6 +27,6 @@ parry-geom.workspace = true
 [dev-dependencies]
 fmf.workspace = true
 download-verify.workspace = true
-env_logger.workspace = true
+env-tracing-logger.workspace = true
 eyre.workspace = true
 target.workspace = true

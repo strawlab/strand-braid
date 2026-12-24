@@ -16,9 +16,9 @@ strand-dynamic-frame.workspace = true
 [dev-dependencies]
 convert-image.workspace = true
 eyre.workspace = true
-env_logger.workspace = true
 rusttype.workspace = true
 ttf-firacode.workspace = true
 image.workspace = true
 
 font-drawing.workspace = true
+env-tracing-logger.workspace = true

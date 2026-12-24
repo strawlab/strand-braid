@@ -13,11 +13,7 @@ use tracing::info;
 use rusttype::Font;
 
 fn main() -> eyre::Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "info") };
-    }
-    env_logger::init();
+    env_tracing_logger::init_with_default("info");
 
     let image = image::load_from_memory(&include_bytes!("bee.jpg")[..])?;
     let rgb = convert_image::image_to_rgb8(image)?;

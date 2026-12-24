@@ -171,11 +171,7 @@ pub(crate) fn std_dev(values: &[f64]) -> f64 {
 }
 
 fn main() -> Result<()> {
-    if std::env::var_os("RUST_LOG").is_none() {
-        // TODO: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("RUST_LOG", "info") };
-    }
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default("info");
     let opt = Cli::parse();
     let (xml_out_name, _mcsc_result, dist) = braidz_mcsc(opt)?;
     println!(

@@ -98,7 +98,7 @@ where
 }
 
 fn main() -> anyhow::Result<()> {
-    env_logger::init();
+    env_tracing_logger::init();
 
     let cli = Cli::parse();
 

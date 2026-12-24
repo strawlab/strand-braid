@@ -1,7 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use braid::braid_start;
 use clap::Parser;
 use eyre::{Result, WrapErr};
 
@@ -14,11 +13,7 @@ struct BraidShowConfigCliArgs {
 }
 
 fn main() -> Result<()> {
-    // SAFETY: This is the only thread: nothing has been started yet.
-    unsafe { braid_start("show-config") }
-        .with_context(|| "launching show-config command".to_string())?;
-
-    env_tracing_logger::init();
+    env_tracing_logger::init_with_default(braid::DEFAULT_LOG_FILTER);
 
     let version = format!("{} (git {})", env!("CARGO_PKG_VERSION"), env!("GIT_HASH"));
     tracing::info!("{} {}", env!("CARGO_PKG_NAME"), version);

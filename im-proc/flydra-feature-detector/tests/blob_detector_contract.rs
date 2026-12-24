@@ -143,7 +143,7 @@ fn run_one(bg: u8, peak: f64, sigma: f64) -> eyre::Result<Outcome> {
 
 #[tokio::test]
 async fn m0_blob_detector_contract() -> eyre::Result<()> {
-    let _ = env_logger::builder().is_test(true).try_init();
+    let _ = env_tracing_logger::initiate_logging::<&str>(None, false, None);
 
     let bgs = [0u8, 20];
     let peaks = [40.0, 80.0, 160.0, 255.0];

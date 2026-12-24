@@ -51,10 +51,8 @@ fn hardware_timestamp_is_true_cadence_while_host_clock_is_bunched() {
     let dir = std::env::temp_dir();
     let path = dir.join(format!("ci2-sim-m5-{}.toml", std::process::id()));
     std::fs::write(&path, SIM_TOML).unwrap();
-    // SAFETY: single-threaded test; the env var is read by ci2-sim here only.
-    unsafe { std::env::set_var(ci2_sim::SIM_SPEC_ENV, &path) };
 
-    let module = ci2_sim::new_module().unwrap();
+    let module = ci2_sim::new_module(&path).unwrap();
     let mut module_ref: &ci2_sim::WrappedModule = &module;
     let mut cam = module_ref.camera("simcam0").unwrap();
     cam.acquisition_start().unwrap();

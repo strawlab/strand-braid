@@ -146,7 +146,7 @@ fn get_files_with_output(
 }
 
 fn init_logging() {
-    let _ = env_tracing_logger::initiate_logging::<&str>(None, false);
+    let _ = env_tracing_logger::initiate_logging::<&str>(None, false, None);
 }
 
 #[ignore]

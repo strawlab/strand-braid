@@ -101,7 +101,7 @@ async fn handle_frames(mut rx: Receiver<Frame>) {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    env_logger::init();
+    env_tracing_logger::init();
 
     let (tx, rx) = channel(N_CHANNEL_FRAMES);
     {

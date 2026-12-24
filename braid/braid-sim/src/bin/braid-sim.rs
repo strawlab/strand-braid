@@ -80,8 +80,12 @@ fn main() -> Result<()> {
         } => {
             let text = std::fs::read_to_string(&sim_toml)?;
             let scenario = Scenario::from_toml_str(&text)?;
-            let generated =
-                braid_sim::harness::generate_run(&scenario, &out_dir, &http_api_server_addr)?;
+            let generated = braid_sim::harness::generate_run(
+                &scenario,
+                &sim_toml,
+                &out_dir,
+                &http_api_server_addr,
+            )?;
             println!(
                 "wrote calibration: {}",
                 generated.calibration_path.display()
@@ -92,11 +96,7 @@ fn main() -> Result<()> {
                 generated.braidz_output_dir.display()
             );
             println!("\nlaunch with:");
-            println!(
-                "  STRAND_CAM_SIM_SPEC={} braid run {}",
-                sim_toml.display(),
-                generated.config_path.display()
-            );
+            println!("  braid run {}", generated.config_path.display());
         }
         Command::Score {
             braidz,

@@ -7,12 +7,12 @@ license = "MIT OR Apache-2.0"
 description = "simple demonstration of the ci2 asynchronous camera API"
 
 [dependencies]
-env_logger.workspace = true
 futures.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 ci2.workspace = true
 ci2-async.workspace = true
+env-tracing-logger.workspace = true
 
 ci2-pylon.workspace = true
 ci2-pylon-types.workspace = true

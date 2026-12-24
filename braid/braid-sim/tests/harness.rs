@@ -17,6 +17,7 @@ fn generated_config_matches_scenario() {
     let s = demo_scenario();
     let config = build_braid_config(
         &s,
+        std::path::Path::new("/tmp/sim.toml"),
         std::path::Path::new("/tmp/cal.xml"),
         std::path::Path::new("/tmp/out"),
         "127.0.0.1:0",
@@ -27,6 +28,10 @@ fn generated_config_matches_scenario() {
     for (k, cam) in config.cameras.iter().enumerate() {
         assert_eq!(cam.name, Scenario::camera_name(k));
         assert_eq!(cam.start_backend, StartCameraBackend::Sim);
+        assert_eq!(
+            cam.sim_scenario_filename.as_deref(),
+            Some(std::path::Path::new("/tmp/sim.toml"))
+        );
     }
 
     // FakeSync at the scenario frame rate.
@@ -44,6 +49,7 @@ fn generated_config_roundtrips_through_braid_parser() {
     let s = demo_scenario();
     let config = build_braid_config(
         &s,
+        std::path::Path::new("/tmp/sim.toml"),
         std::path::Path::new("/tmp/cal.xml"),
         std::path::Path::new("/tmp/out"),
         "127.0.0.1:0",
@@ -57,7 +63,8 @@ fn generated_config_roundtrips_through_braid_parser() {
 fn generate_run_writes_artifacts() {
     let s = demo_scenario();
     let dir = std::env::temp_dir().join(format!("braid-sim-m3a-{}", std::process::id()));
-    let run = generate_run(&s, &dir, "127.0.0.1:0").unwrap();
+    let scenario_path = concat!(env!("CARGO_MANIFEST_DIR"), "/example-sim.toml");
+    let run = generate_run(&s, scenario_path.as_ref(), &dir, "127.0.0.1:0").unwrap();
 
     assert!(run.config_path.exists(), "config not written");
     assert!(run.calibration_path.exists(), "calibration not written");
