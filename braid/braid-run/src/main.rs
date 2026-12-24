@@ -23,6 +23,30 @@ struct BraidRunCliArgs {
     disable_console: bool,
 }
 
+/// The scenario file a camera with the `sim` backend renders, or `None` for
+/// the other backends.
+///
+/// It is an error for a `sim` camera to have no scenario and for any other
+/// camera to have one.
+fn sim_scenario(camera: &BraidCameraConfig) -> Result<Option<&str>> {
+    let name = &camera.name;
+    match (&camera.start_backend, &camera.sim_scenario_filename) {
+        (StartCameraBackend::Sim, Some(path)) => Ok(Some(path.to_str().ok_or_else(|| {
+            eyre::eyre!(
+                "camera \"{name}\": `sim_scenario_filename` \"{}\" is not valid UTF-8",
+                path.display()
+            )
+        })?)),
+        (StartCameraBackend::Sim, None) => Err(eyre::eyre!(
+            "camera \"{name}\" uses the `sim` backend, which requires `sim_scenario_filename`"
+        )),
+        (_, Some(_)) => Err(eyre::eyre!(
+            "camera \"{name}\" has a `sim_scenario_filename`, which is only for the `sim` backend"
+        )),
+        (_, None) => Ok(None),
+    }
+}
+
 fn compute_strand_cam_args(
     camera: &BraidCameraConfig,
     mainbrain_internal_addr: &BuiServerAddrInfo,
@@ -43,6 +67,10 @@ fn compute_strand_cam_args(
     if let Some(backend) = camera.start_backend.camera_backend_arg() {
         args.push("--camera-backend".into());
         args.push(backend.into());
+    }
+    if let Some(scenario) = sim_scenario(camera)? {
+        args.push("--sim-scenario".into());
+        args.push(scenario.into());
     }
     Ok(args)
 }
@@ -183,9 +211,7 @@ async fn main() -> Result<()> {
             tracing::info!(
                 "Not starting remote camera \"{}\". Use args: {}",
                 camera.name,
-                compute_strand_cam_args(&camera, &mainbrain_internal_addr)
-                    .unwrap()
-                    .join(" ")
+                compute_strand_cam_args(&camera, &mainbrain_internal_addr)?.join(" ")
             );
             // Insert dummy future that never completes so that the JoinSet does
             // not complete.
@@ -217,4 +243,29 @@ async fn main() -> Result<()> {
     debug!("done {}:{}", file!(), line!());
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn camera(start_backend: StartCameraBackend, scenario: Option<&str>) -> BraidCameraConfig {
+        let mut camera = BraidCameraConfig::default_absdiff_config("simcam0".to_string());
+        camera.start_backend = start_backend;
+        camera.sim_scenario_filename = scenario.map(Into::into);
+        camera
+    }
+
+    #[test]
+    fn sim_scenario_goes_with_the_sim_backend_only() {
+        use StartCameraBackend::{Pylon, Remote, Sim};
+        assert_eq!(
+            sim_scenario(&camera(Sim, Some("sim.toml"))).unwrap(),
+            Some("sim.toml")
+        );
+        assert!(sim_scenario(&camera(Sim, None)).is_err());
+        assert_eq!(sim_scenario(&camera(Pylon, None)).unwrap(), None);
+        assert!(sim_scenario(&camera(Pylon, Some("sim.toml"))).is_err());
+        assert!(sim_scenario(&camera(Remote, Some("sim.toml"))).is_err());
+    }
 }

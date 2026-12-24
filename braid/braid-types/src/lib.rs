@@ -401,6 +401,9 @@ pub struct BraidCameraConfig {
     /// Which camera backend to use.
     #[serde(default)]
     pub start_backend: StartCameraBackend,
+    /// Filename of the scenario (`sim.toml`) which a camera with the `sim`
+    /// backend renders. Required for that backend and not allowed otherwise.
+    pub sim_scenario_filename: Option<std::path::PathBuf>,
     /// Allowed imprecision for frame acquisition duration.
     pub acquisition_duration_allowed_imprecision_msec: Option<f64>,
     /// The SocketAddr on which the strand camera BUI server should run.
@@ -457,9 +460,9 @@ pub enum StartCameraBackend {
     /// `--camera-backend sim` argument.
     ///
     /// Used for end-to-end testing with no hardware: the camera renders
-    /// synthetic images of simulated insects. The scenario is given by the
-    /// `STRAND_CAM_SIM_SPEC` environment variable, and the camera `name` is one
-    /// of the simulated camera names (e.g. `simcam0`).
+    /// synthetic images of simulated insects. The scenario is given by
+    /// `sim_scenario_filename`, and the camera `name` is one of the simulated
+    /// camera names (e.g. `simcam0`).
     Sim,
 }
 
@@ -503,6 +506,7 @@ impl BraidCameraConfig {
             point_detection_config: Default::default(),
             _raise_grab_thread_priority: Default::default(),
             start_backend: Default::default(),
+            sim_scenario_filename: None,
             acquisition_duration_allowed_imprecision_msec:
                 DEFAULT_ACQUISITION_DURATION_ALLOWED_IMPRECISION_MSEC,
             http_server_addr: None,

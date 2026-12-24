@@ -29,7 +29,7 @@ pub enum CameraBackend {
     Webcam,
     /// Simulation backend (`ci2-sim`), which renders synthetic images of
     /// simulated insects for end-to-end testing. The scenario is given by the
-    /// `STRAND_CAM_SIM_SPEC` environment variable.
+    /// `--sim-scenario` argument.
     Sim,
 }
 
@@ -162,6 +162,10 @@ pub fn cli_main_dispatch(app_name: &'static str) -> Result<()> {
 
     let cli = parse_cli(app_name);
 
+    if cli.sim_scenario.is_some() && cli.camera_backend != CameraBackend::Sim {
+        return Err(eyre!("--sim-scenario is only for `--camera-backend sim`"));
+    }
+
     if cli.show_pylon_shim {
         use_bundled_pylon_shim();
         println!("{}", pylon_shim_to_load().display());
@@ -192,8 +196,10 @@ pub fn cli_main_dispatch(app_name: &'static str) -> Result<()> {
             cli_main(mymod, cli, app_name)?;
         }
         CameraBackend::Sim => {
+            // `clap` requires the argument for this backend.
+            let scenario = cli.sim_scenario.as_deref().expect("--sim-scenario");
             let module: &'static ci2_sim::WrappedModule =
-                Box::leak(Box::new(ci2_sim::new_module()?));
+                Box::leak(Box::new(ci2_sim::new_module(scenario)?));
             let guard = ci2_sim::make_singleton_guard(&module)?;
             let mymod = ci2_async::into_threaded_async(module, &guard);
             cli_main(mymod, cli, app_name)?;
@@ -276,6 +282,11 @@ pub struct CliArgs {
     /// Strand Camera binary that supports multiple backends.
     #[arg(long, default_value_t, value_enum)]
     camera_backend: CameraBackend,
+
+    /// The scenario file (`sim.toml`) the simulation backend renders. Required
+    /// with `--camera-backend sim` and not allowed otherwise.
+    #[arg(long, required_if_eq("camera_backend", "sim"))]
+    sim_scenario: Option<PathBuf>,
 
     /// List the cameras available for the selected backend and exit, without
     /// launching the application or opening a browser.
@@ -611,7 +622,6 @@ mod tests {
             ("pylon", CameraBackend::Pylon),
             ("vimba", CameraBackend::Vimba),
             ("webcam", CameraBackend::Webcam),
-            ("sim", CameraBackend::Sim),
         ] {
             assert_eq!(
                 parse_cli_args(&["--camera-backend", text])
@@ -620,6 +630,15 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn sim_backend_requires_scenario() {
+        assert!(parse_cli_args(&["--camera-backend", "sim"]).is_err());
+        let args =
+            parse_cli_args(&["--camera-backend", "sim", "--sim-scenario", "sim.toml"]).unwrap();
+        assert_eq!(args.camera_backend, CameraBackend::Sim);
+        assert_eq!(args.sim_scenario, Some(PathBuf::from("sim.toml")));
     }
 
     #[test]

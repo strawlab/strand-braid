@@ -9,10 +9,11 @@
 //! with no camera hardware. It is the image-level injection path of the
 //! simulation test harness; see the `braid-sim` crate for the shared core.
 //!
-//! The scenario (a `sim.toml` parsed by [`braid_sim::Scenario`]) is provided via
-//! the `STRAND_CAM_SIM_SPEC` environment variable; the camera to render is
-//! selected by the `--camera-name` Strand Camera already receives (one of the
-//! [`braid_sim::Scenario::camera_name`] values). Each camera independently
+//! The scenario (a `sim.toml` parsed by [`braid_sim::Scenario`]) is given to
+//! [`new_module`], for which Strand Camera has the `--sim-scenario` argument;
+//! the camera to render is selected by the `--camera-name` Strand Camera
+//! already receives (one of the [`braid_sim::Scenario::camera_name`] values).
+//! Each camera independently
 //! evaluates the deterministic world for its current frame and projects it with
 //! its own calibration, so multiple sim cameras need no coordination.
 
@@ -31,9 +32,6 @@ use braid_sim::Scenario;
 use braid_sim::scenario::BlobParams;
 use braid_sim::world::World;
 
-/// The environment variable naming the `sim.toml` scenario file.
-pub const SIM_SPEC_ENV: &str = "STRAND_CAM_SIM_SPEC";
-
 /// Pixel formats the sim backend can render. The single deterministic gray
 /// scene is carried in each: RGB8 replicates the gray into three channels,
 /// YUV422 carries it as luma with neutral chroma, and the Bayer variants label
@@ -49,24 +47,18 @@ const SUPPORTED_PIXEL_FORMATS: [PixFmt; 7] = [
     PixFmt::BayerBG8,
 ];
 
-/// Load the scenario named by [`SIM_SPEC_ENV`].
-fn load_scenario() -> ci2::Result<Scenario> {
-    let path = std::env::var_os(SIM_SPEC_ENV).ok_or_else(|| {
-        ci2::Error::from(format!(
-            "the sim camera backend requires the {SIM_SPEC_ENV} environment variable \
-             to point at a sim.toml scenario file"
-        ))
-    })?;
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| ci2::Error::from(format!("reading {SIM_SPEC_ENV} ({path:?}): {e}")))?;
-    Scenario::from_toml_str(&text)
-        .map_err(|e| ci2::Error::from(format!("parsing {SIM_SPEC_ENV} ({path:?}): {e}")))
+pub struct WrappedModule {
+    scenario: Scenario,
 }
 
-pub struct WrappedModule {}
-
-pub fn new_module() -> ci2::Result<WrappedModule> {
-    Ok(WrappedModule {})
+/// Create the module for the scenario in the `sim.toml` file `scenario_path`.
+pub fn new_module(scenario_path: &std::path::Path) -> ci2::Result<WrappedModule> {
+    let path = scenario_path.display();
+    let text = std::fs::read_to_string(scenario_path)
+        .map_err(|e| ci2::Error::from(format!("reading sim scenario \"{path}\": {e}")))?;
+    let scenario = Scenario::from_toml_str(&text)
+        .map_err(|e| ci2::Error::from(format!("parsing sim scenario \"{path}\": {e}")))?;
+    Ok(WrappedModule { scenario })
 }
 
 /// The sim backend keeps no global state that needs tearing down; the guard is a
@@ -88,8 +80,7 @@ impl<'a> ci2::CameraModule for &'a WrappedModule {
     }
 
     fn camera_infos(self: &&'a WrappedModule) -> ci2::Result<Vec<Box<dyn ci2::CameraInfo>>> {
-        let scenario = load_scenario()?;
-        let infos = (0..scenario.cameras.count)
+        let infos = (0..self.scenario.cameras.count)
             .map(|k| {
                 let ci: Box<dyn ci2::CameraInfo> = Box::new(SimCameraInfo::new(k));
                 ci
@@ -99,7 +90,7 @@ impl<'a> ci2::CameraModule for &'a WrappedModule {
     }
 
     fn camera(self: &mut &'a WrappedModule, name: &str) -> ci2::Result<Self::CameraType> {
-        WrappedCamera::new(name)
+        WrappedCamera::new(name, self.scenario.clone())
     }
 
     fn settings_file_extension(&self) -> &str {
@@ -190,9 +181,7 @@ fn _test_camera_is_send() {
 }
 
 impl WrappedCamera {
-    fn new(name: &str) -> ci2::Result<Self> {
-        let scenario = load_scenario()?;
-
+    fn new(name: &str, scenario: Scenario) -> ci2::Result<Self> {
         // The requested name must be one of the scenario's cameras.
         let valid = (0..scenario.cameras.count).any(|k| Scenario::camera_name(k) == name);
         if !valid {

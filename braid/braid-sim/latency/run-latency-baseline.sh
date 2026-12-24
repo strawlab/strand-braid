@@ -106,7 +106,7 @@ CONFIG="$WORK_DIR/gen/braid-config.toml"
 BRAID_LOG="$OUT_KEEP/braid-run.log"
 
 echo "=== Launching braid-run with sim cameras ==="
-STRAND_CAM_SIM_SPEC="$SIM_TOML" setsid "$TARGET_DIR/braid-run" "$CONFIG" \
+setsid "$TARGET_DIR/braid-run" "$CONFIG" \
     > "$BRAID_LOG" 2>&1 &
 PIDS+=($!)
 

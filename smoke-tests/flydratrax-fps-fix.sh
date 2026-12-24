@@ -83,8 +83,9 @@ EOF
 
 export DISABLE_VERSION_CHECK=1
 export RUST_LOG="${RUST_LOG:-error}"
-STRAND_CAM_SIM_SPEC="$WORK_DIR/sim.toml" setsid "$TARGET_DIR/strand-cam" \
-    --camera-backend sim --camera-name simcam0 --no-browser \
+setsid "$TARGET_DIR/strand-cam" \
+    --camera-backend sim --sim-scenario "$WORK_DIR/sim.toml" \
+    --camera-name simcam0 --no-browser \
     --http-server-addr "127.0.0.1:$PORT" --csv-save-dir "$WORK_DIR" \
     > "$WORK_DIR/scam.log" 2>&1 &
 PIDS+=($!)

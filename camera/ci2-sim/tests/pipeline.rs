@@ -43,13 +43,10 @@ fill = 0.7
 
 #[test]
 fn sim_camera_frames_are_detected_at_projected_location() -> eyre::Result<()> {
-    // Point the backend at a temporary scenario file.
+    // Give the backend a temporary scenario file.
     let dir = std::env::temp_dir();
     let path = dir.join(format!("braid-sim-m2-{}.toml", std::process::id()));
     std::fs::write(&path, SIM_TOML)?;
-    // SAFETY: single-threaded test; the variable is read by ci2-sim during this
-    // test only.
-    unsafe { std::env::set_var(ci2_sim::SIM_SPEC_ENV, &path) };
 
     let scenario = Scenario::from_toml_str(SIM_TOML)?;
     let warmup = scenario.bg_warmup_frames as usize;
@@ -61,7 +58,7 @@ fn sim_camera_frames_are_detected_at_projected_location() -> eyre::Result<()> {
     let cam_name = Scenario::camera_name(0);
 
     // Open the sim camera through the ci2 module interface.
-    let module = ci2_sim::new_module()?;
+    let module = ci2_sim::new_module(&path)?;
     let mut module_ref: &ci2_sim::WrappedModule = &module;
 
     let names: Vec<String> = module_ref
