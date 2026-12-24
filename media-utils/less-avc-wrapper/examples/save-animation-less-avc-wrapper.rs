@@ -14,7 +14,7 @@ use tracing::info;
 use rusttype::Font;
 
 fn main() -> eyre::Result<()> {
-    env_logger::init();
+    env_tracing_logger::init();
 
     let image = image::load_from_memory(&include_bytes!("bee.jpg")[..])?;
     let rgb = convert_image::image_to_rgb8(image)?;

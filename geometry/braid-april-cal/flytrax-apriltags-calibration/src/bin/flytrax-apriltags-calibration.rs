@@ -60,7 +60,7 @@ impl Cli {
 }
 
 fn main() -> anyhow::Result<()> {
-    env_logger::init();
+    env_tracing_logger::init();
     let cli = Cli::parse();
     let (args, output_xml) = cli.into_args()?;
     let cal = flytrax_apriltags_calibration::compute_extrinsics(&args)?;

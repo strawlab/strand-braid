@@ -108,7 +108,7 @@ fn main() -> anyhow::Result<()> {
         unsafe { std::env::set_var("RUST_LOG", "ci2=info,warn") };
     }
 
-    env_logger::init();
+    env_tracing_logger::init();
     let cli = Cli::parse();
 
     // Only the selected backend's module is constructed, and neither backend

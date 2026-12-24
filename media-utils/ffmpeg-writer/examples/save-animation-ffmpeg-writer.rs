@@ -17,7 +17,7 @@ fn main() -> eyre::Result<()> {
         // TODO: Audit that the environment access only happens in single-threaded code.
         unsafe { std::env::set_var("RUST_LOG", "info") };
     }
-    env_logger::init();
+    env_tracing_logger::init();
 
     let image = image::load_from_memory(&include_bytes!("bee.jpg")[..])?;
     let rgb = convert_image::image_to_rgb8(image)?;

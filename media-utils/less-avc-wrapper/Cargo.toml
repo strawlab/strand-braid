@@ -19,10 +19,10 @@ strand-dynamic-frame = { workspace = true, features = ["convert-image"] }
 
 eyre.workspace = true
 tracing.workspace = true
-env_logger.workspace = true
 rusttype.workspace = true
 ttf-firacode.workspace = true
 image.workspace = true
 
 font-drawing.workspace = true
+env-tracing-logger.workspace = true
 

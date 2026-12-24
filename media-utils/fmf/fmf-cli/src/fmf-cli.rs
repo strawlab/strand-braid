@@ -363,7 +363,7 @@ fn main() -> Result<()> {
         unsafe { std::env::set_var("RUST_LOG", "fmf=info,warn") };
     }
 
-    env_logger::init();
+    env_tracing_logger::init();
     let opt = Opt::parse();
 
     match opt {

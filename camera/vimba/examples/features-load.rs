@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 fn main() -> anyhow::Result<()> {
-    env_logger::init();
+    env_tracing_logger::init();
     let args: Vec<_> = std::env::args_os().collect();
     if args.len() != 2 {
         anyhow::bail!("Usage: features-load <SETTINGS_PATH>");

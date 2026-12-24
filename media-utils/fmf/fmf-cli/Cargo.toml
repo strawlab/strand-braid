@@ -14,7 +14,6 @@ doc = false
 
 [dependencies]
 tracing.workspace = true
-env_logger.workspace = true
 clap.workspace = true
 jiff.workspace = true
 anyhow.workspace = true
@@ -30,6 +29,7 @@ strand-dynamic-frame = { workspace = true, features = ["convert-image"] }
 y4m-writer.workspace = true
 
 pending-file.workspace = true
+env-tracing-logger.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

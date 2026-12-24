@@ -9,7 +9,7 @@ const SHA256SUM: &str = "8c9733b7741ae6c0dbe9bd5595db17d0c8eeede743736aac3bf51e5
 
 #[tokio::test]
 async fn track_fmf() -> eyre::Result<()> {
-    let _ = env_logger::builder().is_test(true).try_init();
+    let _ = env_tracing_logger::initiate_logging::<&str>(None, false);
 
     let local_fname = format!("scratch/{}", FNAME);
     download_verify::download_verify(
@@ -72,7 +72,7 @@ type FrameResults = Vec<Vec<(f64, f64, f64)>>;
 /// background-model updates (`bg_update_interval` defaults to 200).
 #[tokio::test]
 async fn deterministic_across_runs() -> eyre::Result<()> {
-    let _ = env_logger::builder().is_test(true).try_init();
+    let _ = env_tracing_logger::initiate_logging::<&str>(None, false);
 
     let local_fname = format!("scratch/{}", FNAME);
     download_verify::download_verify(

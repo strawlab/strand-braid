@@ -257,7 +257,7 @@ fn main() -> anyhow::Result<()> {
         };
     }
 
-    env_logger::init();
+    env_tracing_logger::init();
     let opt = Opt::parse();
 
     match opt {

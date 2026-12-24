@@ -26,7 +26,7 @@ convert-image.workspace = true
 strand-cam-csv-config-types.workspace = true
 braid-mvg.workspace = true
 opencv-ros-camera.workspace = true
-env_logger.workspace = true
+env-tracing-logger.workspace = true
 apriltag-detection-writer.workspace = true
 strand-yaml.workspace = true
 

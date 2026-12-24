@@ -11,7 +11,7 @@ const SHA256SUM: &str = "8c9733b7741ae6c0dbe9bd5595db17d0c8eeede743736aac3bf51e5
 
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
-    let _ = env_logger::builder().is_test(true).try_init();
+    env_tracing_logger::init();
 
     let local_fname = format!("scratch/{}", FNAME);
     download_verify::download_verify(

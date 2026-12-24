@@ -4,7 +4,7 @@
 const URL_BASE: &str = "https://strawlab-cdn.com/assets/";
 
 fn init() {
-    let _ = env_logger::builder().is_test(true).try_init();
+    let _ = env_tracing_logger::initiate_logging::<&str>(None, false);
 }
 
 #[test]
