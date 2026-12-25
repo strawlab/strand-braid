@@ -52,6 +52,11 @@
   from the new `--sim-scenario` argument of Strand Camera, or from
   `sim_scenario_filename` in the camera's section of a Braid configuration,
   instead of from the `STRAND_CAM_SIM_SPEC` environment variable.
+* `show-timestamps --timestamp-source misp-microsectime` says when a file
+  contains no MISP timestamps. For MKV files the error was "not (yet)
+  implemented", and for FMF files and TIFF stacks the option was ignored and
+  other timestamps were shown. Any other timestamp source which FMF files and
+  TIFF stacks do not have is now also refused.
 
 ### Added
 
