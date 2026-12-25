@@ -83,8 +83,6 @@ pub enum Error {
     },
     #[error("srt file given, but not supported for this file type")]
     NoSrtSupportForFileType,
-    #[error("unsupported option")]
-    UnsupportedOption,
     #[error("input {0} is a file, but the extension was not recognized.")]
     UnknownExtensionForFile(PathBuf),
     #[error(
@@ -466,6 +464,8 @@ impl FrameSourceBuilder {
             ..self
         }
     }
+    /// Show a progress bar while opening MP4 and H.264 files, which are read
+    /// completely to do so. Other file types are opened without one.
     pub fn show_progress(self, show_progress: bool) -> Self {
         Self {
             show_progress,
@@ -574,9 +574,6 @@ impl FrameSourceBuilder {
     ) -> Result<strand_cam_mkv_source::StrandCamMkvSource<std::io::BufReader<std::fs::File>>> {
         if self.srt_file_path.is_some() {
             return Err(Error::NoSrtSupportForFileType);
-        }
-        if self.show_progress {
-            return Err(Error::UnsupportedOption);
         }
         strand_cam_mkv_source::mkv_source_from_path_with_timestamp_source(
             self.input,

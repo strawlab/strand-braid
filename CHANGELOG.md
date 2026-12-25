@@ -57,6 +57,8 @@
   implemented", and for FMF files and TIFF stacks the option was ignored and
   other timestamps were shown. Any other timestamp source which FMF files and
   TIFF stacks do not have is now also refused.
+* `show-timestamps --progress` works with MKV files. It had failed with
+  "unsupported option".
 
 ### Added
 
