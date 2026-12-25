@@ -74,6 +74,13 @@ pub enum Error {
     Mp4SourceError(#[from] mp4_source::Mp4SourceError),
     #[error("strand camera MKV source error: {0}")]
     StrandMkvSourceError(#[from] strand_cam_mkv_source::StrandMkvSourceError),
+    #[error(
+        "{timestamp_source:?} timestamps were requested, but {file_type} files do not contain any."
+    )]
+    TimestampSourceNotInFileType {
+        timestamp_source: TimestampSource,
+        file_type: &'static str,
+    },
     #[error("srt file given, but not supported for this file type")]
     NoSrtSupportForFileType,
     #[error("unsupported option")]
@@ -494,6 +501,7 @@ impl FrameSourceBuilder {
             }
             let path = self.input.to_string_lossy().to_ascii_lowercase();
             if path.ends_with(".fmf") || path.ends_with(".fmf.gz") {
+                self.require_best_guess("FMF")?;
                 return Ok(OpenedSource::Other(Box::new(fmf_source::from_path(
                     &self.input,
                 )?)));
@@ -506,9 +514,22 @@ impl FrameSourceBuilder {
         if self.srt_file_path.is_some() {
             return Err(Error::NoSrtSupportForFileType);
         }
+        self.require_best_guess("TIFF")?;
         let pattern = self.input.join("*.tif");
         let stack = pv_tiff_stack::from_path_pattern(pattern.to_str().unwrap())?;
         Ok(OpenedSource::Other(Box::new(stack)))
+    }
+
+    /// Refuse an explicitly requested timestamp source for a file type which
+    /// has only its own kind of timestamps, rather than silently using those.
+    fn require_best_guess(&self, file_type: &'static str) -> Result<()> {
+        if self.timestamp_source != TimestampSource::BestGuess {
+            return Err(Error::TimestampSourceNotInFileType {
+                timestamp_source: self.timestamp_source.clone(),
+                file_type,
+            });
+        }
+        Ok(())
     }
 
     pub fn build_h264_in_mp4_source(
