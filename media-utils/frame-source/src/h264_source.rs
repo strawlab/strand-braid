@@ -637,10 +637,19 @@ where
             }
             crate::TimestampSource::MispMicrosectime => {
                 if frame0_precision_time.is_none() {
-                    return Err(Error::H264TimestampError(
-                        "Requested timestamp source MispMicrosectime, but frame0_precision_time not present."
-                            .into(),
-                    ));
+                    let n_frames = frame_time_info.len();
+                    let n_misp = frame_time_info
+                        .iter()
+                        .filter(|f| f.precise_timestamp.is_some())
+                        .count();
+                    return Err(Error::H264TimestampError(if n_misp == 0 {
+                        "MISP timestamps were requested, but this file does not contain any.".into()
+                    } else {
+                        format!(
+                            "MISP timestamps were requested, but the first frame has none. \
+                             ({n_misp} of {n_frames} frames have one.)"
+                        )
+                    }));
                 }
                 (Some(timestamp_source), true)
             }

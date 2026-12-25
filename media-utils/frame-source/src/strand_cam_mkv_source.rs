@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-use mkv_strand_reader::ParsedStrandCamMkv;
+use mkv_strand_reader::{BlockData, ParsedStrandCamMkv};
 
 #[cfg(feature = "openh264")]
 use machine_vision_formats::owned::OImage;
@@ -27,6 +27,11 @@ pub enum StrandMkvSourceError {
         "Support for {timestamp_source:?} timestamp source not (yet) implemented for Strand Cam MKV files."
     )]
     UnimplTsSource { timestamp_source: TimestampSource },
+    #[error(
+        "MISP timestamps were requested, but this MKV file does not contain any. \
+        (By default, timestamps are taken from the MKV creation time and PTS.)"
+    )]
+    NoMispTimestamps,
     #[error("unexpected image data")]
     UnexpectedImageData,
 }
@@ -170,7 +175,7 @@ impl<R: Read + Seek> StrandCamMkvSource<R> {
     where
         P: AsRef<std::path::Path>,
     {
-        let (parsed, rdr) = mkv_strand_reader::parse_strand_cam_mkv(rdr, false, path)?;
+        let (parsed, mut rdr) = mkv_strand_reader::parse_strand_cam_mkv(rdr, false, path)?;
         if let Some(uncompressed_fourcc) = &parsed.uncompressed_fourcc
             && uncompressed_fourcc.as_str() != "Y800"
         {
@@ -197,6 +202,11 @@ impl<R: Read + Seek> StrandCamMkvSource<R> {
 
         match timestamp_source {
             crate::TimestampSource::BestGuess => {}
+            crate::TimestampSource::MispMicrosectime
+                if is_uncompressed || !contains_misp(&mut rdr, &parsed.block_data)? =>
+            {
+                return Err(StrandMkvSourceError::NoMispTimestamps.into());
+            }
             _ => {
                 return Err(StrandMkvSourceError::UnimplTsSource { timestamp_source }.into());
             }
@@ -301,6 +311,24 @@ impl<R: Read + Seek> StrandCamMkvSource<R> {
     }
 }
 
+/// Whether any frame contains the UUID which identifies MISP timestamps.
+///
+/// Reads every frame until the UUID is found, so that its absence is
+/// established for the entire file and not only for the first frame.
+fn contains_misp<R: Read + Seek>(rdr: &mut R, block_data: &[BlockData]) -> std::io::Result<bool> {
+    let finder = memchr::memmem::Finder::new(b"MISPmicrosectime");
+    let mut buf = Vec::new();
+    for bd in block_data {
+        rdr.seek(std::io::SeekFrom::Start(bd.start_idx))?;
+        buf.resize(bd.size, 0);
+        rdr.read_exact(&mut buf)?;
+        if finder.find(&buf).is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 #[cfg(not(feature = "openh264"))]
 fn my_decode(_decoded_yuv: (), _width: u32, _height: u32) -> Result<DynamicFrameOwned> {
     Err(Error::H264Error("No H264 decoder support at compile time"))
@@ -352,4 +380,32 @@ pub(crate) fn mkv_source_from_path_with_timestamp_source<P: AsRef<Path>>(
         do_decode_h264,
         timestamp_source,
     )
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn misp_is_found_in_any_frame() {
+        let frames: [&[u8]; 3] = [
+            b"\0\0\0\x01\x65first",
+            b"\0\0\0\x01\x61second",
+            b"\0\0\0\x01\x06\x05\x1cMISPmicrosectime",
+        ];
+        let mut start_idx = 0;
+        let block_data = frames.map(|frame| {
+            let bd = BlockData {
+                pts: std::time::Duration::ZERO,
+                start_idx,
+                size: frame.len(),
+                is_keyframe: false,
+            };
+            start_idx += frame.len() as u64;
+            bd
+        });
+        let mut rdr = std::io::Cursor::new(frames.concat());
+        assert!(!contains_misp(&mut rdr, &block_data[..2]).unwrap());
+        assert!(contains_misp(&mut rdr, &block_data).unwrap());
+    }
 }
