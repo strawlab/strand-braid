@@ -170,8 +170,10 @@ fn infer(
     let receive = index(rows, CameraHostReceiveTime);
     let mut count = 0;
     let mut chosen = None;
-    let mut max_error = 0;
+    // The largest difference of any frame, for each of the clocks.
+    let (mut max_braid, mut max_receive) = (0, 0);
     let mut ambiguous = None;
+    let mut inconsistent = None;
     for (i, time) in times.into_iter().enumerate() {
         let t = micros(time);
         let (r, rf) = nearest(&receive, t).ok_or_else(|| eyre!("No receive times for {camera}"))?;
@@ -192,7 +194,8 @@ fn infer(
             "Neither clock matches within {LIMIT_US} µs. {}. {HINT}",
             detail()
         );
-        max_error = max_error.max(delta);
+        max_braid = max_braid.max(b.map_or(u128::MAX, |(d, _)| d));
+        max_receive = max_receive.max(r);
         let clock = match b {
             Some((d, f)) if d == r => {
                 if f != rf && ambiguous.is_none() {
@@ -203,28 +206,43 @@ fn infer(
             Some((d, _)) if d < r => BraidTime,
             _ => CameraHostReceiveTime,
         };
-        if let Some(previous) = chosen
-            && previous != clock
-        {
-            bail!(
-                "Inconsistent clock evidence. Earlier samples favored {previous:?}. {}. {HINT}",
-                detail()
-            );
+        match chosen {
+            Some(previous) if previous != clock => {
+                inconsistent.get_or_insert_with(|| {
+                    format!("Earlier samples favored {previous:?}. {}", detail())
+                });
+            }
+            _ => chosen = Some(clock),
         }
-        chosen = Some(clock);
     }
     ensure!(
         count >= 2,
         "{camera} has only {count} timestamp samples. {HINT}"
     );
-    if chosen.is_none()
-        && let Some(detail) = ambiguous
-    {
-        bail!("Equally close clocks select different frames. {detail}. {HINT}");
-    }
-    // With identical assignments either clock works. Receive time is always present.
+    // In a long video, some timestamps from one clock are by chance closer to a
+    // time of the other. But only the right clock matches all of them.
+    let clock = match (max_braid <= LIMIT_US, max_receive <= LIMIT_US) {
+        (true, false) => BraidTime,
+        (false, true) => CameraHostReceiveTime,
+        _ => {
+            if let Some(detail) = inconsistent {
+                bail!("Inconsistent clock evidence. {detail}. {HINT}");
+            }
+            if chosen.is_none()
+                && let Some(detail) = ambiguous
+            {
+                bail!("Equally close clocks select different frames. {detail}. {HINT}");
+            }
+            // With identical assignments either clock works. Receive time is always present.
+            chosen.unwrap_or(CameraHostReceiveTime)
+        }
+    };
+    let max_error = match clock {
+        BraidTime => max_braid,
+        CameraHostReceiveTime => max_receive,
+    };
     Ok((
-        chosen.unwrap_or(CameraHostReceiveTime),
+        clock,
         format!("{count} {kind}, maximum difference {max_error} µs"),
     ))
 }
@@ -337,10 +355,22 @@ mod tests {
         for times in [
             &[1_025_000][..],
             &[1_024_999, 1_024_999],
-            &[1_025_000, 1_074_000],
+            // The first matches only Braid time, the last only receive time.
+            &[1_000_000, 1_074_000],
         ] {
             assert!(identify("cam", Automatic, video(times), &rows()).is_err());
         }
+    }
+
+    #[test]
+    fn chance_matches_of_the_other_clock_do_not_matter() -> Result<()> {
+        // 1.025000 is exactly the Braid time of frame 532, and 2 µs from the
+        // time at which frame 531 was received.
+        let times = [1_025_000, 1_049_000, 1_074_000];
+        let selection = identify("cam", Automatic, video(&times), &rows())?;
+        assert_eq!(selection.clock, CameraHostReceiveTime);
+        assert!(selection.evidence.contains("maximum difference 2 µs"));
+        Ok(())
     }
 
     #[test]

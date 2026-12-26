@@ -112,11 +112,12 @@ follows.
 - Recordings made by newer versions of Strand Camera name the clock in their
   H.264 metadata, and this is used.
 - For any other input, every frame timestamp is compared with the nearest
-  value in each of the two BRAIDZ columns for that camera. One clock must be
-  the closer one consistently and within 10 µs for every frame, and the video
-  must have at least two frames. If both clocks are equally close and select
-  the same tracking frames, the choice makes no difference and receive time
-  is used. Otherwise, `braid-process-video` stops with an error rather than
+  value in each of the two BRAIDZ columns for that camera. The video
+  is on the clock that is within 10 µs for every frame, and it must have at
+  least two frames. If this is true for both clocks, the one which is
+  consistently closer is used. If they are equally close and select the same
+  tracking frames, the choice makes no difference and receive time is used.
+  Otherwise, `braid-process-video` stops with an error rather than
   guess. This applies to older MP4 recordings and to FMF and Strand Camera
   MKV files. Which clock such a file carries depends on the version of Strand
   Camera that saved it. For example, version 0.11 saved receive times in MKV
