@@ -92,13 +92,8 @@ impl<R: Read + Seek> FrameDataSource for StrandCamMkvSource<R> {
                 }
             };
 
-            let mut best_keyframe = keyframes[0];
-            let target_frame = n_frames + 1; // we skip N so want N+1.
-            for keyframe in keyframes.iter() {
-                if *keyframe <= target_frame {
-                    best_keyframe = *keyframe;
-                }
-            }
+            // After skipping N frames, the one with index N is next.
+            let best_keyframe = last_keyframe_until(keyframes, n_frames);
 
             for (idx, bd) in self.parsed.block_data.iter().take(n_frames).enumerate() {
                 // always decode keyframe and subsequent before target
@@ -136,6 +131,16 @@ impl<R: Read + Seek> FrameDataSource for StrandCamMkvSource<R> {
         self.parsed.metadata.creation_time += jiff::SignedDuration::try_from(timeshift).unwrap();
         self.keyframes_cache = None;
         Ok(())
+    }
+    fn skip_to_time_if_fast(&mut self, time: jiff::Timestamp) -> Result<()> {
+        let start = self.parsed.metadata.creation_time.timestamp();
+        let Ok(offset) = std::time::Duration::try_from(time.duration_since(start)) else {
+            return Ok(()); // The first frame is later already.
+        };
+        let block_data = &self.parsed.block_data;
+        let n_frames = block_data.partition_point(|bd| bd.pts < offset);
+        // Always keep a frame, so that the source remains valid.
+        self.skip_n_frames(n_frames.min(block_data.len().saturating_sub(1)))
     }
     fn estimate_luminance_range(&mut self) -> Result<(u16, u16)> {
         Err(Error::UnsupportedForEsimatingLuminangeRange)
@@ -311,6 +316,13 @@ impl<R: Read + Seek> StrandCamMkvSource<R> {
     }
 }
 
+/// The last of the `keyframes`, given as frame indices in increasing order,
+/// from which the frame with index `target` can be decoded.
+fn last_keyframe_until(keyframes: &[usize], target: usize) -> usize {
+    let n = keyframes.partition_point(|&keyframe| keyframe <= target);
+    n.checked_sub(1).map_or(0, |i| keyframes[i])
+}
+
 /// Whether any frame contains the UUID which identifies MISP timestamps.
 ///
 /// Reads every frame until the UUID is found, so that its absence is
@@ -385,6 +397,14 @@ pub(crate) fn mkv_source_from_path_with_timestamp_source<P: AsRef<Path>>(
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn decoding_starts_at_a_keyframe_not_after_the_target() {
+        let keyframes = [0, 30, 60];
+        for (target, expected) in [(0, 0), (29, 0), (30, 30), (59, 30), (60, 60), (99, 60)] {
+            assert_eq!(last_keyframe_until(&keyframes, target), expected);
+        }
+    }
 
     #[test]
     fn misp_is_found_in_any_frame() {

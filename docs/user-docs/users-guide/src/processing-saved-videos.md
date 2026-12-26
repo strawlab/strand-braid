@@ -112,11 +112,12 @@ follows.
 - Recordings made by newer versions of Strand Camera name the clock in their
   H.264 metadata, and this is used.
 - For any other input, every frame timestamp is compared with the nearest
-  value in each of the two BRAIDZ columns for that camera. One clock must be
-  the closer one consistently and within 10 µs for every frame, and the video
-  must have at least two frames. If both clocks are equally close and select
-  the same tracking frames, the choice makes no difference and receive time
-  is used. Otherwise, `braid-process-video` stops with an error rather than
+  value in each of the two BRAIDZ columns for that camera. The video
+  is on the clock that is within 10 µs for every frame, and it must have at
+  least two frames. If this is true for both clocks, the one which is
+  consistently closer is used. If they are equally close and select the same
+  tracking frames, the choice makes no difference and receive time is used.
+  Otherwise, `braid-process-video` stops with an error rather than
   guess. This applies to older MP4 recordings and to FMF and Strand Camera
   MKV files. Which clock such a file carries depends on the version of Strand
   Camera that saved it. For example, version 0.11 saved receive times in MKV
@@ -138,6 +139,20 @@ An explicit setting bypasses the comparison. It is an error if it contradicts
 the clock named in the H.264 metadata. The separate
 `sync_threshold_microseconds` setting is the tolerance for matching individual
 frames once the clock is known. It defaults to half of the frame interval.
+
+## Cameras mounted upside down
+
+`rotate_180 = true` in an `[[input_video]]` section shows this camera turned by
+180 degrees, together with the 2D detections and reprojected estimates drawn
+over it. The setting affects only the appearance of video outputs. All
+coordinates, including those of `crop`, remain in the pixels of the saved
+images.
+
+```toml
+[[input_video]]
+filename = "movie20211011_163224.mp4"
+rotate_180 = true
+```
 
 ## Selecting frames
 
