@@ -237,10 +237,12 @@ struct PerCamRender {
     frame0_png_buf: braid_types::PngImageData,
     width: usize,
     height: usize,
+    /// Whether video outputs show this camera turned by 180 degrees.
+    rotate_180: bool,
 }
 
 impl PerCamRender {
-    fn from_reader(cam_id: &CameraIdentifier) -> Self {
+    fn from_reader(cam_id: &CameraIdentifier, rotate_180: bool) -> Self {
         let best_name = cam_id.best_name();
         let raw_name = RawCamName::new(best_name.clone());
 
@@ -268,6 +270,7 @@ impl PerCamRender {
             frame0_png_buf,
             width,
             height,
+            rotate_180,
         }
     }
 
@@ -300,6 +303,7 @@ impl PerCamRender {
             frame0_png_buf,
             width: *width,
             height: *height,
+            rotate_180: false,
         }
     }
 
@@ -630,7 +634,7 @@ pub async fn run_config(
 
             let cam_id = CameraIdentifier::MovieOnly(movie);
 
-            let per_cam_render = PerCamRender::from_reader(&cam_id);
+            let per_cam_render = PerCamRender::from_reader(&cam_id, s.rotate_180);
 
             Ok(CameraSource {
                 cam_id,

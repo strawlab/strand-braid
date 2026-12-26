@@ -140,6 +140,20 @@ the clock named in the H.264 metadata. The separate
 `sync_threshold_microseconds` setting is the tolerance for matching individual
 frames once the clock is known. It defaults to half of the frame interval.
 
+## Cameras mounted upside down
+
+`rotate_180 = true` in an `[[input_video]]` section shows this camera turned by
+180 degrees, together with the 2D detections and reprojected estimates drawn
+over it. The setting affects only the appearance of video outputs. All
+coordinates, including those of `crop`, remain in the pixels of the saved
+images.
+
+```toml
+[[input_video]]
+filename = "movie20211011_163224.mp4"
+rotate_180 = true
+```
+
 ## Selecting frames
 
 `skip_n_first_output_frames` and `max_num_frames`, set before the first TOML

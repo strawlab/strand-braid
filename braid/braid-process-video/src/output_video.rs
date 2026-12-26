@@ -30,6 +30,22 @@ fn dilated_timestamp(
     first + jiff::SignedDuration::from_micros((micros as f64 * f64::from(factor)).round() as i64)
 }
 
+/// The SVG transform from the pixels of a camera to the composite, in which
+/// the cropped image has its top left corner at `position`.
+fn panel_transform(
+    position: (usize, usize),
+    [left, top, width, height]: [u32; 4],
+    rotate_180: bool,
+) -> String {
+    let (x, y) = position;
+    if rotate_180 {
+        let (right, bottom) = (left + width, top + height);
+        format!("translate({x},{y}) translate({right},{bottom}) scale(-1)")
+    } else {
+        format!("translate({x},{y}) translate(-{left},-{top})")
+    }
+}
+
 fn draw_caption(
     w: &mut tagger::ElemWriter<impl std::fmt::Write>,
     text: &str,
@@ -312,7 +328,11 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                     w.elem("g", |d| {
                         d.attr(
                             "transform",
-                            format!("translate({curx},{cury}) translate(-{left},-{top})"),
+                            panel_transform(
+                                (curx, cury),
+                                [left, top, width, height],
+                                cam_render_data.p.rotate_180,
+                            ),
                         )?;
                         d.attr("clip-path", format!("url(#clip-path-{})", cam_idx))
                     })?
@@ -500,6 +520,25 @@ mod tests {
     }
 
     #[test]
+    fn turning_keeps_the_crop_in_its_panel() {
+        // A white image with a black pixel at the top left of the crop.
+        let render = |rotate_180| {
+            let transform = panel_transform((3, 2), [10, 20, 5, 4], rotate_180);
+            let svg = format!(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='12' height='9'>\
+                 <g transform='{transform}'><rect x='10' y='20' width='1' height='1'/></g></svg>"
+            );
+            let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
+            let mut pixmap = resvg::tiny_skia::Pixmap::new(12, 9).unwrap();
+            resvg::render(&tree, Default::default(), &mut pixmap.as_mut());
+            let black = pixmap.pixels().iter().position(|p| p.alpha() == 255);
+            black.map(|i| (i % 12, i / 12))
+        };
+        assert_eq!(render(false), Some((3, 2)));
+        assert_eq!(render(true), Some((3 + 4, 2 + 3)));
+    }
+
+    #[test]
     fn holding_is_per_output_and_keeps_the_whole_frame() {
         let camera = PerCamRender {
             best_name: "a".into(),
@@ -507,6 +546,7 @@ mod tests {
             frame0_png_buf: vec![].into(),
             width: 10,
             height: 10,
+            rotate_180: false,
         };
         let mut last = camera.new_render_data(jiff::ZonedDateTime::now());
         last.png_buf = Some(vec![1]);

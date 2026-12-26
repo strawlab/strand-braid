@@ -495,6 +495,10 @@ pub struct VideoSourceConfig {
     pub camera_name: Option<String>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub timestamp_source: frame_source::TimestampSource,
+    /// Show the images and their overlays turned by 180 degrees, for a camera
+    /// which was mounted upside down. Affects only video outputs.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotate_180: bool,
 }
 
 /// returns `true` if the value is equal to
