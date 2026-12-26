@@ -33,6 +33,22 @@
   views, an output width, a caption, and holding each camera image with its
   overlays until the next image arrives. They are described in the User's
   Guide.
+* `braid-process-video` can show a camera turned by 180 degrees, together with
+  its overlays, for cameras mounted upside down. Set `rotate_180 = true` in its
+  `[[input_video]]` section.
+* `braid-process-video` starts reading MKV files shortly before the time at
+  which all videos have images. It used to decode them from the beginning,
+  which took very long if one of the videos starts late in a long recording.
+  The output is the same.
+* `braid-process-video` recognizes the clock of long videos. It stopped with
+  "Inconsistent clock evidence" if a single frame time was by chance closer to
+  a time of the other clock.
+* `braid-process-video` no longer stops with "in video is missing from BRAIDZ"
+  if the first images of two videos were received at nearly the same time but
+  belong to different frames.
+* Fixed skipping frames in MKV files, for example with `strand-convert --skip`.
+  If the second frame after the skipped ones was a keyframe, the first one was
+  decoded without the frames it depends on.
 * The User's Guide has a chapter of examples: three honey bee flights from
   the Braid protocol paper, each with its rendered video, the
   `braid-process-video` configuration that produced it and the downloadable
