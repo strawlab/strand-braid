@@ -170,6 +170,14 @@ pub trait FrameDataSource {
     ///
     /// Note that this resets frame0_time accordingly.
     fn skip_n_frames(&mut self, n_frames: usize) -> Result<()>;
+    /// Skip the frames before `time`, if the source can do so without decoding
+    /// them all. Otherwise, do nothing.
+    ///
+    /// This only saves time. Callers must check [`Self::frame0_time`], which
+    /// is reset accordingly.
+    fn skip_to_time_if_fast(&mut self, _time: jiff::Timestamp) -> Result<()> {
+        Ok(())
+    }
     /// Scan over the input images and estimate the luminance range
     ///
     /// Returns Ok<(min, max)> when successful.
@@ -416,6 +424,15 @@ pub enum OpenedSource {
 }
 
 impl OpenedSource {
+    /// Borrow the reader through the format-independent interface.
+    pub fn as_source(&self) -> &dyn FrameDataSource {
+        match self {
+            Self::Mp4(reader) => reader.as_ref(),
+            Self::AnnexB(reader) => reader.as_ref(),
+            Self::Other(reader) => reader.as_ref(),
+        }
+    }
+
     /// Use the same reader through the format-independent interface.
     pub fn into_boxed(self) -> Box<dyn FrameDataSource> {
         match self {

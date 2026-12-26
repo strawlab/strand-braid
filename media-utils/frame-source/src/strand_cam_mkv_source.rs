@@ -132,6 +132,16 @@ impl<R: Read + Seek> FrameDataSource for StrandCamMkvSource<R> {
         self.keyframes_cache = None;
         Ok(())
     }
+    fn skip_to_time_if_fast(&mut self, time: jiff::Timestamp) -> Result<()> {
+        let start = self.parsed.metadata.creation_time.timestamp();
+        let Ok(offset) = std::time::Duration::try_from(time.duration_since(start)) else {
+            return Ok(()); // The first frame is later already.
+        };
+        let block_data = &self.parsed.block_data;
+        let n_frames = block_data.partition_point(|bd| bd.pts < offset);
+        // Always keep a frame, so that the source remains valid.
+        self.skip_n_frames(n_frames.min(block_data.len().saturating_sub(1)))
+    }
     fn estimate_luminance_range(&mut self) -> Result<(u16, u16)> {
         Err(Error::UnsupportedForEsimatingLuminangeRange)
     }

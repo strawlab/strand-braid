@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, io::Write};
 
 use eyre::{self as anyhow, Result, WrapErr};
 use flydra_mvg::FlydraMultiCameraSystem;
-use frame_source::FrameData;
+use frame_source::{FrameData, FrameDataSource};
 use futures::future::join_all;
 use indicatif::{ProgressBar, ProgressStyle};
 use ordered_float::NotNan;
@@ -539,6 +539,15 @@ pub async fn run_config(
         .collect::<frame_source::Result<Vec<_>>>()?;
     tracing::debug!("Frame sources opened");
 
+    // Output starts when all videos have a frame. Leave a margin, because the
+    // clocks of the cameras can differ by the acquisition latency.
+    const START_MARGIN: jiff::SignedDuration = jiff::SignedDuration::from_millis(200);
+    let common_start = frame_sources
+        .iter()
+        .filter_map(|opened| opened.as_source().frame0_time())
+        .max()
+        .map(|latest| latest.timestamp() - START_MARGIN);
+
     // Get `sources` from video inputs, parsing all camera names.
     let mut sources: Vec<CameraSource> = cfg
         .input_video
@@ -546,21 +555,23 @@ pub async fn run_config(
         .zip(frame_sources)
         .map(|(s, opened)| {
             let (frame_source, frame_times) = timestamp_clock::inspect(&opened, s);
-            let frame0_time = frame_source.frame0_time().ok_or_else(|| {
-                eyre::eyre!(
-                    "could not determine first frame timestamp for {}",
-                    s.filename
-                )
-            })?;
-
-            let frame0_time = if !cfg.disable_local_time {
-                // convert to the UTC offset of the local timezone
-                strand_datetime_conversion::fixed_offset(&strand_datetime_conversion::to_local(
-                    &frame0_time,
-                ))
-            } else {
-                frame0_time
+            let first_frame_time = |source: &dyn FrameDataSource| {
+                let time = source.frame0_time().ok_or_else(|| {
+                    eyre::eyre!(
+                        "could not determine first frame timestamp for {}",
+                        s.filename
+                    )
+                })?;
+                eyre::Ok(if !cfg.disable_local_time {
+                    // convert to the UTC offset of the local timezone
+                    strand_datetime_conversion::fixed_offset(&strand_datetime_conversion::to_local(
+                        &time,
+                    ))
+                } else {
+                    time
+                })
             };
+            let frame0_time = first_frame_time(frame_source)?;
 
             let my_framerate = frame_source
                 .average_framerate();
@@ -611,6 +622,10 @@ pub async fn run_config(
             // per-frame timestamps, so read frames in presentation (display)
             // order rather than decode order (they differ for B-frame streams).
             let frame_source = Box::leak(opened.into_boxed());
+            if let Some(common_start) = common_start {
+                frame_source.skip_to_time_if_fast(common_start)?;
+                movie.frame0_time = first_frame_time(frame_source)?;
+            }
             movie.reader = Some(Peek2::new(frame_source.presentation_order_iter()?));
 
             let cam_id = CameraIdentifier::MovieOnly(movie);

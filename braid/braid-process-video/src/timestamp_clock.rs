@@ -93,17 +93,17 @@ pub(crate) fn inspect<'a>(
     input: &'a OpenedSource,
     config: &'a VideoSourceConfig,
 ) -> (&'a dyn FrameDataSource, FrameTimestamps<'a>) {
-    let (reader, embedded): (&dyn FrameDataSource, _) = match input {
-        OpenedSource::Mp4(reader) => (reader.as_ref(), embedded_times(reader)),
-        OpenedSource::AnnexB(reader) => (reader.as_ref(), embedded_times(reader)),
-        OpenedSource::Other(reader) => (reader.as_ref(), None),
+    let embedded = match input {
+        OpenedSource::Mp4(reader) => embedded_times(reader),
+        OpenedSource::AnnexB(reader) => embedded_times(reader),
+        OpenedSource::Other(_) => None,
     };
     let times = embedded.unwrap_or_else(|| FrameTimestamps {
         declared: None,
         kind: "frame timestamps",
         read: Box::new(|| reread(config)),
     });
-    (reader, times)
+    (input.as_source(), times)
 }
 
 pub(crate) fn identify(
