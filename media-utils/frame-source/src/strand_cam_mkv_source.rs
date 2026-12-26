@@ -92,13 +92,8 @@ impl<R: Read + Seek> FrameDataSource for StrandCamMkvSource<R> {
                 }
             };
 
-            let mut best_keyframe = keyframes[0];
-            let target_frame = n_frames + 1; // we skip N so want N+1.
-            for keyframe in keyframes.iter() {
-                if *keyframe <= target_frame {
-                    best_keyframe = *keyframe;
-                }
-            }
+            // After skipping N frames, the one with index N is next.
+            let best_keyframe = last_keyframe_until(keyframes, n_frames);
 
             for (idx, bd) in self.parsed.block_data.iter().take(n_frames).enumerate() {
                 // always decode keyframe and subsequent before target
@@ -311,6 +306,13 @@ impl<R: Read + Seek> StrandCamMkvSource<R> {
     }
 }
 
+/// The last of the `keyframes`, given as frame indices in increasing order,
+/// from which the frame with index `target` can be decoded.
+fn last_keyframe_until(keyframes: &[usize], target: usize) -> usize {
+    let n = keyframes.partition_point(|&keyframe| keyframe <= target);
+    n.checked_sub(1).map_or(0, |i| keyframes[i])
+}
+
 /// Whether any frame contains the UUID which identifies MISP timestamps.
 ///
 /// Reads every frame until the UUID is found, so that its absence is
@@ -385,6 +387,14 @@ pub(crate) fn mkv_source_from_path_with_timestamp_source<P: AsRef<Path>>(
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn decoding_starts_at_a_keyframe_not_after_the_target() {
+        let keyframes = [0, 30, 60];
+        for (target, expected) in [(0, 0), (29, 0), (30, 30), (59, 30), (60, 60), (99, 60)] {
+            assert_eq!(last_keyframe_until(&keyframes, target), expected);
+        }
+    }
 
     #[test]
     fn misp_is_found_in_any_frame() {
