@@ -181,7 +181,7 @@ Pylon runtime.
 
 The `.deb` package bundles a default shim built against Pylon
 `26.11.2`. The versioned shim is installed under `/usr/lib/strand-braid/`,
-with a `libpylon-cabi.so` symlink in `/usr/lib` so the dynamic loader finds it
+with a `libpylon-cabi.so.2` symlink in `/usr/lib` so the dynamic loader finds it
 automatically — no environment variable or other configuration is needed. For
 most users this is all you need, and you can skip the rest of this section.
 
@@ -190,9 +190,9 @@ folder as `strand-cam`, which finds it there automatically:
 
 | Package | Bundled shim | Built against Pylon |
 |---|---|---|
-| Linux `.deb` | `libpylon-cabi-v1-linux-x86_64-pylon_26.11.2.so` | `26.11.2` |
-| Windows `.zip` | `pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll` | `26.11.2` |
-| macOS `.zip` | `libpylon-cabi-v1-macos-universal-pylon_26.11.2.dylib` | `26.11.2` |
+| Linux `.deb` | `libpylon-cabi-v2-linux-x86_64-pylon_26.11.2.so` | `26.11.2` |
+| Windows `.zip` | `pylon-cabi-v2-windows-x86_64-pylon_26.11.2.dll` | `26.11.2` |
+| macOS `.zip` | `libpylon-cabi-v2-macos-universal-pylon_26.11.2.dylib` | `26.11.2` |
 
 ### Using a different Pylon version
 
@@ -205,8 +205,8 @@ To run against a different Pylon version, you need two matching pieces:
 2. **A shim built against that same Pylon version.** Pre-compiled shims are
    published at
    <https://strawlab.org/assets/libpylon-cabi/precompiled/>, with names like
-   `libpylon-cabi-v1-linux-x86_64-pylon_<VERSION>.so` (on Windows,
-   `pylon-cabi-v1-windows-x86_64-pylon_<VERSION>.dll`, without the `lib`
+   `libpylon-cabi-v2-linux-x86_64-pylon_<VERSION>.so` (on Windows,
+   `pylon-cabi-v2-windows-x86_64-pylon_<VERSION>.dll`, without the `lib`
    prefix). Download the one for your platform whose `<VERSION>` matches the
    Pylon runtime you installed. (The shim can also be
    built from source from the
@@ -217,9 +217,9 @@ To run against a different Pylon version, you need two matching pieces:
 > Pylon `X` requires the Pylon `X` runtime to be installed and discoverable at
 > runtime; otherwise loading fails. Always install the two together.
 
-> **The `v1` in the shim filename is the shim ABI generation**, not the Pylon
+> **The `v2` in the shim filename is the shim ABI generation**, not the Pylon
 > version. The Strand Camera / Braid release you have installed expects a
-> specific shim ABI generation (currently `v1`). Use a shim with the matching
+> specific shim ABI generation (currently `v2`). Use a shim with the matching
 > ABI generation; a mismatch is reported with a clear error at startup.
 
 Once you have downloaded the shim, point `PYLON_CABI` at it. `PYLON_CABI` is
@@ -228,20 +228,20 @@ precedence. The most direct way is to set it on the command line
 for a single run:
 
 ```ignore
-PYLON_CABI=/path/to/libpylon-cabi-v1-linux-x86_64-pylon_<VERSION>.so strand-cam --camera-backend pylon
+PYLON_CABI=/path/to/libpylon-cabi-v2-linux-x86_64-pylon_<VERSION>.so strand-cam --camera-backend pylon
 ```
 
 To make the change persistent for your shell, export it from your shell startup
 file (for example `~/.bashrc`):
 
 ```ignore
-export PYLON_CABI=/path/to/libpylon-cabi-v1-linux-x86_64-pylon_<VERSION>.so
+export PYLON_CABI=/path/to/libpylon-cabi-v2-linux-x86_64-pylon_<VERSION>.so
 ```
 
 On Windows, set it in PowerShell for the current session:
 
 ```ignore
-$env:PYLON_CABI = "C:\path\to\pylon-cabi-v1-windows-x86_64-pylon_<VERSION>.dll"
+$env:PYLON_CABI = "C:\path\to\pylon-cabi-v2-windows-x86_64-pylon_<VERSION>.dll"
 ```
 
 or persistently under "Edit environment variables for your account".

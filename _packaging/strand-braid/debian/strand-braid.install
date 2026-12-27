@@ -18,7 +18,7 @@ flydra-feature-detector-bench usr/bin
 flytrax-csv-to-braidz usr/bin
 fmf usr/bin
 gocal usr/bin
-libpylon-cabi-v1-linux-x86_64-pylon_26.11.2.so usr/lib/strand-braid
+libpylon-cabi-v2-linux-x86_64-pylon_26.11.2.so usr/lib/strand-braid
 ffmpeg-rewriter-doctor usr/bin
 mp4-bframe-doctor usr/bin
 mp4-misp-inserter usr/bin
