@@ -5199,6 +5199,7 @@ dependencies = [
  "aligned-vec",
  "anyhow",
  "approx",
+ "bytemuck",
  "criterion",
  "imops",
  "itertools 0.14.0",
