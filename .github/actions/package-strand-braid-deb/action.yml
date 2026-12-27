@@ -211,9 +211,9 @@ runs:
       # fails the build if the hosted file is not the one pinned here. When the
       # shim is updated, update the SHA-256 too.
       env:
-        PYLON_CABI_SHIM: libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so
-        PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so
-        PYLON_CABI_SHA256: 7f5a3effb53dfe34e9a448a03d0f7fc7ada5028c6a8bed75a6505bc788321aa0
+        PYLON_CABI_SHIM: libpylon-cabi-v1-linux-x86_64-pylon_26.11.2.so
+        PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-linux-x86_64-pylon_26.11.2.so
+        PYLON_CABI_SHA256: e14a368c8c8197f05f1993ff10a0b062051652965f7a531d3931a5690be5d3fe
       run: |
         set -euo pipefail
         curl --fail --ipv4 --connect-timeout 30 --retry 3 --retry-connrefused \

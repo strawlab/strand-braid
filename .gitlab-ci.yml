@@ -733,8 +733,8 @@ smoke_test_camemu:
     - _packaging/install-pylon-linux.sh
     # Download the Basler Pylon C-ABI shim, loaded by strand-cam at runtime.
     # The SHA-256 is the same as in .github/actions/package-strand-braid-deb.
-    - curl --fail -L -o /tmp/libpylon-cabi.so "https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so"
-    - echo "7f5a3effb53dfe34e9a448a03d0f7fc7ada5028c6a8bed75a6505bc788321aa0  /tmp/libpylon-cabi.so" | sha256sum -c
+    - curl --fail -L -o /tmp/libpylon-cabi.so "https://strawlab.org/assets/libpylon-cabi/precompiled/libpylon-cabi-v1-linux-x86_64-pylon_26.11.2.so"
+    - echo "e14a368c8c8197f05f1993ff10a0b062051652965f7a531d3931a5690be5d3fe  /tmp/libpylon-cabi.so" | sha256sum -c
     - STRAND_BRAID_TARGET_DIR=$CI_PROJECT_DIR/build PYLON_CABI=/tmp/libpylon-cabi.so smoke-tests/braid-camemu.sh
 
 test_user_guide:

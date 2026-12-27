@@ -1023,9 +1023,19 @@ impl ci2::Camera for WrappedCamera {
             let height = gr.height().map_pylon_err()?;
             let stride = gr.stride().map_pylon_err()?;
             let image_data = buffer.to_vec();
-            let device_timestamp = gr.time_stamp().map_pylon_err()?;
+            // Pylon gives 0 if there is no time stamp, as with emulated cameras.
+            let device_timestamp = Some(gr.time_stamp().map_pylon_err()?).filter(|t| *t != 0);
+            // Pylon 26 also gives 0 for GigE cameras in chunk mode, although the
+            // camera sends the time stamp. Do not continue without it.
+            if device_timestamp.is_none() && chunk_mode_active(&cam) {
+                return Err(ci2::Error::from(
+                    "The images of the camera have no time stamp because its chunk mode \
+                    is on. This happens with Pylon 26 and GigE cameras. Turn chunk mode \
+                    off: set `ChunkModeActive` to 0 in the camera settings file.",
+                ));
+            }
 
-            let backend_data = if !(device_timestamp == 0 && block_id == u64::MAX) {
+            let backend_data = if device_timestamp.is_some() || block_id != u64::MAX {
                 Some(Box::new(ci2_pylon_types::PylonExtra {
                     block_id,
                     device_timestamp,
@@ -1059,6 +1069,14 @@ impl ci2::Camera for WrappedCamera {
             )))
         }
     }
+}
+
+/// Whether chunk mode is on. A camera without this feature does not have it on.
+fn chunk_mode_active(cam: &pylon_shimload::InstantCamera) -> bool {
+    cam.node_map()
+        .and_then(|map| map.boolean_node("ChunkModeActive"))
+        .and_then(|node| node.value())
+        .unwrap_or(false)
 }
 
 pub fn convert_pixel_format(pixel_format: formats::PixFmt) -> ci2::Result<&'static str> {

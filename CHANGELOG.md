@@ -1,5 +1,12 @@
 ## unreleased
 
+* **Basler cameras need Pylon 26.11.2 instead of 7.3.** The packages contain a
+  shim library built for this version. If `PYLON_CABI` is set to a shim for an
+  older version, change or remove it.
+* Fixed a panic when opening a Basler camera with Pylon 26.
+* Strand Camera stops with an error if the images of a Basler GigE camera have no
+  time stamp because the chunk mode of the camera is on. This happens with Pylon
+  26. Set `ChunkModeActive` to 0 in the camera settings file.
 * **MP4 files say which clock their frame timestamps are from.** Strand
   Camera saves Braid time when it is available and otherwise the time the
   host received the frame. The H.264 metadata of new recordings names the

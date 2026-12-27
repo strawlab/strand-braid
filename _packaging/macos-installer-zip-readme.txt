@@ -77,7 +77,7 @@ support hardware triggering, so it is not suitable for synchronized multi-camera
 
 ### Pylon (Basler cameras)
 
-Install the Basler Pylon runtime for macOS from
+Install Basler Pylon 26.11.2 for macOS from
 https://www.baslerweb.com/en/sales-support/downloads/software-downloads/ .
 
 The Pylon backend loads a small public "Pylon C-ABI shim" dylib at runtime. The

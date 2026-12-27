@@ -1,13 +1,23 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use crate::Result;
+use crate::{Error, Result};
+
+/// A line of a Pylon Feature Stream which sets a node.
+struct PfsNode {
+    key: String,
+    /// The selectors for which this value is, such as
+    /// `{TriggerSelector=FrameStart}`. Pylon 26 writes these. Pylon 7 instead
+    /// writes a line that sets the selector before the line with the value.
+    selectors: Vec<String>,
+    value: String,
+}
 
 /// cache for Pylon Feature Stream
 pub(crate) struct PfsCache {
     headers: Vec<String>,
     /// All nodes, with preserved order.
-    nodes: Vec<(String, String)>,
+    nodes: Vec<PfsNode>,
     /// Whether there is a single key per PFS
     strict: bool,
 }
@@ -17,7 +27,7 @@ impl PfsCache {
         // I could not find any documentation about the PFS (Pylon Feature
         // System) format, so this is all a guess.
         let mut headers: Vec<String> = Default::default();
-        let mut nodes: Vec<(String, String)> = Default::default();
+        let mut nodes: Vec<PfsNode> = Default::default();
         let mut header_done = false;
         let mut key_unique_check = std::collections::BTreeSet::new();
         for line in settings.lines() {
@@ -31,18 +41,20 @@ impl PfsCache {
                 }
             }
 
-            if elements.len() != 2 {
-                panic!(
-                    "expected PFS non-header line to have 2 tab-separated elements: {}",
-                    line
-                );
-            }
-
-            let mut d = elements.drain(..);
-            let key = d.next().unwrap();
-            let value = d.next().unwrap();
+            // The first element is the key, the last one the value, and any
+            // between them are selectors.
+            let (Some(value), true) = (elements.pop(), !elements.is_empty()) else {
+                return Err(Error::OtherError {
+                    msg: format!("expected key and value in PFS line: {line}"),
+                });
+            };
+            let key = elements.remove(0);
             key_unique_check.insert(key.clone());
-            nodes.push((key, value));
+            nodes.push(PfsNode {
+                key,
+                selectors: elements,
+                value,
+            });
         }
 
         let strict = key_unique_check.len() == nodes.len();
@@ -57,20 +69,38 @@ impl PfsCache {
         // Again, I could not find any documentation about the PFS (Pylon
         // Feature System) format, so this is all a guess.
         let mut out_lines = self.headers.clone();
-        for (key, value) in self.nodes.iter() {
-            out_lines.push(format!("{}\t{}", key, value));
+        for node in self.nodes.iter() {
+            let mut elements = vec![node.key.as_str()];
+            elements.extend(node.selectors.iter().map(String::as_str));
+            elements.push(&node.value);
+            out_lines.push(elements.join("\t"));
         }
         out_lines.join("\n")
     }
+    /// Whether `selector`, such as `{TriggerSelector=FrameStart}`, is what is
+    /// selected now.
+    fn is_selected(&self, selector: &str) -> bool {
+        let Some((key, value)) = selector
+            .strip_prefix('{')
+            .and_then(|s| s.strip_suffix('}'))
+            .and_then(|s| s.split_once('='))
+        else {
+            return false;
+        };
+        self.nodes
+            .iter()
+            .any(|node| node.key == key && node.selectors.is_empty() && node.value == value)
+    }
     pub(crate) fn update(&mut self, key: &str, value: String) {
         let mut found = false;
-        for node in self.nodes.iter_mut() {
-            if node.0 == key {
+        for i in 0..self.nodes.len() {
+            let node = &self.nodes[i];
+            if node.key == key && node.selectors.iter().all(|s| self.is_selected(s)) {
                 if found && self.strict {
                     panic!("Key \"{}\" exists more than once in PFS.", key);
                 }
                 found = true;
-                node.1 = value.clone();
+                self.nodes[i].value = value.clone();
             }
         }
         if !found {
@@ -180,5 +210,58 @@ impl PfsTrackedBooleanNode for pylon_shimload::BooleanNode {
         self.set_value(new_value)?;
         pfs.update(self.name(), format!("{}", new_value as i8)); // make '0' or '1'
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod pfs_tests {
+    use super::PfsCache;
+
+    /// Pylon 7 sets the selector and then the value.
+    #[test]
+    fn pylon_7_format() {
+        let pfs = "# {05D8C294}\n# GenApi persistence file (version 3.1.0)\nWidth\t640\n\
+            ImageFilename\t\nTriggerSelector\tFrameStart\nTriggerMode\tOff";
+        let mut cache = PfsCache::new_from_string(pfs.into()).unwrap();
+        assert_eq!(cache.to_header_string(), pfs);
+        cache.update("TriggerMode", "On".into());
+        assert_eq!(
+            cache.to_header_string(),
+            pfs.replace("TriggerMode\tOff", "TriggerMode\tOn")
+        );
+    }
+
+    /// Pylon 26 has the selectors in the line with the value.
+    #[test]
+    fn pylon_26_format() {
+        let pfs = "# {05D8C294}\n# GenApi persistence file (version 3.5.0)\nWidth\t640\n\
+            TriggerMode\t{TriggerSelector=FrameBurstStart}\tOff\n\
+            TriggerMode\t{TriggerSelector=FrameStart}\tOff\n\
+            TriggerSelector\tFrameStart\n\
+            Value\t{ASelector=A}\t{BSelector=B}\t1.0";
+        let mut cache = PfsCache::new_from_string(pfs.into()).unwrap();
+        assert_eq!(cache.to_header_string(), pfs);
+
+        // Only the value for what is selected changes.
+        cache.update("TriggerMode", "On".into());
+        let expected = pfs.replace(
+            "{TriggerSelector=FrameStart}\tOff",
+            "{TriggerSelector=FrameStart}\tOn",
+        );
+        assert_eq!(cache.to_header_string(), expected);
+        cache.update("TriggerSelector", "FrameBurstStart".into());
+        cache.update("TriggerMode", "On".into());
+        assert_eq!(
+            cache.to_header_string(),
+            pfs.replace("}\tOff", "}\tOn").replace(
+                "TriggerSelector\tFrameStart",
+                "TriggerSelector\tFrameBurstStart"
+            )
+        );
+    }
+
+    #[test]
+    fn line_without_value_is_an_error() {
+        assert!(PfsCache::new_from_string("Width\t640\nHeight".into()).is_err());
     }
 }

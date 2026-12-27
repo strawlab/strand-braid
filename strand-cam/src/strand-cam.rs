@@ -1930,6 +1930,17 @@ where
         frame.width(),
         frame.height()
     );
+    if matches!(
+        trigger_type,
+        Some(TriggerType::PtpSync(_) | TriggerType::DeviceTimestamp)
+    ) && frame_process_task::extract_backend_data(&frame).0.is_none()
+    {
+        eyre::bail!(
+            "The images of camera \"{}\" have no time stamp, which the configured \
+            trigger type needs.",
+            cam.name()
+        );
+    }
 
     #[cfg(target_os = "linux")]
     let v4l_out_stream = {

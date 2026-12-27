@@ -7,12 +7,11 @@ and Braid (https://strawlab.org/braid/) software packages.
 
 ### Pylon (Basler cameras)
 
-To use Basler cameras making use of Basler's Pylon drivers, To install, you must
-first install the package `pylon_7.3.0.27189-deb0_amd64.deb`. Download from the
-file `pylon_7.3.0.27189_linux-x86_64_debs.tar.gz` available at
+To use Basler cameras, you must first install Basler's Pylon 26.11.2. Download its
+Debian package for x86_64 from
 https://www.baslerweb.com/en/sales-support/downloads/software-downloads/
 
-This .deb bundles a Pylon shim built for Pylon 7.3.0.27189 (installed under
+This .deb bundles a Pylon shim built for Pylon 26.11.2 (installed under
 /usr/lib/strand-braid/) and selects it automatically. To run against a different
 Pylon version, install the matching Pylon runtime and a matching shim and set
 the PYLON_CABI environment variable. See "Selecting or upgrading the Pylon
