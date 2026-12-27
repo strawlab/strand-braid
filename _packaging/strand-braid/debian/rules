@@ -7,7 +7,7 @@
 	dh $@
 
 override_dh_shlibdeps:
-	# The -Xpylon-cabi tells dh_shlibdeps to not analyze `libpylon-cabi.so` by
+	# The -Xpylon-cabi tells dh_shlibdeps to not analyze `libpylon-cabi.so.2` by
 	# excluding it from the dependency calculation.
 	dh_shlibdeps -a -Xpylon-cabi --dpkg-shlibdeps-params=--ignore-missing-info
 

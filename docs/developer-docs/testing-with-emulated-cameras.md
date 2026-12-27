@@ -92,7 +92,7 @@ smoke-tests/braid-camemu.sh
 
 # Or, with explicit binary and shim locations:
 STRAND_BRAID_TARGET_DIR=target/release \
-    PYLON_CABI=/path/to/libpylon-cabi.so \
+    PYLON_CABI=/path/to/libpylon-cabi.so.2 \
     smoke-tests/braid-camemu.sh
 ```
 

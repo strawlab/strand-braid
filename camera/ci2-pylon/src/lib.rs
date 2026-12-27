@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 use ci2::{
     AcquisitionMode, AutoMode, DynamicFrameWithInfo, HostTimingInfo, TriggerMode, TriggerSelector,
 };
-use pylon_shimload::HasProperties;
 use strand_dynamic_frame::DynamicFrameOwned;
 
 trait ExtendedError<T> {
@@ -61,44 +60,51 @@ fn to_name(info: &pylon_shimload::DeviceInfo) -> String {
     format!("{}-{}", vendor, serial)
 }
 
-/// Name of the environment variable `pylon-shimload` reads to find the shim.
-pub const SHIM_ENV_VAR: &str = "PYLON_CABI";
+/// The ABI version of the shims that `pylon-shimload` can load.
+const SHIM_ABI_VERSION: u32 = 2;
 
-/// Find a Pylon C-ABI shim library bundled next to the running executable.
+/// Make `pylon-shimload` load a shim library that is next to the running
+/// executable, if there is one.
 ///
 /// The portable (zip) packages ship the shim under its descriptive name (e.g.
-/// `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`), which the operating
-/// system's library search does not find by itself. The caller is expected to
-/// set [SHIM_ENV_VAR] to the returned path, unless the user already set it.
+/// `pylon-cabi-v2-windows-x86_64-pylon_26.11.2.dll`), which the operating
+/// system's library search does not find by itself.
 ///
 /// If the executable was started through a symbolic link, as a package manager
 /// may install it, the shim is also looked for beside the file the link points
 /// to (see [exe_dirs::dirs]).
-pub fn find_bundled_shim() -> Option<std::path::PathBuf> {
-    exe_dirs::dirs()
-        .iter()
-        .find_map(|dir| find_shim_in_dir(dir))
+///
+/// The environment variable `PYLON_CABI` takes precedence. Call this before
+/// anything else that uses Pylon.
+pub fn use_bundled_shim() -> Result<()> {
+    if let Some(shim) = exe_dirs::dirs().iter().find_map(|d| find_shim_in_dir(d)) {
+        pylon_shimload::ShimConfig::new().path(shim).install()?;
+    }
+    Ok(())
+}
+
+/// The shim library that `pylon-shimload` loads. This is a path or the plain
+/// name of a library, which is looked up beside the executable on Windows and in
+/// the system's library search path elsewhere.
+pub fn shim_path() -> std::path::PathBuf {
+    pylon_shimload::shim_path().into()
 }
 
 /// Find a file named like a shim library for this platform in `dir`.
 ///
-/// Matches the plain name (`libpylon-cabi.so`, `pylon-cabi.dll`) and the
-/// descriptive ones (`libpylon-cabi-v1-...so`, `pylon-cabi-v1-...dll`). If
-/// several match, the first in name order is returned.
+/// Matches the descriptive names of shims with the right ABI version, such as
+/// `libpylon-cabi-v2-linux-x86_64-pylon_26.11.2.so`. If several match, the first
+/// in name order is returned.
 fn find_shim_in_dir(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
-    let stem = format!("{DLL_PREFIX}pylon-cabi");
+    let stem = format!("{DLL_PREFIX}pylon-cabi-v{SHIM_ABI_VERSION}-");
     let mut found: Vec<_> = std::fs::read_dir(dir)
         .ok()?
         .filter_map(|entry| entry.ok())
         .filter(|entry| {
             let name = entry.file_name();
-            let Some(name) = name.to_str() else {
-                return false;
-            };
-            name.strip_prefix(&stem)
-                .and_then(|rest| rest.strip_suffix(DLL_SUFFIX))
-                .is_some_and(|middle| middle.is_empty() || middle.starts_with('-'))
+            name.to_str()
+                .is_some_and(|name| name.starts_with(&stem) && name.ends_with(DLL_SUFFIX))
         })
         .map(|entry| entry.path())
         .filter(|path| path.is_file())
@@ -235,9 +241,7 @@ impl WrappedCamera {
 
                 let is_sfnc2 = match cam
                     .node_map()
-                    .map_pylon_err()?
                     .integer_node("DeviceSFNCVersionMajor")
-                    .map_pylon_err()?
                     .value()
                 {
                     Ok(major) => major >= 2,
@@ -256,11 +260,9 @@ impl WrappedCamera {
                     // Basler-specific API, we do this always (unless the user
                     // sets the environment variable to disable it).
 
-                    let mut node = cam
+                    let node = cam
                         .stream_grabber_node_map()
-                        .map_pylon_err()?
-                        .integer_node("MaxTransferSize")
-                        .map_pylon_err()?;
+                        .integer_node("MaxTransferSize");
 
                     if let Ok(max_size) = node.max() {
                         // If this node exists, we want to set it. If we cannot
@@ -336,7 +338,7 @@ impl WrappedCamera {
                 }
 
                 let pfs_cache = {
-                    let node_map = cam.node_map().map_pylon_err()?;
+                    let node_map = cam.node_map();
                     let settings = node_map.save_to_string().map_pylon_err()?;
                     PfsCache::new_from_string(settings)?
                 };
@@ -408,96 +410,62 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         camera
             .node_map()
-            .map_pylon_err()?
             .command_node(name)
-            .map_pylon_err()?
             .execute(verify)
             .map_pylon_err()
     }
 
     fn feature_bool(&self, name: &str) -> ci2::Result<bool> {
         let camera = self.inner.lock().unwrap();
-        camera
-            .node_map()
-            .map_pylon_err()?
-            .boolean_node(name)
-            .map_pylon_err()?
-            .value()
-            .map_pylon_err()
+        camera.node_map().boolean_node(name).value().map_pylon_err()
     }
 
     fn feature_bool_set(&self, name: &str, value: bool) -> ci2::Result<()> {
         let camera = self.inner.lock().unwrap();
         camera
             .node_map()
-            .map_pylon_err()?
             .boolean_node(name)
-            .map_pylon_err()?
             .set_value(value)
             .map_pylon_err()
     }
 
     fn feature_enum(&self, name: &str) -> ci2::Result<String> {
         let camera = self.inner.lock().unwrap();
-        let node = camera
-            .node_map()
-            .map_pylon_err()?
-            .enum_node(name)
-            .map_pylon_err()?;
+        let node = camera.node_map().enum_node(name);
         node.value().map_pylon_err()
     }
 
     fn feature_enum_set(&self, name: &str, value: &str) -> ci2::Result<()> {
         let camera = self.inner.lock().unwrap();
-        let mut node = camera
-            .node_map()
-            .map_pylon_err()?
-            .enum_node(name)
-            .map_pylon_err()?;
+        let mut node = camera.node_map().enum_node(name);
         node.set_value_pfs(&mut self.pfs_cache.lock().unwrap(), value)
             .map_pylon_err()
     }
 
     fn feature_float(&self, name: &str) -> ci2::Result<f64> {
         let camera = self.inner.lock().unwrap();
-        camera
-            .node_map()
-            .map_pylon_err()?
-            .float_node(name)
-            .map_pylon_err()?
-            .value()
-            .map_pylon_err()
+        camera.node_map().float_node(name).value().map_pylon_err()
     }
 
     fn feature_float_set(&self, name: &str, value: f64) -> ci2::Result<()> {
         let camera = self.inner.lock().unwrap();
         camera
             .node_map()
-            .map_pylon_err()?
             .float_node(name)
-            .map_pylon_err()?
             .set_value(value)
             .map_pylon_err()
     }
 
     fn feature_int(&self, name: &str) -> ci2::Result<i64> {
         let camera = self.inner.lock().unwrap();
-        camera
-            .node_map()
-            .map_pylon_err()?
-            .integer_node(name)
-            .map_pylon_err()?
-            .value()
-            .map_pylon_err()
+        camera.node_map().integer_node(name).value().map_pylon_err()
     }
 
     fn feature_int_set(&self, name: &str, value: i64) -> ci2::Result<()> {
         let camera = self.inner.lock().unwrap();
         camera
             .node_map()
-            .map_pylon_err()?
             .integer_node(name)
-            .map_pylon_err()?
             .set_value(value)
             .map_pylon_err()
     }
@@ -513,14 +481,13 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         camera
             .node_map()
-            .map_pylon_err()?
-            .load_from_string(settings_lf_only, true)
+            .load_from_string(&settings_lf_only, true)
             .map_pylon_err()?;
         Ok(())
     }
 
     fn node_map_save(&self) -> ci2::Result<String> {
-        // Ideally we would simply call camera.node_map().map_pylon_err()?.save_to_string() here,
+        // Ideally we would simply call camera.node_map().save_to_string() here,
         // but this requires stopping the camera. Instead we cache the node
         // values.
         Ok(self.pfs_cache.lock().unwrap().to_header_string())
@@ -533,9 +500,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .integer_node("Width")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()?
             .try_into()?)
@@ -547,9 +512,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .integer_node("Height")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()?
             .try_into()?)
@@ -558,20 +521,12 @@ impl ci2::Camera for WrappedCamera {
     // Settings: PixFmt ----------------------------
     fn pixel_format(&self) -> ci2::Result<formats::PixFmt> {
         let camera = self.inner.lock().unwrap();
-        let pixel_format_node = camera
-            .node_map()
-            .map_pylon_err()?
-            .enum_node("PixelFormat")
-            .map_pylon_err()?;
+        let pixel_format_node = camera.node_map().enum_node("PixelFormat");
         convert_to_pixel_format(pixel_format_node.value().map_pylon_err()?.as_ref())
     }
     fn possible_pixel_formats(&self) -> ci2::Result<Vec<formats::PixFmt>> {
         let camera = self.inner.lock().unwrap();
-        let pixel_format_node = camera
-            .node_map()
-            .map_pylon_err()?
-            .enum_node("PixelFormat")
-            .map_pylon_err()?;
+        let pixel_format_node = camera.node_map().enum_node("PixelFormat");
         // This version returns only the formats we know, silently dropping the unknowns.
         Ok(pixel_format_node
             .settable_values()
@@ -589,11 +544,7 @@ impl ci2::Camera for WrappedCamera {
     }
     fn set_pixel_format(&mut self, pixel_format: formats::PixFmt) -> ci2::Result<()> {
         let camera = self.inner.lock().unwrap();
-        let mut pixel_format_node = camera
-            .node_map()
-            .map_pylon_err()?
-            .enum_node("PixelFormat")
-            .map_pylon_err()?;
+        let mut pixel_format_node = camera.node_map().enum_node("PixelFormat");
         // Pick whichever name this camera actually offers, since modern (ace2)
         // and legacy Basler cameras use different names for the same format.
         let available = pixel_format_node.settable_values().map_pylon_err()?;
@@ -609,19 +560,11 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         let name = self.exposure_time_param_name();
         if self.is_sfnc2 {
-            camera
-                .node_map()
-                .map_pylon_err()?
-                .float_node(name)
-                .map_pylon_err()?
-                .value()
-                .map_pylon_err()
+            camera.node_map().float_node(name).value().map_pylon_err()
         } else {
             camera
                 .node_map()
-                .map_pylon_err()?
                 .integer_node(name)
-                .map_pylon_err()?
                 .value()
                 .map_pylon_err()
                 .map(|x| x as f64)
@@ -633,18 +576,10 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         let name = self.exposure_time_param_name();
         if self.is_sfnc2 {
-            let node = camera
-                .node_map()
-                .map_pylon_err()?
-                .float_node(name)
-                .map_pylon_err()?;
+            let node = camera.node_map().float_node(name);
             Ok((node.min().map_pylon_err()?, node.max().map_pylon_err()?))
         } else {
-            let node = camera
-                .node_map()
-                .map_pylon_err()?
-                .integer_node(name)
-                .map_pylon_err()?;
+            let node = camera.node_map().integer_node(name);
             Ok((
                 node.min().map_pylon_err()? as f64,
                 node.max().map_pylon_err()? as f64,
@@ -659,17 +594,13 @@ impl ci2::Camera for WrappedCamera {
         if self.is_sfnc2 {
             camera
                 .node_map()
-                .map_pylon_err()?
                 .float_node(name)
-                .map_pylon_err()?
                 .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), value)
                 .map_pylon_err()
         } else {
             camera
                 .node_map()
-                .map_pylon_err()?
                 .integer_node(name)
-                .map_pylon_err()?
                 .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), value.round() as i64)
                 .map_pylon_err()
         }
@@ -680,9 +611,7 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         let val = camera
             .node_map()
-            .map_pylon_err()?
             .enum_node("ExposureAuto")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()?;
         str_to_auto_mode(val.as_ref())
@@ -693,9 +622,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .enum_node("ExposureAuto")
-            .map_pylon_err()?
             .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), sval)
             .map_pylon_err()
     }
@@ -705,19 +632,11 @@ impl ci2::Camera for WrappedCamera {
     fn gain(&self) -> ci2::Result<f64> {
         let camera = self.inner.lock().unwrap();
         if self.is_sfnc2 {
-            camera
-                .node_map()
-                .map_pylon_err()?
-                .float_node("Gain")
-                .map_pylon_err()?
-                .value()
-                .map_pylon_err()
+            camera.node_map().float_node("Gain").value().map_pylon_err()
         } else {
             let gain_raw = camera
                 .node_map()
-                .map_pylon_err()?
                 .integer_node("GainRaw")
-                .map_pylon_err()?
                 .value()
                 .map_pylon_err()?;
 
@@ -730,21 +649,13 @@ impl ci2::Camera for WrappedCamera {
     fn gain_range(&self) -> ci2::Result<(f64, f64)> {
         let camera = self.inner.lock().unwrap();
         if self.is_sfnc2 {
-            let gain_node = camera
-                .node_map()
-                .map_pylon_err()?
-                .float_node("Gain")
-                .map_pylon_err()?;
+            let gain_node = camera.node_map().float_node("Gain");
             Ok((
                 gain_node.min().map_pylon_err()?,
                 gain_node.max().map_pylon_err()?,
             ))
         } else {
-            let gain_node = camera
-                .node_map()
-                .map_pylon_err()?
-                .integer_node("GainRaw")
-                .map_pylon_err()?;
+            let gain_node = camera.node_map().integer_node("GainRaw");
 
             let gain_min = gain_node.min().map_pylon_err()?;
             let gain_max = gain_node.max().map_pylon_err()?;
@@ -761,18 +672,14 @@ impl ci2::Camera for WrappedCamera {
         if self.is_sfnc2 {
             camera
                 .node_map()
-                .map_pylon_err()?
                 .float_node("Gain")
-                .map_pylon_err()?
                 .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), gain_db)
                 .map_pylon_err()?;
         } else {
             let gain_raw = gain_db_to_raw(gain_db)?;
             camera
                 .node_map()
-                .map_pylon_err()?
                 .integer_node("GainRaw")
-                .map_pylon_err()?
                 .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), gain_raw)
                 .map_pylon_err()?;
         }
@@ -784,9 +691,7 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         let val = camera
             .node_map()
-            .map_pylon_err()?
             .enum_node("GainAuto")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()?;
         str_to_auto_mode(val.as_ref())
@@ -798,9 +703,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .enum_node("GainAuto")
-            .map_pylon_err()?
             .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), sval)
             .map_pylon_err()
     }
@@ -810,9 +713,7 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         let val = camera
             .node_map()
-            .map_pylon_err()?
             .enum_node("TriggerMode")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()?;
         match val.as_ref() {
@@ -833,9 +734,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .enum_node("TriggerMode")
-            .map_pylon_err()?
             .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), sval)
             .map_pylon_err()
     }
@@ -846,9 +745,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .boolean_node("AcquisitionFrameRateEnable")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()
     }
@@ -857,9 +754,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .boolean_node("AcquisitionFrameRateEnable")
-            .map_pylon_err()?
             .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), value)
             .map_pylon_err()
     }
@@ -869,18 +764,14 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         let node = camera
             .node_map()
-            .map_pylon_err()?
-            .float_node(self.acquisition_frame_rate_name())
-            .map_pylon_err()?;
+            .float_node(self.acquisition_frame_rate_name());
         node.value().map_pylon_err()
     }
     fn acquisition_frame_rate_range(&self) -> ci2::Result<(f64, f64)> {
         let camera = self.inner.lock().unwrap();
         let node = camera
             .node_map()
-            .map_pylon_err()?
-            .float_node(self.acquisition_frame_rate_name())
-            .map_pylon_err()?;
+            .float_node(self.acquisition_frame_rate_name());
         Ok((node.min().map_pylon_err()?, node.max().map_pylon_err()?))
     }
     fn set_acquisition_frame_rate(&mut self, value: f64) -> ci2::Result<()> {
@@ -888,9 +779,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .float_node(self.acquisition_frame_rate_name())
-            .map_pylon_err()?
             .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), value)
             .map_pylon_err()
     }
@@ -900,9 +789,7 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         let val = camera
             .node_map()
-            .map_pylon_err()?
             .enum_node("TriggerSelector")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()?;
         match val.as_ref() {
@@ -932,9 +819,7 @@ impl ci2::Camera for WrappedCamera {
         let camera = self.inner.lock().unwrap();
         camera
             .node_map()
-            .map_pylon_err()?
             .enum_node("TriggerSelector")
-            .map_pylon_err()?
             .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), sval)
             .map_pylon_err()
     }
@@ -946,9 +831,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .enum_node("AcquisitionMode")
-            .map_pylon_err()?
             .value()
             .map_pylon_err()?;
         Ok(match mode.as_ref() {
@@ -973,9 +856,7 @@ impl ci2::Camera for WrappedCamera {
             .lock()
             .unwrap()
             .node_map()
-            .map_pylon_err()?
             .enum_node("AcquisitionMode")
-            .map_pylon_err()?
             .set_value_pfs(&mut self.pfs_cache.lock().unwrap(), sval)
             .map_pylon_err()
     }
@@ -1074,8 +955,8 @@ impl ci2::Camera for WrappedCamera {
 /// Whether chunk mode is on. A camera without this feature does not have it on.
 fn chunk_mode_active(cam: &pylon_shimload::InstantCamera) -> bool {
     cam.node_map()
-        .and_then(|map| map.boolean_node("ChunkModeActive"))
-        .and_then(|node| node.value())
+        .boolean_node("ChunkModeActive")
+        .value()
         .unwrap_or(false)
 }
 
@@ -1349,27 +1230,24 @@ mod shim_discovery_tests {
     }
 
     #[test]
-    fn finds_descriptive_and_plain_names_only() {
+    fn finds_only_shims_of_the_right_abi_version() {
         let dir = tempfile::tempdir().unwrap();
+        // Shims of other ABI versions, a wrong suffix and a wrong stem.
+        for name in [
+            format!("{DLL_PREFIX}pylon-cabi{DLL_SUFFIX}"),
+            format!("{DLL_PREFIX}pylon-cabi-v1-os-arch-pylon_7.3.0{DLL_SUFFIX}"),
+            format!("{DLL_PREFIX}pylon-cabi-v20-os-arch-pylon_1.2.3{DLL_SUFFIX}"),
+            format!("{DLL_PREFIX}pylon-cabi-v2-os-arch-pylon_1.2.3.txt"),
+            format!("{DLL_PREFIX}other-cabi-v2-os-arch-pylon_1.2.3{DLL_SUFFIX}"),
+        ] {
+            touch(dir.path(), &name);
+        }
         assert_eq!(find_shim_in_dir(dir.path()), None);
 
-        // Near misses: wrong suffix, wrong stem, and a longer stem.
-        touch(dir.path(), &format!("{DLL_PREFIX}pylon-cabi-v1.txt"));
-        touch(dir.path(), &format!("{DLL_PREFIX}other-cabi{DLL_SUFFIX}"));
-        touch(
+        let shim = touch(
             dir.path(),
-            &format!("{DLL_PREFIX}pylon-cabinet{DLL_SUFFIX}"),
+            &format!("{DLL_PREFIX}pylon-cabi-v2-os-arch-pylon_1.2.3{DLL_SUFFIX}"),
         );
-        assert_eq!(find_shim_in_dir(dir.path()), None);
-
-        let plain = touch(dir.path(), &format!("{DLL_PREFIX}pylon-cabi{DLL_SUFFIX}"));
-        assert_eq!(find_shim_in_dir(dir.path()), Some(plain.clone()));
-
-        // The descriptive name sorts first ('-' < '.'), so it wins.
-        let descriptive = touch(
-            dir.path(),
-            &format!("{DLL_PREFIX}pylon-cabi-v1-os-arch-pylon_1.2.3.4{DLL_SUFFIX}"),
-        );
-        assert_eq!(find_shim_in_dir(dir.path()), Some(descriptive));
+        assert_eq!(find_shim_in_dir(dir.path()), Some(shim));
     }
 }

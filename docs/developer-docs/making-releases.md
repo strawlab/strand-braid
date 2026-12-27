@@ -65,7 +65,7 @@ on every `.exe` to check that none imports a C runtime DLL. The Pylon shim is a
 separate DLL built elsewhere and does still need the redistributable.
 
 The Basler/Pylon backend loads the public Pylon C-ABI shim at runtime. The build
-bundles `pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll` (hosted next to the
+bundles `pylon-cabi-v2-windows-x86_64-pylon_26.11.2.dll` (hosted next to the
 Linux `.so` under `https://strawlab.org/assets/libpylon-cabi/precompiled/`)
 unconditionally, exactly as the `.deb` bundles the Linux shim. Windows DLLs do
 not carry a `lib` prefix, so neither does this file name. The download is
@@ -125,7 +125,7 @@ runner and, on tag pushes, publishes a portable `strand-braid-macos-aarch64-<ver
 to the GitHub Release — mirroring the Windows workflow.
 
 As on Windows, the build bundles the macOS Pylon C-ABI shim,
-`libpylon-cabi-v1-macos-universal-pylon_26.11.2.dylib` (hosted next to the Linux
+`libpylon-cabi-v2-macos-universal-pylon_26.11.2.dylib` (hosted next to the Linux
 `.so` under `https://strawlab.org/assets/libpylon-cabi/precompiled/`)
 unconditionally, exactly as the `.deb` bundles the Linux shim. The download is
 checked against a SHA-256 pinned in the workflow.

@@ -40,12 +40,12 @@ jobs:
       # carry): shim ABI generation, platform, and the Pylon release it was
       # built against. When updating, also update the SHA-256 and the docs
       # (windows-installer-zip-readme.txt, the User Guide's installation.md).
-      PYLON_CABI_SHIM: pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll
-      PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll
-      PYLON_CABI_SHA256: cdb8eb3da9898770241ce296a11cf894c730862a2fbef03382be251470bed51b
-      # The shim ABI generation (the `v1` above) expected by the pylon-shimload
+      PYLON_CABI_SHIM: pylon-cabi-v2-windows-x86_64-pylon_26.11.2.dll
+      PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/pylon-cabi-v2-windows-x86_64-pylon_26.11.2.dll
+      PYLON_CABI_SHA256: 29f75c53d496c484958064a3cde214f61c374a33521214723c181f45d0be5d17
+      # The shim ABI generation (the `v2` above) expected by the pylon-shimload
       # crate this workspace builds against.
-      PYLON_CABI_ABI_VERSION: "1"
+      PYLON_CABI_ABI_VERSION: "2"
     steps:
       - uses: actions/checkout@v6
         with:
@@ -364,7 +364,7 @@ jobs:
       # Check that strand-cam finds the shim bundled next to it, as the README
       # promises. With no Pylon runtime on this runner the load itself must
       # fail, but the error names the library strand-cam tried: the full path of
-      # the bundled DLL if discovery worked, plain `pylon-cabi.dll` if not.
+      # the bundled DLL if discovery worked, plain `pylon-cabi-2.dll` if not.
       - name: Check that strand-cam finds the bundled Pylon shim
         shell: bash
         timeout-minutes: 5
