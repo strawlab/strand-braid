@@ -8176,9 +8176,9 @@ dependencies = [
 
 [[package]]
 name = "libloading"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "754ca22de805bb5744484a5b151a9e1a8e837d5dc232c2d7d8c2e3492edc8b60"
+checksum = "a1832accd5a4ca2795ace4d05d15c4039be15b62d3b950eff99746a990e3cc10"
 dependencies = [
  "cfg-if 1.0.5",
  "windows-link 0.2.1",
@@ -10916,11 +10916,11 @@ dependencies = [
 
 [[package]]
 name = "pylon-shimload"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "044b088a5a96e6c805fe972c3d9b401df51dc1b607b9f74c67176d235aca8382"
+checksum = "bd340bc78678ec360eefdafb785c42c7e6f99d40e18abee17bed3eec7ef4fd42"
 dependencies = [
- "libloading 0.9.0",
+ "libloading 0.9.1",
 ]
 
 [[package]]
