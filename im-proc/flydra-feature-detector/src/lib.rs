@@ -6,7 +6,6 @@ use tracing::{debug, error, info, warn};
 
 use fastfreeimage as fastim_mod;
 
-use borrow_fastimage::BorrowedFrame;
 use tokio::sync::mpsc;
 
 use machine_vision_formats as formats;
@@ -24,9 +23,6 @@ use ufmf::UFMFWriter;
 
 pub use flydra_feature_detector_types::{ContrastPolarity, ImPtDetectCfg};
 use strand_http_video_streaming_types::Shape;
-
-mod borrow_fastimage;
-use crate::borrow_fastimage::borrow_fi;
 
 mod background_model;
 use crate::background_model::BackgroundModel;
@@ -393,10 +389,9 @@ fn save_bg_data(
     ufmf_writer: &mut ufmf::UFMFWriter<std::fs::File>,
     state_background: &background_model::BackgroundModel,
 ) -> Result<()> {
-    use formats::pixel_format::Mono32f;
     let ts = state_background.complete_stamp;
-    let mean: BorrowedFrame<Mono32f> = borrow_fi(&state_background.mean_background)?;
-    let sumsq: BorrowedFrame<Mono32f> = borrow_fi(&state_background.mean_squared_im)?;
+    let mean: &dyn FastImage<D = f32> = &state_background.mean_background;
+    let sumsq: &dyn FastImage<D = f32> = &state_background.mean_squared_im;
     ufmf_writer.add_keyframe(b"mean", &mean, ts)?;
     ufmf_writer.add_keyframe(b"sumsq", &sumsq, ts)?;
     Ok(())
