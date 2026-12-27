@@ -1,8 +1,11 @@
 ## unreleased
 
 * **Basler cameras need Pylon 26.11.2 instead of 7.3.** The packages contain a
-  shim library built for this version. If `PYLON_CABI` is set to a shim for an
-  older version, change or remove it.
+  shim library built for this version. A shim that you downloaded for an older
+  release of Strand Camera does not work any more: use one with `v2` in its
+  name. If `PYLON_CABI` is set to an old one, change or remove it. On Windows,
+  Pylon must be in the folder that its installer suggests, as the `PATH` is not
+  searched for it any more.
 * Fixed a panic when opening a Basler camera with Pylon 26.
 * Strand Camera stops with an error if the images of a Basler GigE camera have no
   time stamp because the chunk mode of the camera is on. This happens with Pylon
