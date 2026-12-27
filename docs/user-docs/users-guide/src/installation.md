@@ -180,7 +180,7 @@ rebuilding** Strand Camera or Braid — you only swap the shim and the matching
 Pylon runtime.
 
 The `.deb` package bundles a default shim built against Pylon
-`7.3.0.27189`. The versioned shim is installed under `/usr/lib/strand-braid/`,
+`26.11.2`. The versioned shim is installed under `/usr/lib/strand-braid/`,
 with a `libpylon-cabi.so` symlink in `/usr/lib` so the dynamic loader finds it
 automatically — no environment variable or other configuration is needed. For
 most users this is all you need, and you can skip the rest of this section.
@@ -190,9 +190,9 @@ folder as `strand-cam`, which finds it there automatically:
 
 | Package | Bundled shim | Built against Pylon |
 |---|---|---|
-| Linux `.deb` | `libpylon-cabi-v1-linux-x86_64-pylon_7.3.0.27189.so` | `7.3.0.27189` |
-| Windows `.zip` | `pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll` | `7.3.0.27189` |
-| macOS `.zip` | `libpylon-cabi-v1-macos-universal-pylon_7.3.1.9.dylib` | `7.3.1.9` |
+| Linux `.deb` | `libpylon-cabi-v1-linux-x86_64-pylon_26.11.2.so` | `26.11.2` |
+| Windows `.zip` | `pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll` | `26.11.2` |
+| macOS `.zip` | `libpylon-cabi-v1-macos-universal-pylon_26.11.2.dylib` | `26.11.2` |
 
 ### Using a different Pylon version
 

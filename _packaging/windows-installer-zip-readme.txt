@@ -78,8 +78,8 @@ https://www.baslerweb.com/en/sales-support/downloads/software-downloads/ .
 
 The Pylon backend loads a small public "Pylon C-ABI shim" DLL at runtime. The
 shim bundled in this folder next to `strand-cam.exe`
-(`pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll`) was built for Pylon
-7.3.0.27189 and is used automatically, so install that Pylon version. The shim
+(`pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll`) was built for Pylon
+26.11.2 and is used automatically, so install that Pylon version. The shim
 also needs the Microsoft Visual C++ Redistributable (x64). (The programs in this
 zip do not need it themselves, so the other backends work without it.)
 

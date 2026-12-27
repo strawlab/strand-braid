@@ -40,9 +40,9 @@ jobs:
       # carry): shim ABI generation, platform, and the Pylon release it was
       # built against. When updating, also update the SHA-256 and the docs
       # (windows-installer-zip-readme.txt, the User Guide's installation.md).
-      PYLON_CABI_SHIM: pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll
-      PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/pylon-cabi-v1-windows-x86_64-pylon_7.3.0.27189.dll
-      PYLON_CABI_SHA256: bf46bf00089ada5d2a3b3b4a77873a24d77a491d2cbf596b86d4d92a8b20dfae
+      PYLON_CABI_SHIM: pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll
+      PYLON_CABI_URL: https://strawlab.org/assets/libpylon-cabi/precompiled/pylon-cabi-v1-windows-x86_64-pylon_26.11.2.dll
+      PYLON_CABI_SHA256: cdb8eb3da9898770241ce296a11cf894c730862a2fbef03382be251470bed51b
       # The shim ABI generation (the `v1` above) expected by the pylon-shimload
       # crate this workspace builds against.
       PYLON_CABI_ABI_VERSION: "1"
