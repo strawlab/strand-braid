@@ -11,6 +11,7 @@ thiserror.workspace = true
 imops = { path = "../imops" }
 machine-vision-formats.workspace = true
 aligned-vec = "0.6.4"
+bytemuck.workspace = true
 wide.workspace = true
 
 [dev-dependencies]

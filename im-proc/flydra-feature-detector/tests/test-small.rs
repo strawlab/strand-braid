@@ -89,3 +89,75 @@ async fn track_moving_stride() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// The `f32` values of the first keyframe of type `name` in the UFMF file
+/// `ufmf`, which must be of a `w` by `h` image.
+fn keyframe_f32(ufmf: &[u8], name: &[u8], w: u16, h: u16) -> Vec<f32> {
+    // A keyframe chunk starts with the chunk type (0), the length of the name
+    // and the name.
+    let mut start = vec![0, u8::try_from(name.len()).unwrap()];
+    start.extend_from_slice(name);
+    let pos = ufmf
+        .windows(start.len())
+        .position(|window| window == start)
+        .expect("keyframe is in the file");
+    // Then come the data type, the width, the height and the timestamp.
+    let header = &ufmf[pos + start.len()..][..13];
+    assert_eq!(header[0], b'f');
+    assert_eq!(header[1..3], w.to_le_bytes());
+    assert_eq!(header[3..5], h.to_le_bytes());
+    let n_bytes = usize::from(w) * usize::from(h) * 4;
+    let (values, _) = ufmf[pos + start.len() + 13..][..n_bytes].as_chunks::<4>();
+    values.iter().map(|v| f32::from_le_bytes(*v)).collect()
+}
+
+#[tokio::test]
+async fn background_keyframes_hold_every_pixel() -> eyre::Result<()> {
+    // The width is not a multiple of the row alignment of the background
+    // images, so their rows are padded.
+    const W: u16 = 31;
+    const H: u16 = 16;
+    const STRIDE: usize = 32;
+    const VALUE: u8 = 10;
+    const N_FRAMES: usize = 50;
+
+    init();
+
+    let mut ft = FlydraFeatureDetector::new(
+        &braid_types::RawCamName::new("keyframes".to_string()),
+        W.into(),
+        H.into(),
+        flydra_feature_detector_types::ImPtDetectCfg::default(),
+        None,
+        None,
+        BackgroundUpdateMode::Synchronous,
+    )?;
+
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("keyframes.ufmf");
+    let mut ufmf_state = UfmfState::Stopped;
+    for fno in 0..N_FRAMES {
+        // The background images are saved when saving starts, which needs the
+        // background model that the first frames build.
+        if fno == N_FRAMES - 1 {
+            ufmf_state = UfmfState::Starting(path.to_str().unwrap().to_string());
+        }
+        let buf = vec![VALUE; STRIDE * usize::from(H)];
+        let pixel_format = machine_vision_formats::PixFmt::Mono8;
+        let frame = DynamicFrame::from_buf(W.into(), H.into(), STRIDE, buf, pixel_format).unwrap();
+        let timing_info = TimingInfo::minimal(fno, jiff::Timestamp::new(1431648000, 0).unwrap());
+        (_, ufmf_state) = ft.process_new_frame(&frame, ufmf_state, timing_info)?;
+    }
+    // Close the file.
+    drop(ufmf_state);
+
+    let ufmf = std::fs::read(&path)?;
+    let n_pixels = usize::from(W) * usize::from(H);
+    for (name, expected) in [(&b"mean"[..], 10.0), (b"sumsq", 100.0)] {
+        let values = keyframe_f32(&ufmf, name, W, H);
+        assert_eq!(values.len(), n_pixels);
+        for value in values {
+            assert!((value - expected).abs() < 1e-3, "{value} is not {expected}");
+        }
+    }
+    Ok(())
+}

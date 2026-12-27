@@ -406,7 +406,7 @@ impl Model {
 
 fn download_file(orig_buf: &[u8], filename: &str) {
     let mime_type = "application/octet-stream";
-    let b = js_sys::Uint8Array::new(&unsafe { js_sys::Uint8Array::view(orig_buf) }.into());
+    let b = js_sys::Uint8Array::from(orig_buf);
     let array = js_sys::Array::new();
     array.push(&b.buffer());
 

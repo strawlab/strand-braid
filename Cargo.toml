@@ -159,6 +159,7 @@ async-change-tracker = "0.3.4"
 axum = "0.8.6"
 axum-token-auth = "0.3.2"
 base64 = "0.22.1"
+bytemuck = "1.25.2"
 byteorder = "1.5"
 bytes = "1.11.1"
 cam-geom = { version = "0.17", features = ["serde-serialize"] }
