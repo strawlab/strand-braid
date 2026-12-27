@@ -86,6 +86,12 @@ zip do not need it themselves, so the other backends work without it.)
 Pylon itself is not part of this package, and Basler AG neither supports this
 software nor accepts liability for it: see `licenses\PYLON-SHIM-NOTICE.txt`.
 
+Keep the installation folder that the Pylon installer suggests
+(`C:\Program Files\Basler\pylon`). `strand-cam.exe` does not search the `PATH`
+for Pylon. If Pylon is in another folder, copy the shim into its `Runtime\x64`
+folder and set the `PYLON_CABI` environment variable to the full path of this
+copy.
+
 To use a different Pylon version, install the matching Pylon runtime and set the
 `PYLON_CABI` environment variable to the full path of a shim DLL built for it.
 See "Selecting or upgrading the Pylon version" in the User Guide:

@@ -246,6 +246,11 @@ $env:PYLON_CABI = "C:\path\to\pylon-cabi-v1-windows-x86_64-pylon_<VERSION>.dll"
 
 or persistently under "Edit environment variables for your account".
 
+On Windows, Pylon must be in the folder that its installer suggests, for example
+`C:\Program Files\Basler\pylon`, because the `PATH` is not searched for it. If it
+is in another folder, copy the shim into the `Runtime\x64` folder of Pylon and set
+`PYLON_CABI` to the full path of this copy.
+
 `PYLON_CABI` is read from the process environment, so make sure it is set
 wherever the software is launched — including non-interactive contexts such as a
 `systemd` service, a `cron` job, or `sudo` without `-E`.

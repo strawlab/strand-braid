@@ -121,7 +121,7 @@ pub(crate) trait PfsTrackedIntegerNode {
     ) -> pylon_shimload::PylonResult<()>;
 }
 
-impl PfsTrackedIntegerNode for pylon_shimload::IntegerNode {
+impl PfsTrackedIntegerNode for pylon_shimload::IntegerNode<'_> {
     fn set_value_pfs(
         &mut self,
         pfs: &mut PfsCache,
@@ -141,7 +141,7 @@ pub(crate) trait PfsTrackedEnumNode {
     ) -> pylon_shimload::PylonResult<()>;
 }
 
-impl PfsTrackedEnumNode for pylon_shimload::EnumNode {
+impl PfsTrackedEnumNode for pylon_shimload::EnumNode<'_> {
     fn set_value_pfs(
         &mut self,
         pfs: &mut PfsCache,
@@ -161,7 +161,7 @@ pub(crate) trait PfsTrackedFloatNode {
     ) -> pylon_shimload::PylonResult<()>;
 }
 
-impl PfsTrackedFloatNode for pylon_shimload::FloatNode {
+impl PfsTrackedFloatNode for pylon_shimload::FloatNode<'_> {
     fn set_value_pfs(
         &mut self,
         pfs: &mut PfsCache,
@@ -201,7 +201,7 @@ pub(crate) trait PfsTrackedBooleanNode {
     ) -> pylon_shimload::PylonResult<()>;
 }
 
-impl PfsTrackedBooleanNode for pylon_shimload::BooleanNode {
+impl PfsTrackedBooleanNode for pylon_shimload::BooleanNode<'_> {
     fn set_value_pfs(
         &mut self,
         pfs: &mut PfsCache,
