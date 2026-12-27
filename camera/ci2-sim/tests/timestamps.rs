@@ -44,6 +44,7 @@ fn device_timestamp(frame: &ci2::DynamicFrameWithInfo) -> u64 {
     any.downcast_ref::<ci2_pylon_types::PylonExtra>()
         .expect("sim emits a PylonExtra hardware timestamp")
         .device_timestamp
+        .expect("sim frames have a time stamp")
 }
 
 #[test]

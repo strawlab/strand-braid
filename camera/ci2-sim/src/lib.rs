@@ -505,7 +505,7 @@ impl ci2::Camera for WrappedCamera {
         let backend_data: Option<Box<dyn ci2::BackendData>> =
             Some(Box::new(ci2_pylon_types::PylonExtra {
                 block_id: fno as u64,
-                device_timestamp,
+                device_timestamp: Some(device_timestamp),
             }));
 
         Ok(DynamicFrameWithInfo {

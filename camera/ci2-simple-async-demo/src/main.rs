@@ -28,7 +28,7 @@ fn print_backend_specific_data(backend_data: &dyn BackendData) {
     let any = backend_data.as_any();
     if let Some(pylon_extra) = any.downcast_ref::<ci2_pylon_types::PylonExtra>() {
         println!(
-            "    device_timestamp: {}, block_id: {}",
+            "    device_timestamp: {:?}, block_id: {}",
             pylon_extra.device_timestamp, pylon_extra.block_id
         );
     } else if let Some(vimba_extra) = any.downcast_ref::<ci2_vimba_types::VimbaExtra>() {

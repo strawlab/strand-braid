@@ -1804,12 +1804,14 @@ struct FlydraConfigState {
 }
 
 /// Get device_timestamp and block_id from backend-specific data, if available.
-fn extract_backend_data(frame: &ci2::DynamicFrameWithInfo) -> (Option<u64>, Option<u64>) {
+pub(crate) fn extract_backend_data(
+    frame: &ci2::DynamicFrameWithInfo,
+) -> (Option<u64>, Option<u64>) {
     if let Some(backend_data) = frame.backend_data.as_ref() {
         let any = ci2::AsAny::as_any(&**backend_data);
         if let Some(xtra_pylon) = any.downcast_ref::<ci2_pylon_types::PylonExtra>() {
             tracing::trace!("{xtra_pylon:?}");
-            return (Some(xtra_pylon.device_timestamp), Some(xtra_pylon.block_id));
+            return (xtra_pylon.device_timestamp, Some(xtra_pylon.block_id));
         } else if let Some(xtra_vimba) = any.downcast_ref::<ci2_vimba_types::VimbaExtra>() {
             tracing::trace!("{xtra_vimba:?}");
             return (Some(xtra_vimba.device_timestamp), Some(xtra_vimba.frame_id));
@@ -1850,7 +1852,7 @@ fn calc_braid_timestamp(
             )
         }
         Some(TriggerType::PtpSync(ptpcfg)) => {
-            let ptp_stamp = PtpStamp::new(device_timestamp.unwrap());
+            let ptp_stamp = PtpStamp::new(device_timestamp.expect("checked with the first frame"));
             if tracing::Level::TRACE <= tracing::level_filters::STATIC_MAX_LEVEL {
                 // Only run run this block if we compiled with
                 // trace-level logging enabled.
@@ -1869,7 +1871,7 @@ fn calc_braid_timestamp(
             let cm = device_clock_model.as_ref().unwrap();
             let this_local_and_cam_time0 = local_and_cam_time0.as_ref().unwrap();
             let (local_time0, cam_time0) = this_local_and_cam_time0;
-            let device_timestamp = device_timestamp.unwrap();
+            let device_timestamp = device_timestamp.expect("checked with the first frame");
             let device_elapsed_nanos = device_timestamp - cam_time0;
             let local_elapsed_nanos: f64 = (device_elapsed_nanos as f64) * cm.gain + cm.offset;
             // let ts: f64 = (device_timestamp as f64) * cm.gain + cm.offset;
