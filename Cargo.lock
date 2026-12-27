@@ -10916,11 +10916,12 @@ dependencies = [
 
 [[package]]
 name = "pylon-shimload"
-version = "0.1.3"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd340bc78678ec360eefdafb785c42c7e6f99d40e18abee17bed3eec7ef4fd42"
+checksum = "b240dee1bb5e5a243bbd1a5d4c476b300f79950a7e3688c24e85dd81d7146539"
 dependencies = [
  "libloading 0.9.1",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
