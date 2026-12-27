@@ -800,7 +800,7 @@ fn test_padded_chunks_short_mut() {
     }
 }
 
-pub trait PixelType: 'static + Copy + PartialEq {
+pub trait PixelType: 'static + Copy + PartialEq + bytemuck::NoUninit {
     type PIXFMT;
 }
 
@@ -935,9 +935,7 @@ where
         self.size().height as u32
     }
     fn buffer_ref(&self) -> machine_vision_formats::ImageBufferRef<'_, D::PIXFMT> {
-        machine_vision_formats::ImageBufferRef::new(unsafe {
-            std::mem::transmute::<&[D], &[u8]>(self.image_slice())
-        })
+        machine_vision_formats::ImageBufferRef::new(bytemuck::cast_slice(self.image_slice()))
     }
     fn buffer(self) -> machine_vision_formats::ImageBuffer<D::PIXFMT> {
         // We cannot move the data because we are implementing for a reference.
@@ -952,6 +950,26 @@ where
     fn stride(&self) -> usize {
         FastImage::stride(*self) as usize
     }
+}
+
+#[test]
+fn test_image_data_is_every_byte() -> Result<()> {
+    use machine_vision_formats::{ImageData, Stride};
+
+    let im = FastImageData::<f32>::new(3, 2, 1.5)?;
+    let im: &dyn FastImage<D = f32> = &im;
+    let bytes = im.image_data();
+    assert_eq!(bytes.len(), Stride::stride(&im) * 2);
+    let (values, rest) = bytes.as_chunks::<4>();
+    assert!(rest.is_empty());
+    assert!(values.iter().all(|v| *v == 1.5f32.to_ne_bytes()));
+
+    let im = FastImageData::<u8>::new(3, 2, 42)?;
+    let im: &dyn FastImage<D = u8> = &im;
+    let bytes = im.image_data();
+    assert_eq!(bytes.len(), Stride::stride(&im) * 2);
+    assert!(bytes.iter().all(|v| *v == 42));
+    Ok(())
 }
 
 pub trait MutableFastImage: FastImage {
