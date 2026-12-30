@@ -13,6 +13,9 @@
   It validates the layout and borrows the pixels read-only. Detections
   borrow the detector to keep their tag families alive. The raw detector
   configuration is no longer exposed.
+  Detector and family constructors, `Detector::add_family_bits`,
+  `Detector::detect` and `Detection::family_type` now return `Result`.
+  Replace `Detector::default()` with `Detector::new()?` in fallible code.
 * NVENC buffer locks now require exclusive access in Rust. Locking an
   input buffer clears it, including padding. The wrapper checks the buffer
   length using the byte pitch and keeps encoder configuration pointers
