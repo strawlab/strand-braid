@@ -772,7 +772,7 @@ impl InitParamsBuilder {
 }
 
 #[test]
-fn config_pointer_is_local_to_initialization() {
+fn config_pointer_is_local_to_initialization() -> Result<(), crate::NvencError> {
     let builder = InitParamsBuilder::new(crate::NV_ENC_CODEC_H264_GUID, 640, 480)
         .dar_width(4)
         .dar_height(3)
@@ -782,7 +782,7 @@ fn config_pointer_is_local_to_initialization() {
     let config = EncodeConfig {
         config: unsafe { std::mem::zeroed() },
     };
-    let params = *Pin::into_inner(builder.set_encode_config(config).build().unwrap());
+    let params = *Pin::into_inner(builder.set_encode_config(config).build()?);
     assert!(params.init_params.encodeConfig.is_null());
     params.with_raw(|raw| {
         assert!(!raw.encodeConfig.is_null());
@@ -790,6 +790,7 @@ fn config_pointer_is_local_to_initialization() {
         assert_eq!((raw.darWidth, raw.darHeight), (4, 3));
         assert_eq!((raw.frameRateNum, raw.frameRateDen), (30, 1));
     });
+    Ok(())
 }
 
 /// Encoder configuration for a encode session

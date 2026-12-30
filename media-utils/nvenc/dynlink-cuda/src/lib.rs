@@ -17,12 +17,13 @@ mod tests {
 
     #[ignore = "requires CUDA shared library to be present at runtime"]
     #[test]
-    fn test_version() {
-        let shlib = load::load().expect("load");
-        let libcuda = api::init(&shlib).expect("cuda init");
-        libcuda.init(0).expect("init");
+    fn test_version() -> Result<(), crate::CudaError> {
+        let shlib = load::load()?;
+        let libcuda = api::init(&shlib)?;
+        libcuda.init(0)?;
 
-        let version = libcuda.driver_get_version().expect("driver get version");
+        let version = libcuda.driver_get_version()?;
         println!("CUDA version {}", version);
+        Ok(())
     }
 }

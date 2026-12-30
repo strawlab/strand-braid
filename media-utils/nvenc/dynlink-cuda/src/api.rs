@@ -134,9 +134,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bounded_device_name() {
-        assert_eq!(device_name(b"GPU\0unused").unwrap(), "GPU");
-        assert_eq!(device_name(b"GPU\0").unwrap(), "GPU");
+    fn bounded_device_name() -> Result<(), crate::CudaError> {
+        assert_eq!(device_name(b"GPU\0unused")?, "GPU");
+        assert_eq!(device_name(b"GPU\0")?, "GPU");
         assert!(matches!(
             device_name(b"GPU"),
             Err(CudaError::UnterminatedName(_))
@@ -145,5 +145,6 @@ mod tests {
             device_name(b"\xff\0"),
             Err(CudaError::InvalidName(_))
         ));
+        Ok(())
     }
 }

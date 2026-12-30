@@ -28,10 +28,10 @@ mod tests {
 
     #[ignore = "requires nv encode shared library to be present at runtime"]
     #[test]
-    fn test_version() {
-        let shlib = load::load().expect("load");
-        let lib_nv_encode = api::init(&shlib).expect("nvidia-encode init");
-        let _functions =
-            LibNvEncode::api_create_instance(lib_nv_encode).expect("api create instance");
+    fn test_version() -> Result<(), crate::NvencError> {
+        let shlib = load::load()?;
+        let lib_nv_encode = api::init(&shlib)?;
+        let _functions = LibNvEncode::api_create_instance(lib_nv_encode)?;
+        Ok(())
     }
 }
