@@ -150,8 +150,11 @@ pub struct StoreType {
     pub is_braid: bool,
     /// What version of ffmpeg is available to Strand Camera
     pub ffmpeg_version: Option<String>,
-    /// Whether we have Nvidia NvEnc encoder available.
+    /// Whether the deprecated direct NVENC encoder works.
     pub is_nvenc_functioning: bool,
+    /// Whether FFmpeg encoded the initial camera frame with h264_nvenc.
+    #[serde(default)]
+    pub is_ffmpeg_nvenc_functioning: bool,
     /// Whether we have VideoToolbox
     pub is_videotoolbox_functioning: bool,
     /// is saving MP4 file

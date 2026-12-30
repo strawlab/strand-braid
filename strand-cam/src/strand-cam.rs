@@ -770,6 +770,14 @@ impl Default for StrandCamArgs {
     }
 }
 
+fn direct_cuda_devices() -> Result<Vec<String>> {
+    let libs = nvenc::Dynlibs::new()?;
+    let nv_enc = nvenc::NvEnc::new(&libs)?;
+    (0..nv_enc.cuda_device_count()?)
+        .map(|i| Ok(nv_enc.new_cuda_device(i)?.name()?))
+        .collect()
+}
+
 fn test_nvenc_save(frame: DynamicFrame) -> Result<bool> {
     let cfg = Mp4RecordingConfig {
         codec: Mp4Codec::H264NvEnc(NvidiaH264Options {
@@ -2279,37 +2287,10 @@ where
     #[cfg(not(feature = "flydratrax"))]
     let led_program_config = LedProgramConfig::default();
 
-    let cuda_devices = match nvenc::Dynlibs::new() {
-        Ok(libs) => {
-            match nvenc::NvEnc::new(&libs) {
-                Ok(nv_enc) => {
-                    let n = nv_enc.cuda_device_count()?;
-                    let r: Result<Vec<String>> = (0..n)
-                        .map(|i| {
-                            let dev = nv_enc.new_cuda_device(i)?;
-                            Ok(dev.name().map_err(nvenc::NvEncError::from)?)
-                        })
-                        .collect();
-                    r?
-                }
-                Err(e) => {
-                    info!(
-                        "CUDA and nvidia-encode libraries loaded, but \
-                        error during initialization: {}",
-                        e,
-                    );
-                    // empty vector
-                    Vec::new()
-                }
-            }
-        }
-        Err(e) => {
-            // no cuda library, no libs
-            info!("CUDA and nvidia-encode libraries not loaded: {}", e);
-            // empty vector
-            Vec::new()
-        }
-    };
+    let cuda_devices = direct_cuda_devices().unwrap_or_else(|err| {
+        info!("Direct NVENC unavailable: {err}");
+        Vec::new()
+    });
     let mp4_cuda_device = if !cuda_devices.is_empty() {
         cuda_devices[0].as_str()
     } else {
@@ -2335,7 +2316,7 @@ where
     };
 
     // -----------------------------------------------
-    // Check if we can use nv h264 and, if so, set that as default.
+    // The direct SDK and FFmpeg may support different GPUs and driver versions.
 
     let ffmpeg_version = match ffmpeg_writer::ffmpeg_version() {
         Ok(ffmpeg_version) => Some(ffmpeg_version),
@@ -2345,7 +2326,24 @@ where
         }
     };
 
-    let is_nvenc_functioning = test_nvenc_save(frame.image.borrow())?;
+    let is_nvenc_functioning = !cuda_devices.is_empty()
+        && test_nvenc_save(frame.image.borrow()).unwrap_or_else(|err| {
+            warn!("Direct NVENC probe failed: {err}");
+            false
+        });
+    let is_ffmpeg_nvenc_functioning = ffmpeg_version.is_some() && {
+        let args = FfmpegCodecArgs {
+            codec: Some("h264_nvenc".into()),
+            ..Default::default()
+        };
+        match bg_movie_writer::test_ffmpeg_encoder(&args, &frame.image.borrow()) {
+            Ok(()) => true,
+            Err(err) => {
+                debug!("FFmpeg h264_nvenc unavailable: {err}");
+                false
+            }
+        }
+    };
 
     let mp4_codec = match is_nvenc_functioning {
         true => CodecSelection::H264Nvenc,
@@ -2390,6 +2388,7 @@ where
         is_braid,
         ffmpeg_version,
         is_nvenc_functioning,
+        is_ffmpeg_nvenc_functioning,
         is_videotoolbox_functioning,
         is_recording_mp4: None,
         is_recording_fmf: None,
