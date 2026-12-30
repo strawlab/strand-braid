@@ -1,8 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::mem::MaybeUninit;
-
 use crate::error::CudaError;
 use crate::ffi::*;
 use crate::load::SharedLibrary;
@@ -55,8 +53,7 @@ impl LibCuda<'_> {
         Ok(value)
     }
     pub fn new_device(&self, i: i32) -> Result<CudaDevice<'_>, CudaError> {
-        let inner = MaybeUninit::zeroed();
-        let mut inner: CUdevice = unsafe { inner.assume_init() };
+        let mut inner: CUdevice = 0;
         api_call!((*self.cuDeviceGet)(&mut inner, i));
         Ok(CudaDevice {
             parent: self,
@@ -93,8 +90,7 @@ impl<'a> CudaDevice<'a> {
         Ok(r)
     }
     pub fn into_context(self) -> Result<CudaContext<'a>, CudaError> {
-        let context = MaybeUninit::zeroed();
-        let mut context: CUcontext = unsafe { context.assume_init() };
+        let mut context: CUcontext = std::ptr::null_mut();
         api_call!((*self.parent.cuCtxCreate_v2)(&mut context, 0, self.inner));
         Ok(CudaContext {
             _parent: self.parent,
