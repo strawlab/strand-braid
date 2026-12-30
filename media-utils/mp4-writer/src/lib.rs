@@ -896,6 +896,7 @@ where
                 let mut inbuf = vram_buf.in_buf.lock()?;
                 let dest_stride = inbuf.pitch();
 
+                #[expect(deprecated, reason = "the encoder lays out its input buffer as NV12")]
                 let mut dest = ImageRefMut::<pixel_format::NV12>::new(
                     raw_frame.width(),
                     raw_frame.height(),

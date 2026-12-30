@@ -217,7 +217,7 @@ levenberg-marquardt-sparse = { version = "0.2", features = ["tracing"] }
 libflate = "2.1.0"
 log = "0.4.28"
 lstsq = "0.8"
-machine-vision-formats = { version = "0.1.7", default-features = false }
+machine-vision-formats = { version = "0.1.8", default-features = false }
 memchr = "2.7.4"
 mime = "0.3.17"
 mp4 = { git = "https://github.com/strawlab/mp4-rust", rev = "356c587c96046fb6950feda1af336104bf2e7962" }
