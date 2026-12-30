@@ -215,24 +215,24 @@ mod tests {
     /// A download is written beside its destination and moved there once its
     /// checksum is right, leaving only the destination.
     #[test]
-    fn a_verified_download_is_put_in_place() {
-        let dir = tempfile::tempdir().unwrap();
+    fn a_verified_download_is_put_in_place() -> Result<(), crate::DlError> {
+        let dir = tempfile::tempdir()?;
         let dest = dir.path().join("subdir").join("hello.txt");
         crate::download_verify(
             &serve_once("good", b"hello"),
             &dest,
             &crate::Hash::Sha256(HELLO_SHA256.into()),
-        )
-        .unwrap();
-        assert_eq!(std::fs::read(&dest).unwrap(), b"hello");
+        )?;
+        assert_eq!(std::fs::read(&dest)?, b"hello");
         assert_eq!(names_in(dest.parent().unwrap()), ["hello.txt"]);
+        Ok(())
     }
 
     /// A download with the wrong checksum never appears at the destination,
     /// where the next run would trip over it, and is not left beside it.
     #[test]
-    fn a_download_with_the_wrong_checksum_leaves_nothing() {
-        let dir = tempfile::tempdir().unwrap();
+    fn a_download_with_the_wrong_checksum_leaves_nothing() -> Result<(), crate::DlError> {
+        let dir = tempfile::tempdir()?;
         let dest = dir.path().join("hello.txt");
         let result = crate::download_verify(
             &serve_once("bad", b"not hello"),
@@ -241,17 +241,18 @@ mod tests {
         );
         assert!(result.is_err());
         assert!(names_in(dir.path()).is_empty());
+        Ok(())
     }
 
     #[test]
-    fn it_works() {
+    fn it_works() -> Result<(), crate::DlError> {
         crate::download_verify(
             "https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js",
             "scratch/jquery.min.js",
             &crate::Hash::Sha256(
                 "668b046d12db350ccba6728890476b3efee53b2f42dbb84743e5e9f1ae0cc404".into(),
             ),
-        )
-        .unwrap();
+        )?;
+        Ok(())
     }
 }

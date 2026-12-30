@@ -653,34 +653,30 @@ mod tests {
     /// `copy_to_zip` writes under a temporary name and moves the result into
     /// place: afterwards only the source and the zip file may be there.
     #[test]
-    fn copy_to_zip_leaves_only_the_zip() {
-        let root = tempfile::tempdir().unwrap();
+    fn copy_to_zip_leaves_only_the_zip() -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
         let src = root.path().join("src");
-        std::fs::create_dir(&src).unwrap();
-        std::fs::write(src.join("a.txt"), "contents").unwrap();
+        std::fs::create_dir(&src)?;
+        std::fs::write(src.join("a.txt"), "contents")?;
         let dest = root.path().join("dest.zip");
 
-        copy_to_zip(&src, &dest).unwrap();
+        copy_to_zip(&src, &dest)?;
 
-        let mut names: Vec<String> = std::fs::read_dir(root.path())
-            .unwrap()
+        let mut names: Vec<String> = std::fs::read_dir(root.path())?
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();
         names.sort();
         assert_eq!(names, ["dest.zip", "src"]);
 
-        let mut archive = ZipDirArchive::auto_from_path(&dest).unwrap();
+        let mut archive = ZipDirArchive::auto_from_path(&dest)?;
         let mut contents = String::new();
-        archive
-            .open("a.txt")
-            .unwrap()
-            .read_to_string(&mut contents)
-            .unwrap();
+        archive.open("a.txt")?.read_to_string(&mut contents)?;
         assert_eq!(contents, "contents");
+        Ok(())
     }
 
     #[test]
-    fn it_works() {
+    fn it_works() -> std::result::Result<(), Box<dyn std::error::Error>> {
         // TODO: add an empty directory, especially in a subdirectory position.
 
         // -----
@@ -708,7 +704,7 @@ mod tests {
         */
 
         // create tmp dir
-        let tempdir = tempfile::tempdir().unwrap();
+        let tempdir = tempfile::tempdir()?;
         let root = tempdir.keep(); // must manually cleanup now
 
         // // create dir in known location
@@ -716,54 +712,55 @@ mod tests {
         // std::fs::create_dir_all(&root).unwrap();
 
         // create files
-        create_files(&["1", "2", "3"], &root).unwrap();
+        create_files(&["1", "2", "3"], &root)?;
 
         // create subdir
         let subdir1 = root.join("subdir1");
-        std::fs::create_dir(&subdir1).unwrap();
+        std::fs::create_dir(&subdir1)?;
 
         // create files in subdir
-        create_files(&["4", "5", "6"], &subdir1).unwrap();
+        create_files(&["4", "5", "6"], &subdir1)?;
 
         // create subdir
         let subdir2 = root.join("subdir2");
-        std::fs::create_dir(&subdir2).unwrap();
+        std::fs::create_dir(&subdir2)?;
 
         // create files in subdir
-        create_files(&["7", "8", "9"], &subdir2).unwrap();
+        create_files(&["7", "8", "9"], &subdir2)?;
 
         // create second level subdir
         let subsub = subdir2.join("subsub");
-        std::fs::create_dir(&subsub).unwrap();
+        std::fs::create_dir(&subsub)?;
 
         // create files in 2nd level subdir
-        create_files(&["subsub1", "subsub2", "subsub2"], &subsub).unwrap();
+        create_files(&["subsub1", "subsub2", "subsub2"], &subsub)?;
 
-        let mut dirarchive = ZipDirArchive::from_dir(root.clone()).unwrap();
+        let mut dirarchive = ZipDirArchive::from_dir(root.clone())?;
 
         // ------
         // create zip file that is a copy of the dir
         // ------
 
         // Create temp zip file.
-        let mut zipfile = tempfile::tempfile().unwrap();
+        let mut zipfile = tempfile::tempfile()?;
 
         // // Create zip file at known location
         // let zipfilename = root.with_extension("zip");
         // let mut zipfile = File::create(&zipfilename).unwrap();
 
-        copy_archive_to_zipfile(&mut dirarchive, &mut zipfile).unwrap();
-        zipfile.seek(std::io::SeekFrom::Start(0)).unwrap();
+        copy_archive_to_zipfile(&mut dirarchive, &mut zipfile)?;
+        zipfile.seek(std::io::SeekFrom::Start(0))?;
 
-        let mut ziparchive = ZipDirArchive::from_zip(&mut zipfile, "archive.zip".into()).unwrap();
+        let mut ziparchive = ZipDirArchive::from_zip(&mut zipfile, "archive.zip".into())?;
 
         println!("checking zip");
-        check_archive(&mut ziparchive).unwrap();
+        check_archive(&mut ziparchive)?;
 
         println!("checking dirs");
-        check_archive(&mut dirarchive).unwrap();
+        check_archive(&mut dirarchive)?;
 
-        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     fn check_archive<R: Read + Seek>(archive: &mut ZipDirArchive<R>) -> Result<()> {

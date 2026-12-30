@@ -23,7 +23,8 @@ fn test_roundtrip_local() {
 }
 
 #[test]
-fn test_roundtrip_nonlocal() {
-    let now = strand_datetime_conversion::parse_rfc3339("2016-11-08T00:00:00+05:00").unwrap();
+fn test_roundtrip_nonlocal() -> Result<(), jiff::Error> {
+    let now = strand_datetime_conversion::parse_rfc3339("2016-11-08T00:00:00+05:00")?;
     check_roundtrip(&now);
+    Ok(())
 }

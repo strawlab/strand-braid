@@ -303,8 +303,9 @@ mod tests {
     }
 
     #[test]
-    fn embedded_allowlist_parses() {
-        let _: Allowlist = toml::from_str(ALLOWLIST_TOML).unwrap();
+    fn embedded_allowlist_parses() -> eyre::Result<()> {
+        let _: Allowlist = toml::from_str(ALLOWLIST_TOML)?;
+        Ok(())
     }
 
     #[test]

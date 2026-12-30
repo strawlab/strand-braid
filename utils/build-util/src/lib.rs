@@ -995,59 +995,69 @@ mod tests {
         }
 
         #[test]
-        fn acquire_records_pid_and_drop_removes() {
+        fn acquire_records_pid_and_drop_removes()
+        -> std::result::Result<(), Box<dyn std::error::Error>> {
             let path = test_lock_path("acquire");
-            let lock = TrunkBuildLock::acquire_at(path.clone()).unwrap();
-            let contents = std::fs::read_to_string(&path).unwrap();
+            let lock = TrunkBuildLock::acquire_at(path.clone())?;
+            let contents = std::fs::read_to_string(&path)?;
             assert_eq!(contents, std::process::id().to_string());
             drop(lock);
             assert!(!path.exists(), "drop must remove the lock file");
+            Ok(())
         }
 
         #[test]
-        fn drop_leaves_a_lock_that_is_not_ours() {
+        fn drop_leaves_a_lock_that_is_not_ours()
+        -> std::result::Result<(), Box<dyn std::error::Error>> {
             let path = test_lock_path("not-ours");
-            let lock = TrunkBuildLock::acquire_at(path.clone()).unwrap();
+            let lock = TrunkBuildLock::acquire_at(path.clone())?;
             // Simulate the lock having been stolen and re-acquired by
             // another process.
-            std::fs::write(&path, "0").unwrap();
+            std::fs::write(&path, "0")?;
             drop(lock);
             assert!(path.exists(), "drop must not remove another holder's lock");
-            std::fs::remove_file(&path).unwrap();
+            std::fs::remove_file(&path)?;
+            Ok(())
         }
 
         #[cfg(target_os = "linux")]
         #[test]
-        fn lock_of_live_holder_is_not_stale() {
+        fn lock_of_live_holder_is_not_stale() -> std::result::Result<(), Box<dyn std::error::Error>>
+        {
             let path = test_lock_path("live");
-            std::fs::write(&path, std::process::id().to_string()).unwrap();
+            std::fs::write(&path, std::process::id().to_string())?;
             assert!(!TrunkBuildLock::is_stale(&path));
-            std::fs::remove_file(&path).unwrap();
+            std::fs::remove_file(&path)?;
+            Ok(())
         }
 
         #[cfg(target_os = "linux")]
         #[test]
-        fn lock_of_dead_holder_is_stale_and_stolen() {
+        fn lock_of_dead_holder_is_stale_and_stolen()
+        -> std::result::Result<(), Box<dyn std::error::Error>> {
             let path = test_lock_path("dead");
-            std::fs::write(&path, dead_pid().to_string()).unwrap();
+            std::fs::write(&path, dead_pid().to_string())?;
             assert!(TrunkBuildLock::is_stale(&path));
 
             // A fresh acquire must steal it promptly (well under the 30 min
             // age rule) and record its own PID.
-            let lock = TrunkBuildLock::acquire_at(path.clone()).unwrap();
-            let contents = std::fs::read_to_string(&path).unwrap();
+            let lock = TrunkBuildLock::acquire_at(path.clone())?;
+            let contents = std::fs::read_to_string(&path)?;
             assert_eq!(contents, std::process::id().to_string());
             drop(lock);
+            Ok(())
         }
 
         #[test]
-        fn unreadable_pid_falls_back_to_age_rule() {
+        fn unreadable_pid_falls_back_to_age_rule()
+        -> std::result::Result<(), Box<dyn std::error::Error>> {
             let path = test_lock_path("no-pid");
             // An empty, freshly-created lock file (e.g. the moment between
             // create_new and the PID write): recent mtime, so held.
-            std::fs::write(&path, "").unwrap();
+            std::fs::write(&path, "")?;
             assert!(!TrunkBuildLock::is_stale(&path));
-            std::fs::remove_file(&path).unwrap();
+            std::fs::remove_file(&path)?;
+            Ok(())
         }
     }
 }

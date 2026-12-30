@@ -325,9 +325,9 @@ mod tests {
     }
 
     #[test]
-    fn test_precision() {
+    fn test_precision() -> Result<(), jiff::Error> {
         let t1_orig = 123.123456789;
-        let t2: Timestamp = "2100-01-01T00:01:01Z".parse().unwrap();
+        let t2: Timestamp = "2100-01-01T00:01:01Z".parse()?;
         let t2_orig = datetime_to_f64(&t2);
         assert_eq!(t2_orig, 4102444861.0);
 
@@ -337,23 +337,24 @@ mod tests {
 
         let t2_bad = t2_orig + 1e-6;
         assert!(t2_orig != t2_bad);
+        Ok(())
     }
 
     #[test]
-    fn test_rfc3339() {
+    fn test_rfc3339() -> Result<(), jiff::Error> {
         let s = "2020-11-04T17:41:58.039288607+01:00";
-        let dt = parse_rfc3339(s).unwrap();
+        let dt = parse_rfc3339(s)?;
         assert_eq!(dt.offset().seconds(), 3600);
         assert_eq!(to_rfc3339(&dt), s);
         assert_eq!(dt.hour(), 17);
 
-        let dt = parse_rfc3339("2020-11-04T16:41:58Z").unwrap();
+        let dt = parse_rfc3339("2020-11-04T16:41:58Z")?;
         assert_eq!(dt.offset().seconds(), 0);
         assert_eq!(to_rfc3339(&dt), "2020-11-04T16:41:58+00:00");
 
         // Strings with a time zone annotation, as [ZonedDateTime] displays
         // them, are also read.
-        let dt = parse_rfc3339("2020-11-04T17:41:58+01:00[Europe/Berlin]").unwrap();
+        let dt = parse_rfc3339("2020-11-04T17:41:58+01:00[Europe/Berlin]")?;
         assert_eq!(to_rfc3339(&dt), "2020-11-04T17:41:58+01:00");
 
         assert!(parse_rfc3339("2020-11-04T17:41:58").is_err());
@@ -366,17 +367,18 @@ mod tests {
             "2022-11-03 15:56:04.797+01:00",
             "2022-11-03T15:56:04.797+0100",
         ] {
-            let dt = parse_rfc3339(s).unwrap();
+            let dt = parse_rfc3339(s)?;
             assert_eq!(to_rfc3339(&dt), "2022-11-03T15:56:04.797+01:00", "{s}");
         }
-        let dt = parse_rfc3339("2022-11-03 15:56:04 -0530").unwrap();
+        let dt = parse_rfc3339("2022-11-03 15:56:04 -0530")?;
         assert_eq!(to_rfc3339(&dt), "2022-11-03T15:56:04-05:30");
+        Ok(())
     }
 
     #[test]
-    fn test_iana_time_zone_name() {
-        let berlin = TimeZone::get("Europe/Berlin").unwrap();
-        let ts: Timestamp = "2026-06-25T15:16:03Z".parse().unwrap();
+    fn test_iana_time_zone_name() -> Result<(), jiff::Error> {
+        let berlin = TimeZone::get("Europe/Berlin")?;
+        let ts: Timestamp = "2026-06-25T15:16:03Z".parse()?;
         let dt = ts.to_zoned_datetime(berlin);
         assert_eq!(iana_time_zone_name(&dt).as_deref(), Some("Europe/Berlin"));
         // The name is not part of what is written.
@@ -387,12 +389,13 @@ mod tests {
             iana_time_zone_name(&ts.to_zoned_datetime(TimeZone::unknown())),
             None
         );
+        Ok(())
     }
 
     #[test]
-    fn test_time_zone_matches_offset() {
-        let summer = parse_rfc3339("2026-06-25T17:16:03+02:00").unwrap();
-        let winter = parse_rfc3339("2020-11-04T17:41:58.039288607+01:00").unwrap();
+    fn test_time_zone_matches_offset() -> Result<(), jiff::Error> {
+        let summer = parse_rfc3339("2026-06-25T17:16:03+02:00")?;
+        let winter = parse_rfc3339("2020-11-04T17:41:58.039288607+01:00")?;
         for dt in [&summer, &winter] {
             assert!(time_zone_matches_offset("Europe/Berlin", dt));
             assert!(!time_zone_matches_offset("UTC", dt));
@@ -404,13 +407,14 @@ mod tests {
         assert!(time_zone_matches_offset("Africa/Johannesburg", &summer));
         assert!(!time_zone_matches_offset("Africa/Johannesburg", &winter));
 
-        let utc = parse_rfc3339("2026-06-25T15:16:03+00:00").unwrap();
+        let utc = parse_rfc3339("2026-06-25T15:16:03+00:00")?;
         assert!(time_zone_matches_offset("UTC", &utc));
         assert!(!time_zone_matches_offset("Europe/Berlin", &utc));
+        Ok(())
     }
 
     #[test]
-    fn test_serde() {
+    fn test_serde() -> std::result::Result<(), Box<dyn std::error::Error>> {
         #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
         struct S {
             #[serde(with = "crate::rfc3339")]
@@ -422,24 +426,25 @@ mod tests {
         }
         // As written by chrono.
         let buf = r#"{"a":"2023-11-14T23:13:20.026490+01:00","b":"2023-11-14T23:13:20-05:30"}"#;
-        let s: S = serde_json::from_str(buf).unwrap();
+        let s: S = serde_json::from_str(buf)?;
         assert_eq!(s.a.offset().seconds(), 3600);
         assert_eq!(
             s.b.as_ref().unwrap().offset().seconds(),
             -(5 * 3600 + 30 * 60)
         );
         assert_eq!(s.c, None);
-        let buf2 = serde_json::to_string(&s).unwrap();
+        let buf2 = serde_json::to_string(&s)?;
         assert_eq!(
             buf2,
             r#"{"a":"2023-11-14T23:13:20.02649+01:00","b":"2023-11-14T23:13:20-05:30","c":null}"#
         );
-        let s2: S = serde_json::from_str(&buf2).unwrap();
+        let s2: S = serde_json::from_str(&buf2)?;
         assert_eq!(s, s2);
+        Ok(())
     }
 
     #[test]
-    fn test_display_compat() {
+    fn test_display_compat() -> Result<(), jiff::Error> {
         for (input, expected) in [
             ("2023-11-14T23:13:20+01:00", "2023-11-14 23:13:20 +01:00"),
             (
@@ -455,18 +460,20 @@ mod tests {
                 "2020-11-04 17:41:58.039288607 +01:00",
             ),
         ] {
-            assert_eq!(display_compat(&parse_rfc3339(input).unwrap()), expected);
+            assert_eq!(display_compat(&parse_rfc3339(input)?), expected);
         }
+        Ok(())
     }
 
     #[test]
-    fn test_format_compat() {
-        let dt = parse_rfc3339("2023-11-14T23:13:20.02649+01:00").unwrap();
+    fn test_format_compat() -> Result<(), jiff::Error> {
+        let dt = parse_rfc3339("2023-11-14T23:13:20.02649+01:00")?;
         assert_eq!(
-            format_compat(&dt, "movie%Y%m%d_%H%M%S.%f_{CAMNAME}.mp4").unwrap(),
+            format_compat(&dt, "movie%Y%m%d_%H%M%S.%f_{CAMNAME}.mp4")?,
             "movie20231114_231320.026490000_{CAMNAME}.mp4"
         );
-        assert_eq!(format_compat(&dt, "100%%f %3f").unwrap(), "100%f 026");
-        assert_eq!(format_compat(&dt, "%Y%m%d").unwrap(), "20231114");
+        assert_eq!(format_compat(&dt, "100%%f %3f")?, "100%f 026");
+        assert_eq!(format_compat(&dt, "%Y%m%d")?, "20231114");
+        Ok(())
     }
 }
