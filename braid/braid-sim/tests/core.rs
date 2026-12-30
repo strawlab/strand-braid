@@ -15,8 +15,8 @@ use flydra_mvg::FlydraMultiCameraSystem;
 use nalgebra::Point3;
 
 /// The example scenario shipped with the crate is the single source of truth.
-fn demo_scenario() -> Scenario {
-    Scenario::from_toml_str(include_str!("../example-sim.toml")).unwrap()
+fn demo_scenario() -> eyre::Result<Scenario> {
+    Scenario::from_toml_str(include_str!("../example-sim.toml"))
 }
 
 fn pt(x: f64, y: f64, z: f64) -> PointWorldFrame<f64> {
@@ -37,19 +37,20 @@ fn sample_points(s: &Scenario) -> Vec<PointWorldFrame<f64>> {
 }
 
 #[test]
-fn scenario_parses_and_camera_names_are_stable() {
-    let s = demo_scenario();
+fn scenario_parses_and_camera_names_are_stable() -> eyre::Result<()> {
+    let s = demo_scenario()?;
     assert_eq!(s.cameras.count, 5);
     assert_eq!(Scenario::camera_name(0), "simcam0");
     // The blob defaults are the detector-validated values.
     assert!(s.blob.peak >= 40);
+    Ok(())
 }
 
 #[test]
-fn arena_center_projects_near_image_center() {
+fn arena_center_projects_near_image_center() -> eyre::Result<()> {
     // Cameras look at the arena center, so it should project near (cx, cy).
-    let s = demo_scenario();
-    let system = build_calibration(&s).unwrap();
+    let s = demo_scenario()?;
+    let system = build_calibration(&s)?;
     let c = s.arena.center();
     let obs = project_all(&system, &s, &pt(c[0], c[1], c[2]));
     let cx = s.cameras.image_width as f64 / 2.0;
@@ -64,13 +65,14 @@ fn arena_center_projects_near_image_center() {
             o.cam_name
         );
     }
+    Ok(())
 }
 
 #[test]
-fn arena_points_are_visible_to_at_least_two_cameras() {
+fn arena_points_are_visible_to_at_least_two_cameras() -> eyre::Result<()> {
     // Required for Braid to triangulate everywhere along an insect's path.
-    let s = demo_scenario();
-    let system = build_calibration(&s).unwrap();
+    let s = demo_scenario()?;
+    let system = build_calibration(&s)?;
     let world = World::new(s.clone());
     let dt = 1.0 / s.fps;
     for frame in 0..1000 {
@@ -87,14 +89,15 @@ fn arena_points_are_visible_to_at_least_two_cameras() {
             );
         }
     }
+    Ok(())
 }
 
 #[test]
-fn projection_triangulation_roundtrip() {
+fn projection_triangulation_roundtrip() -> eyre::Result<()> {
     // Project a known 3D point into all cameras, then reconstruct it; the
     // synthetic calibration must be self-consistent.
-    let s = demo_scenario();
-    let system = build_calibration(&s).unwrap();
+    let s = demo_scenario()?;
+    let system = build_calibration(&s)?;
     for p in sample_points(&s) {
         let distorted: Vec<_> = (0..s.cameras.count)
             .map(|k| {
@@ -106,19 +109,20 @@ fn projection_triangulation_roundtrip() {
                 (name, dp)
             })
             .collect();
-        let recon = system.find3d_distorted(&distorted).unwrap().point();
+        let recon = system.find3d_distorted(&distorted)?.point();
         assert_relative_eq!(recon.coords.x, p.coords.x, epsilon = 1e-6);
         assert_relative_eq!(recon.coords.y, p.coords.y, epsilon = 1e-6);
         assert_relative_eq!(recon.coords.z, p.coords.z, epsilon = 1e-6);
     }
+    Ok(())
 }
 
 #[test]
-fn calibration_survives_flydra_xml_roundtrip() {
-    let s = demo_scenario();
-    let system = build_calibration(&s).unwrap();
-    let xml = to_flydra_xml_string(&system).unwrap();
-    let reloaded = FlydraMultiCameraSystem::<f64>::from_flydra_xml(xml.as_bytes()).unwrap();
+fn calibration_survives_flydra_xml_roundtrip() -> eyre::Result<()> {
+    let s = demo_scenario()?;
+    let system = build_calibration(&s)?;
+    let xml = to_flydra_xml_string(&system)?;
+    let reloaded = FlydraMultiCameraSystem::<f64>::from_flydra_xml(xml.as_bytes())?;
 
     // Projections through the original and the reloaded calibration must agree.
     for p in sample_points(&s) {
@@ -136,11 +140,12 @@ fn calibration_survives_flydra_xml_roundtrip() {
             assert_relative_eq!(a.coords.y, b.coords.y, epsilon = 1e-6);
         }
     }
+    Ok(())
 }
 
 #[test]
-fn world_is_deterministic_and_respects_enter_exit() {
-    let mut s = demo_scenario();
+fn world_is_deterministic_and_respects_enter_exit() -> eyre::Result<()> {
+    let mut s = demo_scenario()?;
     s.insects[0].enter_t = 1.0;
     s.insects[0].exit_t = Some(3.0);
 
@@ -164,11 +169,12 @@ fn world_is_deterministic_and_respects_enter_exit() {
     assert_eq!(w1.state_at(1.0).len(), 1);
     assert_eq!(w1.state_at(2.999).len(), 1);
     assert!(w1.state_at(3.0).is_empty());
+    Ok(())
 }
 
 #[test]
-fn insects_stay_inside_the_arena() {
-    let s = demo_scenario();
+fn insects_stay_inside_the_arena() -> eyre::Result<()> {
+    let s = demo_scenario()?;
     let world = World::new(s.clone());
     for i in 0..2000 {
         let t = i as f64 * 0.01;
@@ -182,4 +188,5 @@ fn insects_stay_inside_the_arena() {
             }
         }
     }
+    Ok(())
 }

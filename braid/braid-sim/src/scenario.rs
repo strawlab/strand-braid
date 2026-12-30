@@ -504,8 +504,8 @@ mod tests {
     }
 
     #[test]
-    fn imperfect_example_parses_with_occlusion() {
-        let s = Scenario::from_toml_str(include_str!("../example-sim-imperfect.toml")).unwrap();
+    fn imperfect_example_parses_with_occlusion() -> eyre::Result<()> {
+        let s = Scenario::from_toml_str(include_str!("../example-sim-imperfect.toml"))?;
         // The occlusion knob is wired through deserialization and active.
         assert!(s.observation.occlusion.prob > 0.0);
         assert!(s.observation.occlusion.span_frames > 0);
@@ -516,11 +516,12 @@ mod tests {
             occluded,
             "expected the imperfect example to occlude sometimes"
         );
+        Ok(())
     }
 
     #[test]
-    fn multi_example_parses_with_two_insects() {
-        let s = Scenario::from_toml_str(include_str!("../example-sim-multi.toml")).unwrap();
+    fn multi_example_parses_with_two_insects() -> eyre::Result<()> {
+        let s = Scenario::from_toml_str(include_str!("../example-sim-multi.toml"))?;
         assert_eq!(s.insects.len(), 2);
         // Distinct ids, both present from the start (None exit = forever).
         let ids: Vec<u32> = s.insects.iter().map(|i| i.id).collect();
@@ -532,6 +533,7 @@ mod tests {
         // The world reports both insects present simultaneously.
         let world = crate::world::World::new(s.clone());
         assert_eq!(world.state_at(1.0).len(), 2);
+        Ok(())
     }
 
     #[test]
