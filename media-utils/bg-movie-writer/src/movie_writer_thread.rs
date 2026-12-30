@@ -6,6 +6,7 @@
 //! [writer_thread_loop] should be called from a spawned thread.
 
 use std::{
+    cell::LazyCell,
     fs::File,
     io::{Seek, Write},
     path::{Path, PathBuf},
@@ -108,7 +109,7 @@ impl MyFfmpegWriter {
 
 /// Create a RawWriter. Runs inside writer thread loop.
 fn create_writer<'a>(
-    libs_result: &'a std::result::Result<nvenc::Dynlibs, nvenc::NvEncError>,
+    libs_result: &'a LazyCell<std::result::Result<nvenc::Dynlibs, nvenc::NvEncError>>,
     recording_config: &strand_cam_remote_control::RecordingConfig,
     mp4_path: &'a Path,
 ) -> Result<RawWriter<'a, File>> {
@@ -131,7 +132,7 @@ fn create_writer<'a>(
                     // encode session fails. Return an error rather than
                     // panicking so the recording can be aborted gracefully
                     // while the camera keeps running.
-                    match &libs_result {
+                    match LazyCell::force(libs_result) {
                         Ok(libs) => match nvenc::NvEnc::new(libs) {
                             Ok(nv_enc) => Some(nv_enc),
                             Err(e) => return Err(Error::NvEncStart(e.to_string())),
@@ -208,9 +209,8 @@ pub(crate) fn writer_thread_loop(
     mp4_path: PathBuf,
 ) {
     {
-        // Load CUDA and nvidia-encode shared libs, but do not return error
-        // (yet).
-        let libs_result = nvenc::Dynlibs::new();
+        // Only direct NVENC needs these libraries. Keep them alive for the writer.
+        let libs_result: LazyCell<_> = LazyCell::new(nvenc::Dynlibs::new);
 
         let mut raw: Option<RawWriter<'_, File>> = None;
 
