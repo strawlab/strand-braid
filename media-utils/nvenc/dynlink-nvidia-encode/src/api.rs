@@ -381,16 +381,26 @@ impl<'lib> InputBuffer<'lib> {
 
         api_call!(unsafe { func(self.encoder.inner.0, &mut params) });
 
-        let sz = self.format.calculate_size(params.pitch, self.height)?;
-
-        let mem = unsafe { std::slice::from_raw_parts_mut(params.bufferDataPtr as *mut u8, sz) };
-
-        Ok(LockedInputBuffer {
+        // Acquire the guard before validation so errors also unlock the buffer.
+        let mut locked = LockedInputBuffer {
             inner: self,
-            mem,
+            mem: &mut [],
             pitch: params.pitch as usize,
             dropped: false,
-        })
+        };
+        let len = self
+            .format
+            .calculate_size(params.pitch, self.width, self.height)
+            .ok_or(NvencError::UnableToComputeSize {})?;
+        let ptr = std::ptr::NonNull::new(params.bufferDataPtr.cast::<u8>())
+            .ok_or(NvencError::NullBuffer)?;
+        // SAFETY: The exclusive SDK lock covers the checked plane layout.
+        // Initialize padding too before exposing readable Rust bytes.
+        unsafe {
+            ptr.as_ptr().write_bytes(0, len);
+            locked.mem = std::slice::from_raw_parts_mut(ptr.as_ptr(), len);
+        }
+        Ok(locked)
     }
 }
 
@@ -558,22 +568,26 @@ impl<'lib> OutputBuffer<'lib> {
         let pts = raw2dur(output_time_stamp);
         let picture_type = params.pictureType;
 
-        let mem = unsafe {
-            std::slice::from_raw_parts(
-                params.bitstreamBufferPtr as *mut u8,
-                params.bitstreamSizeInBytes as usize,
-            )
-        };
-
-        Ok(LockedOutputBuffer {
+        let mut locked = LockedOutputBuffer {
             inner: self,
-            mem,
+            mem: &[],
             pts,
             output_time_stamp,
             output_duration,
             picture_type,
             dropped: false,
-        })
+        };
+        let len = params.bitstreamSizeInBytes as usize;
+        if len > isize::MAX as usize {
+            return Err(NvencError::UnableToComputeSize {});
+        }
+        if len != 0 {
+            let ptr = std::ptr::NonNull::new(params.bitstreamBufferPtr.cast::<u8>())
+                .ok_or(NvencError::NullBuffer)?;
+            // SAFETY: The SDK supplies len encoded bytes until the guard unlocks.
+            locked.mem = unsafe { std::slice::from_raw_parts(ptr.as_ptr(), len) };
+        }
+        Ok(locked)
     }
 }
 
@@ -597,14 +611,40 @@ pub enum BufferFormat {
 }
 
 impl BufferFormat {
-    fn calculate_size(&self, stride: u32, height: u32) -> Result<usize, NvencError> {
-        match self {
-            &BufferFormat::NV12 | &BufferFormat::YV12 | &BufferFormat::IYUV => {
-                Ok((stride as usize) * (height as usize) * 3 / 2)
-            }
-            &BufferFormat::ARGB => Ok((stride as usize) * (height as usize) * 4),
-            _ => Err(NvencError::UnableToComputeSize {}),
+    // Pitch already counts bytes per row, including any padding.
+    fn calculate_size(self, pitch: u32, width: u32, height: u32) -> Option<usize> {
+        if width == 0 || height == 0 {
+            return None;
         }
+        let bytes = (pitch as usize).checked_mul(height as usize)?;
+        let len = match self {
+            Self::NV12 | Self::YV12 | Self::IYUV
+                if width.is_multiple_of(2)
+                    && height.is_multiple_of(2)
+                    && pitch.is_multiple_of(2)
+                    && pitch >= width =>
+            {
+                bytes.checked_add(bytes / 2)?
+            }
+            Self::ARGB if pitch >= width.checked_mul(4)? => bytes,
+            _ => return None,
+        };
+        (len <= isize::MAX as usize).then_some(len)
+    }
+}
+
+#[test]
+fn locked_input_layout() {
+    use BufferFormat::*;
+    assert_eq!(ARGB.calculate_size(32, 7, 3), Some(96));
+    assert_eq!(ARGB.calculate_size(27, 7, 3), None);
+    assert_eq!(ARGB.calculate_size(32, u32::MAX, 1), None);
+    for format in [NV12, YV12, IYUV] {
+        assert_eq!(format.calculate_size(16, 10, 4), Some(96));
+        assert_eq!(format.calculate_size(8, 10, 4), None);
+        assert_eq!(format.calculate_size(16, 10, 3), None);
+        assert_eq!(format.calculate_size(16, 0, 4), None);
+        assert_eq!(format.calculate_size(u32::MAX - 1, 2, u32::MAX - 1), None);
     }
 }
 
