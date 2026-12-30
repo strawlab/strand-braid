@@ -195,7 +195,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             file.write_all(&png_buf)?;
         }
 
-        let detections = td.detect(&decoded_mono8);
+        let detections = td.detect(&decoded_mono8)?;
 
         if wtr.is_none() {
             let create_file = if cli.force {

@@ -55,7 +55,7 @@ fn read_apriltags<P: AsRef<std::path::Path>>(
             td.detect(&flipped_mono8)
         } else {
             td.detect(&mono8)
-        };
+        }?;
 
         tracing::info!(
             "In image file {}, got {} detection(s) with vertical_flip {}.",

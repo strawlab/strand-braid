@@ -1079,7 +1079,7 @@ pub(crate) async fn frame_process_task<'a>(
 
                             let image = frame.image.borrow();
                             let mono8 = image.into_pixel_format::<Mono8>()?;
-                            let detections = april_td.detect(&mono8);
+                            let detections = april_td.detect(&mono8)?;
 
                             if let Some(ref mut wtr) = apriltag_writer {
                                 wtr.save(

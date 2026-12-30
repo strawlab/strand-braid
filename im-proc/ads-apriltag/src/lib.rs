@@ -5,6 +5,19 @@ use std::os::raw::c_char;
 
 use machine_vision_formats::{ImageStride, pixel_format::Mono8};
 
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("invalid AprilTag Mono8 layout: {width}x{height}, stride {stride}, {len} bytes")]
+    InvalidImageLayout {
+        width: u32,
+        height: u32,
+        stride: usize,
+        len: usize,
+    },
+    #[error("AprilTag returned an invalid detection array")]
+    InvalidDetectionArray,
+}
+
 /// Associates array pointer destroy function to a Zarray.
 pub trait ArrayDealloc {
     /// Call `apriltag_x_destroy()` for the correct array type.
@@ -24,26 +37,28 @@ pub struct Zarray<'det, T: ArrayDealloc> {
 }
 
 impl<'det, T: ArrayDealloc> Zarray<'det, T> {
-    unsafe fn from_raw(inner: *mut apriltag_sys::zarray_t) -> Zarray<'det, T> {
-        unsafe {
-            assert!(!inner.is_null());
-            assert!((*inner).el_sz == std::mem::size_of::<T>());
-            // Note that we cannot assume the size is non-zero nor that the data
-            // pointer is not null.
-
-            Self {
-                inner,
-                marker: std::marker::PhantomData,
-            }
+    unsafe fn from_raw(inner: *mut apriltag_sys::zarray_t) -> Result<Self, Error> {
+        let array = unsafe { inner.as_ref() }.ok_or(Error::InvalidDetectionArray)?;
+        // An empty array may have a null data pointer. A malformed array cannot
+        // safely be passed to the C destructor, which walks its entries.
+        if array.el_sz != std::mem::size_of::<T>()
+            || array.size < 0
+            || array.size > array.alloc
+            || (array.size > 0 && (array.data.is_null() || !array.data.cast::<T>().is_aligned()))
+            || std::alloc::Layout::array::<T>(array.size as usize).is_err()
+        {
+            return Err(Error::InvalidDetectionArray);
         }
+        Ok(Self {
+            inner,
+            marker: std::marker::PhantomData,
+        })
     }
 
     /// Return the length of the array.
     pub fn len(&self) -> usize {
-        unsafe {
-            let ptr = *self.inner;
-            ptr.size.try_into().unwrap()
-        }
+        // The size was checked in from_raw and the array is immutable.
+        unsafe { (*self.inner).size as usize }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -164,10 +179,11 @@ impl Detector {
     /// Detect tags in a borrowed Mono8 image, including an owned
     /// `OImage<Mono8>` or a view. Only the detector is borrowed by the result.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if either dimension is outside 7..=65534 pixels, the stride
+    /// Returns an error if either dimension is outside 7..=65534 pixels, the stride
     /// or buffer is too short, or pixel offsets do not fit in a C int.
+    /// Also rejects a missing or malformed detection array.
     ///
     /// # Lifetimes
     ///
@@ -180,16 +196,17 @@ impl Detector {
     ///     drop(detections);
     /// }
     /// ```
-    pub fn detect(&mut self, im: &dyn ImageStride<Mono8>) -> Zarray<'_, Detection> {
+    pub fn detect(&mut self, im: &dyn ImageStride<Mono8>) -> Result<Zarray<'_, Detection>, Error> {
         let pixels = im.buffer_ref().data;
         let (width, height, stride) = (im.width(), im.height(), im.stride());
         let len = pixels.len();
         let (width, height, stride) =
-            checked_layout(width, height, stride, len).unwrap_or_else(|| {
-                panic!(
-                    "invalid AprilTag Mono8 layout: {width}x{height}, stride {stride}, {len} bytes"
-                )
-            });
+            checked_layout(width, height, stride, len).ok_or(Error::InvalidImageLayout {
+                width,
+                height,
+                stride,
+                len,
+            })?;
         let mut raw = apriltag_sys::image_u8 {
             width,
             height,
@@ -199,15 +216,7 @@ impl Detector {
         // SAFETY: With the settings fixed in new(), C only reads the original
         // pixels, within the checked rows, and finishes all workers before
         // returning. The result owns the array and borrows the detector's families.
-        let result = unsafe {
-            Zarray::<Detection>::from_raw(apriltag_sys::apriltag_detector_detect(self.td, &mut raw))
-        };
-
-        for det in result.as_slice() {
-            debug_assert_eq!(det.center()[0], det.h()[2]);
-            debug_assert_eq!(det.center()[1], det.h()[5]);
-        }
-        result
+        unsafe { Zarray::from_raw(apriltag_sys::apriltag_detector_detect(self.td, &mut raw)) }
     }
 }
 
@@ -432,7 +441,19 @@ mod test {
     use crate::*;
 
     #[test]
+    fn missing_detection_array() {
+        assert!(matches!(
+            unsafe { Zarray::<Detection>::from_raw(std::ptr::null_mut()) },
+            Err(Error::InvalidDetectionArray)
+        ));
+    }
+
+    #[test]
     fn image_layout() {
+        assert_eq!(
+            checked_layout(65534, 7, 65534, 65534 * 7),
+            Some((65534, 7, 65534))
+        );
         assert_eq!(checked_layout(7, 7, 8, 55), Some((7, 7, 8)));
         assert_eq!(checked_layout(7, 7, 8, 54), None);
         assert_eq!(checked_layout(7, 7, 6, 55), None);
