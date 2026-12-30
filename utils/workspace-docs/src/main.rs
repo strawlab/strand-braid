@@ -191,7 +191,7 @@ fn compute_markdown_docs(
     // Now find all packages with no section description in the toml.
     let mut orphan_pkgs = Vec::new();
     let mut pkg_sections: Vec<_> = pkgs_by_section_name.keys().collect();
-    pkg_sections.as_mut_slice().sort();
+    pkg_sections.sort();
     // for (section_name, pkgs) in pkgs_by_section_name.iter() {
     for section_name in pkg_sections.iter() {
         let pkgs = pkgs_by_section_name.get(section_name).unwrap();
