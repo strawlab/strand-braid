@@ -751,7 +751,8 @@ fn test_get_orientation() -> Result<()> {
     let uu02 = moments.central(0, 2, 0)?;
     approx::assert_relative_eq!(uu02, 2.0);
 
-    let (eval_a, evec_a1, eval_b, evec_b1) = eigen_2x2_real(uu20, uu11, uu11, uu02).unwrap();
+    let (eval_a, evec_a1, eval_b, evec_b1) = eigen_2x2_real(uu20, uu11, uu11, uu02)
+        .map_err(|()| anyhow::anyhow!("eigendecomposition failed"))?;
     let rise = 1.0;
     let (run, _eccentricity) = if eval_a > eval_b {
         (evec_a1, eval_a / eval_b)
