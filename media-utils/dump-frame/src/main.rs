@@ -8,7 +8,9 @@ use std::{
 
 use anyhow::{Context, Result};
 use clap::{Parser, ValueEnum};
-use machine_vision_formats::{ImageStride, OwnedImageStride, PixelFormat, pixel_format::pixfmt};
+use machine_vision_formats::{
+    ImageStride, OwnedImageStride, PixelFormat, iter::HasRowChunksExact, pixel_format::pixfmt,
+};
 use openh264::formats::YUVSource;
 
 #[derive(Parser, Debug)]
@@ -105,10 +107,7 @@ where
     let stride = frame.stride();
 
     println!("machine-vision-formats {fmt_str} {width}x{height} (stride {stride})");
-    let valid_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
-
-    for full_row in frame.image_data().chunks_exact(stride) {
-        let row = &full_row[..valid_stride];
+    for row in frame.rowchunks_exact() {
         dump_row(row, "  ");
     }
     Ok(())

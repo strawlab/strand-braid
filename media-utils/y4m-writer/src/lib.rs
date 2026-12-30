@@ -788,9 +788,9 @@ where
                 let mut buf = vec![EMPTY_BYTE; frame.height() as usize * frame.width() as usize];
                 for (dest_row, src_row) in buf
                     .chunks_exact_mut(frame.width() as usize)
-                    .zip(frame.image_data().chunks_exact(frame.stride()))
+                    .zip(frame.rowchunks_exact())
                 {
-                    dest_row.copy_from_slice(&src_row[..frame.width() as usize]);
+                    dest_row.copy_from_slice(src_row);
                 }
                 Ok(Y4MFrame::new_mono8(buf, frame.width(), frame.height())?)
             } else {
@@ -919,6 +919,33 @@ mod odd_size_tests {
             assert!(y4m.y_plane_data().iter().all(|y| *y == y0));
             for chroma in y4m.u_plane_data().iter().chain(y4m.v_plane_data()) {
                 assert!((127..=129).contains(chroma), "{width}x{height}: {chroma}");
+            }
+        }
+    }
+
+    /// A buffer may end at the last pixel, without the padding of the last row.
+    /// That last row was once left out.
+    #[test]
+    fn mono_keeps_the_last_row_of_a_buffer_ending_at_the_last_pixel() {
+        const W: usize = 31;
+        const H: usize = 16;
+        const STRIDE: usize = 32;
+        // Every row holds its own row number, padding holds 255.
+        let mut buf = vec![255u8; STRIDE * (H - 1) + W];
+        for (row_num, row) in buf.chunks_mut(STRIDE).enumerate() {
+            row[..W].fill(row_num as u8);
+        }
+        let frame = DynamicFrame::from_buf(W as u32, H as u32, STRIDE, buf, PixFmt::Mono8).unwrap();
+
+        for colorspace in [y4m::Colorspace::Cmono, y4m::Colorspace::C420paldv] {
+            let y4m = encode_y4m_dynamic_frame(&frame, colorspace, None).unwrap();
+            let rows = y4m.y_plane_data().chunks_exact(y4m.y_stride());
+            assert_eq!(rows.len(), H);
+            for (row_num, row) in rows.enumerate() {
+                assert!(
+                    row[..W].iter().all(|y| *y == row_num as u8),
+                    "{colorspace:?} row {row_num}: {row:?}"
+                );
             }
         }
     }
