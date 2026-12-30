@@ -41,6 +41,22 @@ pub fn probe_mono_framing(
     ffmpeg_writer::probe_mono_framing(&to_ffmpeg_writer_args(codec_args), width, height)
 }
 
+/// Try the recording encoder on one camera frame. The null muxer discards
+/// the encoded packets, so the startup check never saves camera data.
+pub fn test_ffmpeg_encoder(
+    args: &strand_cam_remote_control::FfmpegCodecArgs,
+    frame: &strand_dynamic_frame::DynamicFrame,
+) -> std::result::Result<(), ffmpeg_writer::Error> {
+    let output = ffmpeg_writer::FfmpegOutput::FileWithFormat {
+        fname: "-".into(),
+        format: "null".into(),
+    };
+    let mut sink =
+        ffmpeg_writer::FfmpegFrameSink::new(frame, &to_ffmpeg_writer_args(args), (30, 1), output)?;
+    sink.send(frame)?;
+    sink.close()
+}
+
 /// Possible errors
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -189,6 +205,23 @@ mod tests {
     use super::*;
     use machine_vision_formats::PixFmt;
     use strand_dynamic_frame::DynamicFrameOwned;
+
+    #[test]
+    fn ffmpeg_encoder_probe_checks_exit_status() {
+        let frame =
+            DynamicFrameOwned::from_buf(64, 32, 64, vec![0; 64 * 32], PixFmt::Mono8).unwrap();
+        let probe = |codec: &str| {
+            test_ffmpeg_encoder(
+                &strand_cam_remote_control::FfmpegCodecArgs {
+                    codec: Some(codec.to_owned()),
+                    ..Default::default()
+                },
+                &frame.borrow(),
+            )
+        };
+        probe("libx264").unwrap();
+        assert!(probe("nonexistent_strand_cam_encoder").is_err());
+    }
 
     /// Regression test: a writer error in the background thread must be
     /// reported as an `Err` from the launcher-side methods, never as a panic.
