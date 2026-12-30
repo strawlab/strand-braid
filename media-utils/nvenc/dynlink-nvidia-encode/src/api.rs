@@ -360,7 +360,17 @@ pub struct LockedInputBuffer<'lock, 'lib> {
 }
 
 impl<'lib> InputBuffer<'lib> {
-    pub fn lock<'lock>(&'lock self) -> Result<LockedInputBuffer<'lock, 'lib>, NvencError> {
+    /// Keep exclusive access until the SDK buffer is unlocked.
+    ///
+    /// ```compile_fail
+    /// use dynlink_nvidia_encode::api::InputBuffer;
+    /// fn twice(buffer: &mut InputBuffer<'_>) {
+    ///     let first = buffer.lock().unwrap();
+    ///     let second = buffer.lock().unwrap();
+    ///     drop((first, second));
+    /// }
+    /// ```
+    pub fn lock<'lock>(&'lock mut self) -> Result<LockedInputBuffer<'lock, 'lib>, NvencError> {
         let func = load_func!(self.encoder.parent.inner, nvEncLockInputBuffer)?;
 
         let params = MaybeUninit::zeroed();
@@ -532,7 +542,7 @@ impl Drop for LockedOutputBuffer<'_, '_> {
 }
 
 impl<'lib> OutputBuffer<'lib> {
-    pub fn lock<'lock>(&'lock self) -> Result<LockedOutputBuffer<'lock, 'lib>, NvencError> {
+    pub fn lock<'lock>(&'lock mut self) -> Result<LockedOutputBuffer<'lock, 'lib>, NvencError> {
         let func = load_func!(self.encoder.parent.inner, nvEncLockBitstream)?;
 
         let params = MaybeUninit::zeroed();
