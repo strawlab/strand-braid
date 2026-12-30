@@ -7,6 +7,10 @@ use machine_vision_formats::{ImageStride, pixel_format::Mono8};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("AprilTag detector allocation failed")]
+    DetectorAllocation,
+    #[error("AprilTag supports 0 to 3 correction bits, got {0}")]
+    InvalidCorrectionBits(i32),
     #[error("invalid AprilTag Mono8 layout: {width}x{height}, stride {stride}, {len} bytes")]
     InvalidImageLayout {
         width: u32,
@@ -112,18 +116,14 @@ pub struct Detector {
 
 unsafe impl Send for Detector {}
 
-impl Default for Detector {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Detector {
-    /// Constructor
-    pub fn new() -> Self {
+    /// Returns an error if the C library returns a null detector.
+    pub fn new() -> Result<Self, Error> {
         let td: *mut apriltag_sys::apriltag_detector =
             unsafe { apriltag_sys::apriltag_detector_create() };
-        assert!(!td.is_null(), "AprilTag detector allocation failed");
+        if td.is_null() {
+            return Err(Error::DetectorAllocation);
+        }
         // Keep preprocessing on a separate decimated image. The C detector
         // can otherwise blur the caller's pixels in place.
         unsafe {
@@ -133,10 +133,10 @@ impl Detector {
             (*td).decode_sharpening = 0.25;
             (*td).debug = false;
         }
-        Self {
+        Ok(Self {
             td,
             families: vec![],
-        }
+        })
     }
 
     /// Add a tag family.
@@ -150,22 +150,20 @@ impl Detector {
     ///
     /// We take ownership of the family to keep its lifetime.
     pub fn add_family(&mut self, family: Family) {
-        // In theory, we could add a phantomdata type to detector with the
-        // lifetime of the families, but I'm not sure how we could do that with
-        // multiple families with potentially different lifetimes. Furthermore,
-        // that would make the type signature for Detector more complicated.
         let bits = family.family_type().recommended_correction_bits();
-        self.add_family_bits(family, bits)
+        self.register_family(family, bits)
     }
 
-    /// Add a tag family
-    ///
-    /// We take ownership of the family to keep its lifetime.
-    pub fn add_family_bits(&mut self, family: Family, bits: i32) {
-        assert!(
-            (0..=3).contains(&bits),
-            "AprilTag supports 0 to 3 correction bits"
-        );
+    /// Add a tag family, returning an error for correction counts outside 0..=3.
+    pub fn add_family_bits(&mut self, family: Family, bits: i32) -> Result<(), Error> {
+        if !(0..=3).contains(&bits) {
+            return Err(Error::InvalidCorrectionBits(bits));
+        }
+        self.register_family(family, bits);
+        Ok(())
+    }
+
+    fn register_family(&mut self, family: Family, bits: i32) {
         unsafe { apriltag_sys::apriltag_detector_add_family_bits(self.td, family.0, bits) };
         self.families.push(family)
     }
@@ -504,6 +502,19 @@ mod test {
         let ft = f.family_type();
         let s = ft.to_str();
         assert_eq!(s, "tagStandard52h13");
+    }
+
+    #[test]
+    fn invalid_correction_bits() -> Result<(), Error> {
+        let mut detector = Detector::new()?;
+        for bits in [-1, 4] {
+            let family = Family::new_tag_16h5();
+            assert!(
+                matches!(detector.add_family_bits(family, bits), Err(Error::InvalidCorrectionBits(n)) if n == bits)
+            );
+        }
+        assert!(detector.families.is_empty());
+        Ok(())
     }
 
     #[test]

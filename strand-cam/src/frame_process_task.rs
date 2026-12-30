@@ -257,7 +257,7 @@ pub(crate) async fn frame_process_task<'a>(
     let mut post_trig_buffer = post_trigger_buffer::PostTriggerBuffer::new();
 
     #[cfg(feature = "fiducial")]
-    let mut april_td = apriltag::Detector::new();
+    let mut april_td = apriltag::Detector::new()?;
 
     #[cfg(feature = "fiducial")]
     let mut current_tag_family = strand_cam_remote_control::TagFamily::default();

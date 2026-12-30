@@ -154,7 +154,7 @@ fn to_serializer(
 }
 
 pub fn run_cli(cli: Cli) -> Result<()> {
-    let mut td = apriltag::Detector::new();
+    let mut td = apriltag::Detector::new()?;
     td.add_family(apriltag::Family::new_tag_standard_41h12());
     td.add_family(apriltag::Family::new_tag_36h11());
 

@@ -6,7 +6,7 @@ use machine_vision_formats::{image_ref::ImageRef, owned::OImage, pixel_format::M
 
 #[test]
 fn test_detect_standard_41h12() {
-    let mut td = apriltag::Detector::new();
+    let mut td = apriltag::Detector::new().unwrap();
     let tf = apriltag::Family::new_tag_standard_41h12();
     td.add_family(tf);
 
@@ -38,7 +38,7 @@ fn test_detect_standard_41h12() {
 
 #[test]
 fn test_detect_standard_36h11() {
-    let mut td = apriltag::Detector::new();
+    let mut td = apriltag::Detector::new().unwrap();
     let tf = apriltag::Family::new_tag_36h11();
     td.add_family(tf);
 
@@ -53,7 +53,7 @@ fn test_detect_standard_36h11() {
 
 #[test]
 fn detect_without_final_row_padding() {
-    let mut td = apriltag::Detector::new();
+    let mut td = apriltag::Detector::new().unwrap();
     td.add_family(apriltag::Family::new_tag_36h11());
     let pixels = [128; 31 * 40 + 32];
     let im = ImageRef::<Mono8>::new(32, 32, 40, &pixels).unwrap();
@@ -67,7 +67,7 @@ fn detect_without_final_row_padding() {
 
 #[test]
 fn rejects_small_image() {
-    let mut td = apriltag::Detector::new();
+    let mut td = apriltag::Detector::new().unwrap();
     let im = OImage::<Mono8>::new(6, 7, 6, vec![0; 42]).unwrap();
     assert!(matches!(
         td.detect(&im),
