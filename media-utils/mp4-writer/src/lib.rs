@@ -93,6 +93,11 @@ pub enum Error {
          (error_if_cropped is set)"
     )]
     OpenH264WouldCrop { width: u32, height: u32 },
+    #[error(
+        "NVENC would crop the {width}x{height} frame to an even width and height \
+         (error_if_cropped is set)"
+    )]
+    NvencWouldCrop { width: u32, height: u32 },
 }
 
 #[cfg(feature = "nv-encode")]
@@ -399,6 +404,22 @@ where
                 let width = frame.width();
                 let height = frame.height();
 
+                // NVENC is given NV12, in which one chroma sample covers two
+                // columns and two rows. The last column or row of a frame
+                // with an odd width or height is dropped.
+                #[cfg(feature = "nv-encode")]
+                let (width, height) = match &cfg.codec {
+                    strand_cam_remote_control::Mp4Codec::H264NvEnc(opts)
+                        if width % 2 == 1 || height % 2 == 1 =>
+                    {
+                        if opts.error_if_cropped {
+                            return Err(Error::NvencWouldCrop { width, height });
+                        }
+                        (width - width % 2, height - height % 2)
+                    }
+                    _ => (width, height),
+                };
+
                 #[cfg(feature = "nv-encode")]
                 let mut opt_nv_h264_encoder = None;
 
@@ -594,7 +615,10 @@ where
                     inner: Some(inner),
                 };
 
-                write_dynamic_frame(&mut state, frame, timestamp)?;
+                // Later frames are trimmed to the size of the first one, so
+                // do the same with the first one itself.
+                let frame = frame.roi(0, 0, width, height).unwrap();
+                write_dynamic_frame(&mut state, &frame, timestamp)?;
 
                 self.inner = Some(WriteState::Recording(Box::new(state)));
 

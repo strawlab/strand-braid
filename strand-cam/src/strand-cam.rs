@@ -775,6 +775,7 @@ fn test_nvenc_save(frame: DynamicFrame) -> Result<bool> {
         codec: Mp4Codec::H264NvEnc(NvidiaH264Options {
             bitrate: None,
             cuda_device: 0,
+            error_if_cropped: false,
         }),
         h264_metadata: None,
         max_framerate: RecordingFrameRate::Fps30,
@@ -2997,6 +2998,7 @@ impl FinalMp4RecordingConfig {
                 Some(Mp4Codec::H264NvEnc(NvidiaH264Options {
                     bitrate: bitrate_to_u32(&shared.mp4_bitrate),
                     cuda_device,
+                    error_if_cropped: false,
                 }))
             }
             CodecSelection::H264OpenH264 => {

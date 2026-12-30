@@ -211,6 +211,14 @@ pub struct NvidiaH264Options {
     pub bitrate: Option<u32>,
     /// The device number of the CUDA device to use.
     pub cuda_device: i32,
+    /// Return an error for a frame with an odd width or height.
+    ///
+    /// The encoder is given frames with 4:2:0 chroma, in which one chroma
+    /// sample covers two columns and two rows. By default (`false`), the last
+    /// column or row of a frame with an odd width or height is dropped
+    /// without notice: a 659x494 frame is saved as 658x494.
+    #[serde(default)]
+    pub error_if_cropped: bool,
 }
 
 /// Configuration for MP4 recording

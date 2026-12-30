@@ -85,6 +85,12 @@
   TIFF stacks do not have is now also refused.
 * `show-timestamps --progress` works with MKV files. It had failed with
   "unsupported option".
+* Saving an MP4 file with the NVIDIA encoder (NVENC) drops the last column or
+  row of a frame of odd width or height, as saving with OpenH264 does: a
+  659x494 frame is saved as 658x494. The encoder is given 4:2:0 chroma.
+  Previously, the chroma of the last row of such a frame, and for color
+  cameras also of the last column, was not set. The MP4 writer can be told to
+  refuse such a frame instead (`NvidiaH264Options::error_if_cropped`).
 
 ### Added
 
