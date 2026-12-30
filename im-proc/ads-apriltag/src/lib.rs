@@ -249,6 +249,10 @@ impl Detector {
     ///
     /// We take ownership of the family to keep its lifetime.
     pub fn add_family_bits(&mut self, family: Family, bits: i32) {
+        assert!(
+            (0..=3).contains(&bits),
+            "AprilTag supports 0 to 3 correction bits"
+        );
         unsafe { apriltag_sys::apriltag_detector_add_family_bits(self.td, family.0, bits) };
         self.families.push(family)
     }
