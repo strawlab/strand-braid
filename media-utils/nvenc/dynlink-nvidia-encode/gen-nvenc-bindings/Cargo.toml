@@ -8,3 +8,6 @@ description = "code generator for NVIDIA NVENC FFI bindings"
 
 [dependencies]
 bindgen = "0.72.1"
+
+[lints]
+workspace = true

@@ -25,3 +25,6 @@ frame-source.workspace = true
 strand-dynamic-frame = { workspace = true, features = ["convert-image"] }
 mp4-writer = { workspace = true, features = ["nv-encode"] }
 undistort-image.workspace = true
+
+[lints]
+workspace = true

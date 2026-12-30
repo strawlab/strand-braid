@@ -14,3 +14,6 @@ strand-bui-backend-session-types.workspace = true
 
 [dev-dependencies]
 strand-yaml.workspace = true
+
+[lints]
+workspace = true

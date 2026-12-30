@@ -7,3 +7,6 @@ repository = "https://github.com/strawlab/strand-braid"
 description = "defines the WithKey trait for Strand Camera"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
+
+[lints]
+workspace = true

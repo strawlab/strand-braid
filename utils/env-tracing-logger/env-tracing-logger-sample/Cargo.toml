@@ -9,3 +9,6 @@ description = "sample program demonstrating env-tracing-logger usage"
 env-tracing-logger.workspace = true
 log.workspace = true
 tracing.workspace = true
+
+[lints]
+workspace = true

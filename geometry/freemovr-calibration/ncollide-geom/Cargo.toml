@@ -10,3 +10,6 @@ description = "create mask from points using ncollide2d"
 ncollide2d = { workspace = true, features = ["default"] }
 delaunator.workspace = true
 nalgebra.workspace = true
+
+[lints]
+workspace = true

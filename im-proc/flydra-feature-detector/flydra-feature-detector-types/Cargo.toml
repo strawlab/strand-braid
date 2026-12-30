@@ -14,3 +14,6 @@ strand-http-video-streaming-types.workspace = true
 
 [dev-dependencies]
 strand-yaml.workspace = true
+
+[lints]
+workspace = true

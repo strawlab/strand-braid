@@ -12,3 +12,6 @@ strand-cam = { workspace = true, features = ["eframe-gui"] }
 
 [features]
 default = ["strand-cam/bundle_files"]
+
+[lints]
+workspace = true

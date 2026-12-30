@@ -18,3 +18,6 @@ serde.workspace = true
 flydra-feature-detector-types.workspace = true
 strand-http-video-streaming-types.workspace = true
 strand-yaml.workspace = true
+
+[lints]
+workspace = true

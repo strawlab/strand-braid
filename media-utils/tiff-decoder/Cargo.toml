@@ -14,3 +14,6 @@ itertools.workspace = true
 
 frame-source = { workspace = true, features = ["openh264"] }
 strand-dynamic-frame.workspace = true
+
+[lints]
+workspace = true

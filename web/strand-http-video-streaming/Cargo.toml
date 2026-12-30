@@ -22,3 +22,6 @@ strand-http-video-streaming-types.workspace = true
 strand-dynamic-frame = { workspace = true, features = ["convert-image"] }
 event-stream-types.workspace = true
 strand-bui-backend-session-types.workspace = true
+
+[lints]
+workspace = true

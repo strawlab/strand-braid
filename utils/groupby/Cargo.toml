@@ -8,3 +8,6 @@ description = "group sorted iterators by key with lookahead buffering"
 
 [dependencies]
 strand-withkey.workspace = true
+
+[lints]
+workspace = true

@@ -35,3 +35,6 @@ rustdoc-args = ["--cfg", "docsrs"]
 [[example]]
 name = "export-rerun-log"
 required-features = ["rerun-io"]
+
+[lints]
+workspace = true

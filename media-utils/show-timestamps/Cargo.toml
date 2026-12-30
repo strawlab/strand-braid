@@ -19,3 +19,6 @@ env-tracing-logger.workspace = true
 strand-datetime-conversion.workspace = true
 srt-writer.workspace = true
 tracing.workspace = true
+
+[lints]
+workspace = true

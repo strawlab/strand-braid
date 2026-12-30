@@ -17,3 +17,6 @@ rustdoc-args = ["--cfg", "docsrs"]
 machine-vision-formats = { workspace = true, features = ["std"] }
 
 convert-image = { workspace = true, optional = true }
+
+[lints]
+workspace = true

@@ -34,3 +34,6 @@ mkv-strand-reader.workspace = true
 [dev-dependencies]
 # The B-frame decode tests convert decoded frames to RGB8 to hash their pixels.
 strand-dynamic-frame = { workspace = true, features = ["convert-image"] }
+
+[lints]
+workspace = true

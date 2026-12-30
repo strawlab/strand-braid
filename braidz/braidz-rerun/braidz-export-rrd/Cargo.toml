@@ -33,3 +33,6 @@ download-verify.workspace = true
 default = ["openh264-encode"]
 
 openh264-encode = ["mp4-writer/openh264-encode", "frame-source/openh264"]
+
+[lints]
+workspace = true

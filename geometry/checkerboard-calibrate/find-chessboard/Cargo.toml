@@ -18,3 +18,6 @@ anyhow.workspace = true
 
 checkerboard-calibrate.workspace = true
 strand-yaml.workspace = true
+
+[lints]
+workspace = true

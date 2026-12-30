@@ -15,3 +15,6 @@ eyre.workspace = true
 strand-datetime-conversion.workspace = true
 
 checkerboard-calibrate.workspace = true
+
+[lints]
+workspace = true

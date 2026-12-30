@@ -8,3 +8,6 @@ description = "find the files installed beside the running program, also when it
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

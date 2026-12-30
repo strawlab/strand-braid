@@ -12,3 +12,6 @@ camino.workspace = true
 
 ffmpeg-rewriter.workspace = true
 env-tracing-logger.workspace = true
+
+[lints]
+workspace = true

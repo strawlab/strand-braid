@@ -15,3 +15,6 @@ dyn-clone.workspace = true
 machine-vision-formats.workspace = true
 strand-cam-types.workspace = true
 strand-dynamic-frame.workspace = true
+
+[lints]
+workspace = true

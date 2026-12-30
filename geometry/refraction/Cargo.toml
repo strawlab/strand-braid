@@ -9,3 +9,6 @@ description = "compute light refraction at planar interfaces using Snell's law"
 [dependencies]
 simba.workspace = true
 bisection-search.workspace = true
+
+[lints]
+workspace = true

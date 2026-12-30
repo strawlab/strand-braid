@@ -35,3 +35,6 @@ download-verify.workspace = true
 
 [build-dependencies]
 build-util.workspace = true
+
+[lints]
+workspace = true

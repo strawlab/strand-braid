@@ -9,3 +9,6 @@ description = "create collision masks from point sets using the Parry geometry l
 [dependencies]
 parry2d-f64 = { workspace = true, features = ["default"] }
 thiserror.workspace = true
+
+[lints]
+workspace = true

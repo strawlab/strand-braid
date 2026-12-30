@@ -13,3 +13,7 @@ machine-vision-formats.workspace = true
 [dev-dependencies]
 convert-image.workspace = true
 image.workspace = true
+
+# This crate implements an FFI boundary.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

@@ -151,6 +151,10 @@ exclude = [
 [workspace.package]
 version = "1.0.0-rc.6"
 
+# Keep unsafe Rust confined to the FFI wrappers with their own lint tables.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
 [workspace.dependencies]
 adskalman = "0.18"
 anyhow = "1.0.99"

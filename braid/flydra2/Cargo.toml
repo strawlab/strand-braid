@@ -79,3 +79,6 @@ bundle_files = ["tower-serve-static", "include_dir"]
 serve_files = ["tower-http"]
 
 with-rerun = ["braid-mvg/rerun-io", "dep:re_sdk", "dep:re_sdk_types", "dep:re_build_info"]
+
+[lints]
+workspace = true

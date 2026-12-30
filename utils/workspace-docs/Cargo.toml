@@ -16,3 +16,6 @@ env-tracing-logger.workspace = true
 cargo_metadata = "0.23.1"
 toml.workspace = true
 serde.workspace = true
+
+[lints]
+workspace = true

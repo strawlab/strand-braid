@@ -9,3 +9,6 @@ description = "draw text onto images"
 machine-vision-formats.workspace = true
 rusttype.workspace = true
 eyre.workspace = true
+
+[lints]
+workspace = true

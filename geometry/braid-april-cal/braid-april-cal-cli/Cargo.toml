@@ -36,3 +36,6 @@ tempfile.workspace = true
 
 [features]
 with-rerun = ["dep:re_sdk", "dep:re_sdk_types", "dep:re_build_info", "bundle-adj/with-rerun"]
+
+[lints]
+workspace = true

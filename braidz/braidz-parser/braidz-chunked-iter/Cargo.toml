@@ -12,3 +12,6 @@ csv.workspace = true
 jiff.workspace = true
 
 braid-types.workspace = true
+
+[lints]
+workspace = true
