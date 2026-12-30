@@ -1,44 +1,37 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use ads_webasm::components::{MaybeCsvData, parse_csv};
 use braid_april_cal::*;
-use braid_apriltag_types::AprilTagCoords2D;
 
 use opencv_ros_camera::NamedIntrinsicParameters;
 
 mod common;
 
-fn gen_cal() -> CalibrationResult {
-    let fiducial_3d_coords_buf = include_bytes!("apriltags_coordinates.csv");
-    let fiducial_3d_coords =
-        parse_csv::<Fiducial3DCoords>("apriltags_coordinates.csv".into(), fiducial_3d_coords_buf);
-    let fiducial_3d_coords = match fiducial_3d_coords {
-        MaybeCsvData::Valid(data) => data.rows().to_vec(),
-        _ => panic!("failed parsing"),
-    };
-
-    let cams_bufs = vec![
-        include_bytes!("22055_apriltags20210824_164901.csv").to_vec(),
-        include_bytes!("25042_apriltags20210824_164949.csv").to_vec(),
-        include_bytes!("25383_apriltags20210824_165042.csv").to_vec(),
-    ];
-
-    let per_camera_2d = cams_bufs
-        .into_iter()
-        .map(|buf| {
-            let detections = parse_csv::<AprilTagCoords2D>("camera-detections.csv".into(), &buf);
-            match detections {
-                MaybeCsvData::Valid(csv_data) => {
-                    let datavec = csv_data.rows().to_vec();
-                    let raw_buf: &[u8] = csv_data.raw_buf();
-                    let cfg = get_apriltag_cfg(raw_buf).unwrap();
-                    (cfg.camera_name.clone(), (cfg, datavec))
-                }
-                _ => panic!("failed parsing"),
-            }
-        })
-        .collect();
+fn gen_cal() -> anyhow::Result<CalibrationResult> {
+    let fiducial_3d_coords = common::csv::<Fiducial3DCoords>(
+        "apriltags_coordinates.csv",
+        include_bytes!("apriltags_coordinates.csv"),
+    )?
+    .rows()
+    .to_vec();
+    let mut per_camera_2d = std::collections::BTreeMap::new();
+    for (name, buf) in [
+        (
+            "22055_apriltags20210824_164901.csv",
+            include_bytes!("22055_apriltags20210824_164901.csv").as_slice(),
+        ),
+        (
+            "25042_apriltags20210824_164949.csv",
+            include_bytes!("25042_apriltags20210824_164949.csv").as_slice(),
+        ),
+        (
+            "25383_apriltags20210824_165042.csv",
+            include_bytes!("25383_apriltags20210824_165042.csv").as_slice(),
+        ),
+    ] {
+        let (cfg, rows) = common::detections(name, buf)?;
+        per_camera_2d.insert(cfg.camera_name.clone(), (cfg, rows));
+    }
 
     let src_data = CalData {
         fiducial_3d_coords,
@@ -46,7 +39,7 @@ fn gen_cal() -> CalibrationResult {
         known_good_intrinsics: None,
     };
 
-    let cal_result = run_sqpnp_or_dlt(&src_data).unwrap();
+    let cal_result = run_sqpnp_or_dlt(&src_data)?;
     assert_eq!(
         cal_result.cam_system.cams_by_name().len(),
         src_data.per_camera_2d.len()
@@ -61,15 +54,15 @@ fn gen_cal() -> CalibrationResult {
         println!("Camera {}: mean reproj dist: {}", cam_name, reproj_dist);
         assert!(*reproj_dist < 2.5);
     }
-    cal_result
+    Ok(cal_result)
 }
 
 /// Triangulate each AprilTag seen by at least two cameras and compare with its
 /// known 3D coordinates.
 #[test]
-fn test_reconstruction() {
-    let cal_result = gen_cal();
-    let dists = common::reconstruction_errors(&cal_result);
+fn test_reconstruction() -> anyhow::Result<()> {
+    let cal_result = gen_cal()?;
+    let dists = common::reconstruction_errors(&cal_result)?;
 
     assert!(dists.len() > 10);
     let mean = dists.iter().sum::<f64>() / dists.len() as f64;
@@ -81,17 +74,18 @@ fn test_reconstruction() {
     // with square pixels gives 0.15 (and 0.09 with separate fx and fy, which
     // absorb an apparent error in the tags' z coordinates).
     assert!(mean < 0.17);
+    Ok(())
 }
 
 #[test]
-fn test_calibration_xml() {
-    let cal_result = gen_cal();
+fn test_calibration_xml() -> anyhow::Result<()> {
+    let cal_result = gen_cal()?;
 
-    let xml_str = cal_result.to_flydra_xml().unwrap();
+    let xml_str = cal_result.to_flydra_xml()?;
 
     use flydra_mvg::FlydraMultiCameraSystem;
     let loaded: FlydraMultiCameraSystem<f64> =
-        FlydraMultiCameraSystem::from_flydra_xml(xml_str.as_bytes()).unwrap();
+        FlydraMultiCameraSystem::from_flydra_xml(xml_str.as_bytes())?;
     if loaded.has_refractive_boundary() {
         todo!("test XML calibration with water.");
     }
@@ -105,21 +99,19 @@ fn test_calibration_xml() {
             "Reprojection error different after saving and loading calibration."
         );
     }
+    Ok(())
 }
 
 #[test]
-fn test_calibration_pymvg() {
-    let cal_result = gen_cal();
+fn test_calibration_pymvg() -> anyhow::Result<()> {
+    let cal_result = gen_cal()?;
 
     let mut pymvg_json_buf = Vec::new();
-    cal_result
-        .cam_system
-        .to_pymvg_writer(&mut pymvg_json_buf)
-        .unwrap();
+    cal_result.cam_system.to_pymvg_writer(&mut pymvg_json_buf)?;
 
     use braid_mvg::MultiCameraSystem;
     let loaded: MultiCameraSystem<f64> =
-        MultiCameraSystem::from_pymvg_json(pymvg_json_buf.as_slice()).unwrap();
+        MultiCameraSystem::from_pymvg_json(pymvg_json_buf.as_slice())?;
 
     for (cam_name, points) in cal_result.points.iter() {
         let cam = loaded.cam_by_name(cam_name).unwrap();
@@ -130,42 +122,23 @@ fn test_calibration_pymvg() {
             "Reprojection error different after saving and loading calibration."
         );
     }
+    Ok(())
 }
 
 #[test]
 fn solve_pnp_with_prior_intrinsics() -> anyhow::Result<()> {
-    let fiducial_3d_coords_buf = include_bytes!("data-single-cam/apriltags_coordinates.csv");
-    let fiducial_3d_coords = parse_csv::<Fiducial3DCoords>(
-        "data-single-cam/apriltags_coordinates.csv".into(),
-        fiducial_3d_coords_buf,
-    );
-    let fiducial_3d_coords = match fiducial_3d_coords {
-        MaybeCsvData::Valid(data) => data.rows().to_vec(),
-        _ => panic!("failed parsing"),
-    };
-
-    let cams_bufs = vec![include_bytes!("data-single-cam/all.csv").to_vec()];
-
-    let mut cam_name = None;
-    let per_camera_2d: std::collections::BTreeMap<_, _> = cams_bufs
-        .into_iter()
-        .map(|buf| {
-            let detections = parse_csv::<AprilTagCoords2D>("camera-detections.csv".into(), &buf);
-            match detections {
-                MaybeCsvData::Valid(csv_data) => {
-                    let datavec = csv_data.rows().to_vec();
-                    let raw_buf: &[u8] = csv_data.raw_buf();
-                    let cfg = get_apriltag_cfg(raw_buf).unwrap();
-                    assert!(cam_name.is_none()); // this is a single camera test
-                    cam_name = Some(cfg.camera_name.clone());
-                    (cfg.camera_name.clone(), (cfg, datavec))
-                }
-                _ => panic!("failed parsing"),
-            }
-        })
-        .collect();
-
-    let cam_name = cam_name.unwrap();
+    let fiducial_3d_coords = common::csv::<Fiducial3DCoords>(
+        "data-single-cam/apriltags_coordinates.csv",
+        include_bytes!("data-single-cam/apriltags_coordinates.csv"),
+    )?
+    .rows()
+    .to_vec();
+    let (cfg, rows) = common::detections(
+        "data-single-cam/all.csv",
+        include_bytes!("data-single-cam/all.csv"),
+    )?;
+    let cam_name = cfg.camera_name.clone();
+    let per_camera_2d = std::collections::BTreeMap::from([(cam_name.clone(), (cfg, rows))]);
 
     let mut all_intrinsics = std::collections::BTreeMap::new();
     let intrinsics_yaml =
