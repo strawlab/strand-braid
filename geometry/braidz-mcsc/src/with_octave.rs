@@ -245,8 +245,7 @@ pub(crate) fn braidz_mcsc_octave(opt: Cli) -> Result<Utf8PathBuf> {
     let resultdir = camino::absolute_utf8(out_dir_name.join("result"))?;
     copy_dir_all(&out_dir_name, &resultdir)?;
 
-    // Connect to rerun prior to running Octave.
-
+    // Octave cannot use either Rerun option, even in builds with Rerun support.
     let rerun_url = if let Some(socket_addr_str) = opt.rerun {
         tracing::warn!("'--rerun' CLI argument is deprecated in favor of '--rerun-url'.");
         if opt.rerun_url.is_some() {
@@ -259,9 +258,8 @@ pub(crate) fn braidz_mcsc_octave(opt: Cli) -> Result<Utf8PathBuf> {
         opt.rerun_url
     };
 
-    #[cfg(feature = "with-rerun")]
     if rerun_url.is_some() {
-        tracing::warn!("Requested use of rerun, but no use of rerun supported with Octave");
+        tracing::warn!("Octave does not support Rerun output");
     };
 
     braidz_mcsc_octave_raw(resultdir, input_base_name)
