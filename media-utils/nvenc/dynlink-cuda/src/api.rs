@@ -18,16 +18,18 @@ macro_rules! api_call {
 
 #[expect(non_snake_case)]
 pub struct LibCuda<'lib> {
-    cuInit: libloading::Symbol<'lib, extern "C" fn(::std::os::raw::c_uint) -> CUresult>,
+    cuInit: libloading::Symbol<'lib, unsafe extern "C" fn(::std::os::raw::c_uint) -> CUresult>,
     cuDriverGetVersion:
-        libloading::Symbol<'lib, extern "C" fn(*mut ::std::os::raw::c_int) -> CUresult>,
+        libloading::Symbol<'lib, unsafe extern "C" fn(*mut ::std::os::raw::c_int) -> CUresult>,
     cuDeviceGetCount:
-        libloading::Symbol<'lib, extern "C" fn(*mut ::std::os::raw::c_int) -> CUresult>,
-    cuDeviceGet:
-        libloading::Symbol<'lib, extern "C" fn(*mut CUdevice, ::std::os::raw::c_int) -> CUresult>,
+        libloading::Symbol<'lib, unsafe extern "C" fn(*mut ::std::os::raw::c_int) -> CUresult>,
+    cuDeviceGet: libloading::Symbol<
+        'lib,
+        unsafe extern "C" fn(*mut CUdevice, ::std::os::raw::c_int) -> CUresult,
+    >,
     cuDeviceGetName: libloading::Symbol<
         'lib,
-        extern "C" fn(
+        unsafe extern "C" fn(
             name: *mut ::std::os::raw::c_char,
             ::std::os::raw::c_int,
             CUdevice,
@@ -35,28 +37,30 @@ pub struct LibCuda<'lib> {
     >,
     cuCtxCreate_v2: libloading::Symbol<
         'lib,
-        extern "C" fn(*mut CUcontext, ::std::os::raw::c_uint, CUdevice) -> CUresult,
+        unsafe extern "C" fn(*mut CUcontext, ::std::os::raw::c_uint, CUdevice) -> CUresult,
     >,
 }
 
+// The symbols are loaded from the CUDA driver. Each output pointer below
+// refers to a local of the declared CUDA type for the duration of the call.
 impl LibCuda<'_> {
     pub fn init(&self, flags: u32) -> Result<(), CudaError> {
-        api_call!((*self.cuInit)(flags));
+        api_call!(unsafe { (*self.cuInit)(flags) });
         Ok(())
     }
     pub fn driver_get_version(&self) -> Result<i32, CudaError> {
         let mut value = 0;
-        api_call!((*self.cuDriverGetVersion)(&mut value));
+        api_call!(unsafe { (*self.cuDriverGetVersion)(&mut value) });
         Ok(value)
     }
     pub fn device_get_count(&self) -> Result<i32, CudaError> {
         let mut value = 0;
-        api_call!((*self.cuDeviceGetCount)(&mut value));
+        api_call!(unsafe { (*self.cuDeviceGetCount)(&mut value) });
         Ok(value)
     }
     pub fn new_device(&self, i: i32) -> Result<CudaDevice<'_>, CudaError> {
         let mut inner: CUdevice = 0;
-        api_call!((*self.cuDeviceGet)(&mut inner, i));
+        api_call!(unsafe { (*self.cuDeviceGet)(&mut inner, i) });
         Ok(CudaDevice {
             parent: self,
             inner,
@@ -84,16 +88,14 @@ impl<'a> CudaDevice<'a> {
     pub fn name(&self) -> Result<String, CudaError> {
         let mut buf = [0u8; 256];
         // SAFETY: CUDA receives exactly the writable capacity of this local buffer.
-        api_call!((*self.parent.cuDeviceGetName)(
-            buf.as_mut_ptr().cast(),
-            buf.len() as i32,
-            self.inner
-        ));
+        api_call!(unsafe {
+            (*self.parent.cuDeviceGetName)(buf.as_mut_ptr().cast(), buf.len() as i32, self.inner)
+        });
         device_name(&buf)
     }
     pub fn into_context(self) -> Result<CudaContext<'a>, CudaError> {
         let mut context: CUcontext = std::ptr::null_mut();
-        api_call!((*self.parent.cuCtxCreate_v2)(&mut context, 0, self.inner));
+        api_call!(unsafe { (*self.parent.cuCtxCreate_v2)(&mut context, 0, self.inner) });
         Ok(CudaContext {
             _parent: self.parent,
             inner: context,
