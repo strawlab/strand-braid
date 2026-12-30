@@ -19,20 +19,57 @@
 
 ### Hardware-accelerated video encoding
 
-H.264 video encoding can be offloaded to hardware, freeing the CPU to continue
-tracking at full framerate while recording video. Two paths are supported:
+Strand Camera can send frames to [FFmpeg](https://ffmpeg.org/) for H.264
+encoding. FFmpeg also supports Intel Quick Sync and AMD AMF with suitable
+drivers and builds. With a [supported NVIDIA GPU](https://developer.nvidia.com/video-encode-and-decode-gpu-support-matrix-new),
+choose **ffmpeg -c:v h264_nvenc** under
+**MP4 Codec** to leave more CPU time for tracking. Install the NVIDIA driver
+and an FFmpeg build with `h264_nvenc` on the camera computer. Make sure
+`ffmpeg` is on its `PATH`.
 
-**NVIDIA NVENC.** If an NVIDIA GPU with NVENC support is present, Strand Camera
-can use it directly via NVIDIA's NVENC library. This requires no additional
-software beyond the NVIDIA driver. Please see NVIDIA's site for [supported
-hardware](https://developer.nvidia.com/video-encode-and-decode-gpu-support-matrix-new).
+At startup Strand Camera tries to encode one camera frame with FFmpeg's
+`h264_nvenc` and discards the output. If this succeeds, the browser offers
+that encoder and selects it by default. If FFmpeg is present but the test
+fails, Strand Camera selects the software encoder `libx264`. Check CPU load
+and recording speed before an experiment. A single frame does not establish
+that the encoder can keep up with the camera.
 
-**ffmpeg.** Strand Camera can also pipe frames through
-[ffmpeg](https://ffmpeg.org/) for encoding. Any hardware encoder that ffmpeg
-supports (including NVIDIA NVENC, Intel Quick Sync, and AMD AMF) can be used
-this way, provided the appropriate ffmpeg build and drivers are installed.
-Software encoding via ffmpeg (e.g. `libx264`) is also possible but will use
-substantially more CPU.
+For live recording from Python, see
+[recording with FFmpeg](scripting-with-python.md#demo-recording-a-color-video-with-the-ffmpeg-codec).
+
+#### Converting existing recordings
+
+`strand-convert` is a command-line tool that converts saved recordings or
+TIFF image stacks to MP4. It chooses how to encode the video independently
+of Strand Camera's live recording settings.
+
+If you omit `--encoder`, the choice depends on the input.
+
+* For MP4 or MKV containing H.264, it copies the video stream without
+  re-encoding.
+* For uncompressed MKV, FMF or a TIFF stack, it uses `less-avc`. This
+  preserves Mono8 pixel values exactly. For RGB8, the default subsamples
+  color. Use `--encoder less-avc-lossless-rgb` for lossless RGB8.
+
+This command uses FFmpeg to compress an FMF recording on an NVIDIA GPU.
+
+```sh
+strand-convert -i movie.fmf -o movie.mp4 --encoder ffmpeg --ffmpeg-codec h264_nvenc
+```
+
+With `--encoder ffmpeg` alone, the tool uses the CPU encoder `libx264`.
+Both FFmpeg choices above use lossy compression by default.
+
+#### Migrating from direct NVENC
+
+Direct NVENC is deprecated. If an existing `strand-convert` command or
+script specifies `--encoder nv-enc`, replace that option with
+`--encoder ffmpeg --ffmpeg-codec h264_nvenc`.
+
+For live recording, **H264 NVENC (direct, deprecated)** uses NVIDIA's
+library in the camera process. It remains available when its own test
+succeeds and is still the default on those systems if FFmpeg is missing.
+The direct encoder's CUDA device and bitrate controls do not configure FFmpeg.
 
 ## Camera requirements
 

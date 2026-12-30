@@ -113,7 +113,8 @@ impl EnumIter for RecordingFrameRate {
 /// H.264 codec options for MP4 encoding.
 #[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
 pub enum Mp4Codec {
-    /// Encode data with Nvidia's NVENC.
+    /// Deprecated direct NVENC encoder. Use [`RecordingConfig::Ffmpeg`]
+    /// with the `h264_nvenc` codec for NVIDIA hardware encoding.
     H264NvEnc(NvidiaH264Options),
     /// Encode data with OpenH264.
     H264OpenH264(OpenH264Options),
@@ -546,7 +547,7 @@ impl std::fmt::Display for FfmpegCodecArgs {
 /// Codec selection for video encoding.
 #[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
 pub enum CodecSelection {
-    /// H.264 NVENC hardware encoder
+    /// Deprecated direct NVENC encoder. Use [`Self::Ffmpeg`] with `h264_nvenc`.
     H264Nvenc,
     /// OpenH264 software encoder
     H264OpenH264,
@@ -576,7 +577,7 @@ impl std::fmt::Display for CodecSelection {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         use CodecSelection::*;
         let x = match self {
-            H264Nvenc => "H264 NVENC",
+            H264Nvenc => "H264 NVENC (direct, deprecated)",
             H264OpenH264 => "OpenH264",
             Ffmpeg(args) => {
                 return std::fmt::Display::fmt(args, f);

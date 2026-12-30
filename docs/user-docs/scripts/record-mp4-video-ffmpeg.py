@@ -5,9 +5,7 @@
 # This is the same as choosing an "ffmpeg" codec in the browser UI and pressing
 # "Record".
 #
-# Unlike the built-in H.264 encoders, the ffmpeg codec accepts color
-# (e.g. `RGB8`) input, so this is the path to use for color recordings on
-# cameras or GPUs where the built-in NVENC encoder is unavailable. Launch
+# For NVIDIA hardware encoding, use --codec h264_nvenc. Launch
 # Strand Camera with `--pixel-format RGB8` (or configure the pixel format in the
 # browser) for a color recording.
 #

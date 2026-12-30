@@ -56,13 +56,18 @@ pub struct Cli {
 
     /// Export frames as a PNG image sequence (instead of mp4).
     ///
-    /// This will loose timestamp information.
+    /// This discards frame timestamps.
     #[arg(long)]
     export_pngs: bool,
 
-    /// Set the H264 encoder
+    /// Choose how to encode the MP4 video.
     ///
-    /// (This is ignored when --export-pngs is set.)
+    /// By default, copy existing H.264 video from MP4 or MKV without
+    /// re-encoding. For uncompressed MKV, FMF and TIFF stacks, use
+    /// `less-avc` (lossless for Mono8). To encode with FFmpeg, use
+    /// `--encoder ffmpeg` and optionally `--ffmpeg-codec`.
+    ///
+    /// Cannot be combined with `--export-pngs`.
     #[arg(long, value_enum)]
     encoder: Option<Encoder>,
 
@@ -151,13 +156,13 @@ enum Encoder {
     LessAvcLosslessRgb,
     /// The openh264 encoder
     OpenH264,
-    /// The Nvidia NVENC encoder
-    NvEnc,
     /// Copy existing H264 stream
     NoneCopyExistingH264,
     /// Encode with the `ffmpeg` program, which must be installed. See
     /// `--ffmpeg-codec`.
     Ffmpeg,
+    /// Deprecated direct NVENC encoder. Use `--encoder ffmpeg --ffmpeg-codec h264_nvenc`.
+    NvEnc,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -687,6 +692,9 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             (Some(codec), None)
         }
         Encoder::NvEnc => {
+            tracing::warn!(
+                "Direct NVENC encoding is deprecated. Use --encoder ffmpeg --ffmpeg-codec h264_nvenc."
+            );
             nvenc_libs = Some(nvenc::Dynlibs::new()?);
             let codec = strand_cam_remote_control::Mp4Codec::H264NvEnc(Default::default());
             (

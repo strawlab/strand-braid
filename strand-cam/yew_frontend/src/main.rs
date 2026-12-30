@@ -891,7 +891,9 @@ impl Model {
             };
 
             // TODO: should we bother showing devices if only 1?
-            let cuda_select_div = if !shared.cuda_devices.is_empty() {
+            let cuda_select_div = if shared.mp4_codec == CodecSelection::H264Nvenc
+                && !shared.cuda_devices.is_empty()
+            {
                 let selected_cuda = if shared.mp4_cuda_device.as_str() != "" {
                     Some(shared.mp4_cuda_device.clone())
                 } else {
@@ -908,8 +910,6 @@ impl Model {
             } else {
                 html! {<div></div>}
             };
-
-            // TODO: select cuda device
 
             let bitrate_selection = match &shared.mp4_codec {
                 CodecSelection::H264Nvenc => {
@@ -1544,28 +1544,41 @@ trait HasAvail {
 
 impl HasAvail for ServerState {
     fn available_codecs(&self) -> Vec<CodecSelection> {
-        let have_nvenc = !self.cuda_devices.is_empty() && self.is_nvenc_functioning;
+        codec_choices(
+            !self.cuda_devices.is_empty() && self.is_nvenc_functioning,
+            self.is_ffmpeg_nvenc_functioning,
+            self.is_videotoolbox_functioning,
+        )
+    }
+}
 
-        let result = CodecSelection::variants().to_vec();
+fn codec_choices(direct_nvenc: bool, ffmpeg: bool, videotoolbox: bool) -> Vec<CodecSelection> {
+    CodecSelection::variants()
+        .into_iter()
+        .filter(|codec| {
+            // FFmpeg loads its own NVENC support independently of our SDK bindings.
+            if *codec == CodecSelection::H264Nvenc {
+                return direct_nvenc;
+            }
+            (!codec.requires("nvenc") || ffmpeg)
+                && (!codec.requires("videotoolbox") || videotoolbox)
+        })
+        .collect()
+}
 
-        // Remove nvenc codecs if we do not have nvenc available.
-        let result = if !have_nvenc {
-            result
-                .into_iter()
-                .filter(|x| !x.requires("nvenc"))
-                .collect()
-        } else {
-            result
-        };
-
-        // Remove videotoolbox codec if we do not have videotoolbox available.
-        if !self.is_videotoolbox_functioning {
-            result
-                .into_iter()
-                .filter(|x| !x.requires("videotoolbox"))
-                .collect()
-        } else {
-            result
+#[test]
+fn direct_and_ffmpeg_nvenc_are_independent() {
+    for direct in [true, false] {
+        for ffmpeg in [true, false] {
+            let choices = codec_choices(direct, ffmpeg, false);
+            assert_eq!(choices.contains(&CodecSelection::H264Nvenc), direct);
+            assert_eq!(
+                choices
+                    .iter()
+                    .any(|codec| matches!(codec, CodecSelection::Ffmpeg(args)
+                if args.codec.as_deref() == Some("h264_nvenc"))),
+                ffmpeg
+            );
         }
     }
 }

@@ -1,5 +1,10 @@
 ## unreleased
 
+* Direct NVENC encoding is deprecated. Strand Camera now selects FFmpeg's
+  `h264_nvenc` when it can encode a test frame. With FFmpeg installed, a
+  failed test selects `libx264`, which uses the CPU. Without FFmpeg, working
+  direct NVENC remains the default. Existing direct selections still work.
+  In `strand-convert`, use `--encoder ffmpeg --ffmpeg-codec h264_nvenc`.
 * The Vimba backend now copies just the image from a payload with chunk
   data. It reports a frame error if the image is truncated or its location
   is ambiguous.
