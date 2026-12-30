@@ -18,13 +18,13 @@ pub trait ArrayDealloc {
 
 /// An array of a single type.
 #[repr(transparent)]
-pub struct Zarray<T: ArrayDealloc> {
+pub struct Zarray<'det, T: ArrayDealloc> {
     inner: *mut apriltag_sys::zarray_t,
-    marker: std::marker::PhantomData<T>,
+    marker: std::marker::PhantomData<(&'det Detector, T)>,
 }
 
-impl<T: ArrayDealloc> Zarray<T> {
-    unsafe fn from_raw(inner: *mut apriltag_sys::zarray_t) -> Zarray<T> {
+impl<'det, T: ArrayDealloc> Zarray<'det, T> {
+    unsafe fn from_raw(inner: *mut apriltag_sys::zarray_t) -> Zarray<'det, T> {
         unsafe {
             assert!(!inner.is_null());
             assert!((*inner).el_sz == std::mem::size_of::<T>());
@@ -63,7 +63,7 @@ impl<T: ArrayDealloc> Zarray<T> {
     }
 }
 
-impl<T: ArrayDealloc> Drop for Zarray<T> {
+impl<T: ArrayDealloc> Drop for Zarray<'_, T> {
     fn drop(&mut self) {
         if !self.inner.is_null() {
             // This calls `apriltag_x_destroy()` for the correct array type.
@@ -263,13 +263,24 @@ impl Detector {
         self.families.clear()
     }
 
-    /// Detect points in an image
-    pub fn detect(&self, im: &apriltag_sys::image_u8) -> Zarray<Detection> {
+    /// Detect points. The returned detections reference families owned by this detector.
+    ///
+    /// # Lifetimes
+    ///
+    /// ```compile_fail
+    /// use ads_apriltag::{Detector, ImageU8, ImageU8Owned};
+    /// fn clear(td: &mut Detector, im: &ImageU8Owned) {
+    ///     let detections = td.detect(im.inner());
+    ///     td.clear_families();
+    ///     drop(detections);
+    /// }
+    /// ```
+    pub fn detect(&mut self, im: &apriltag_sys::image_u8) -> Zarray<'_, Detection> {
         let detections: *mut apriltag_sys::zarray_t = unsafe {
             let im_orig = im as *const apriltag_sys::image_u8;
             apriltag_sys::apriltag_detector_detect(self.td, im_orig as *mut _)
         };
-        let result: Zarray<Detection> = unsafe { Zarray::from_raw(detections) };
+        let result: Zarray<'_, Detection> = unsafe { Zarray::from_raw(detections) };
 
         for det in result.as_slice() {
             debug_assert_eq!(det.center()[0], det.h()[2]);

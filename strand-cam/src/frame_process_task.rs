@@ -1706,7 +1706,7 @@ impl AprilTagWriter {
     }
     fn save(
         &mut self,
-        detections: &apriltag::Zarray<apriltag::Detection>,
+        detections: &apriltag::Zarray<'_, apriltag::Detection>,
         frame: usize,
         ts: jiff::Timestamp,
     ) -> Result<()> {
