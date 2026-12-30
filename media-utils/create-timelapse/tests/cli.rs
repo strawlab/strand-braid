@@ -10,13 +10,12 @@ const FIXTURE: &str = concat!(
 );
 
 /// The names in `dir`, sorted.
-fn names_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
+fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+    let mut names = std::fs::read_dir(dir)?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
-    names
+    Ok(names)
 }
 
 fn create_timelapse(input: &str, output: &Path) -> std::process::ExitStatus {
@@ -36,13 +35,13 @@ fn timelapse_appears_at_its_output() -> eyre::Result<()> {
     let output = dir.path().join("timelapse.mp4");
 
     assert!(create_timelapse(FIXTURE, &output).success());
-    assert_eq!(names_in(dir.path()), ["timelapse.mp4"]);
+    assert_eq!(names_in(dir.path())?, ["timelapse.mp4"]);
     let movie = std::fs::read(&output)?;
     assert!(!movie.is_empty());
 
     // An existing output is refused, and left as it was.
     assert!(!create_timelapse(FIXTURE, &output).success());
-    assert_eq!(names_in(dir.path()), ["timelapse.mp4"]);
+    assert_eq!(names_in(dir.path())?, ["timelapse.mp4"]);
     assert_eq!(std::fs::read(&output)?, movie);
     Ok(())
 }
@@ -56,6 +55,6 @@ fn failed_timelapse_leaves_nothing() -> eyre::Result<()> {
 
     let output = dir.path().join("timelapse.mp4");
     assert!(!create_timelapse(not_a_movie.to_str().unwrap(), &output).success());
-    assert_eq!(names_in(dir.path()), ["input.mp4"]);
+    assert_eq!(names_in(dir.path())?, ["input.mp4"]);
     Ok(())
 }

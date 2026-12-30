@@ -93,13 +93,12 @@ fn get_metadata<P: AsRef<Path>>(fname: P) -> Result<H264Metadata> {
 }
 
 /// The names in `dir`, sorted.
-fn names_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
+fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+    let mut names = std::fs::read_dir(dir)?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
-    names
+    Ok(names)
 }
 
 fn do_convert<P: AsRef<Path>>(
@@ -108,7 +107,7 @@ fn do_convert<P: AsRef<Path>>(
     test_size: bool,
 ) -> Result<tempfile::TempDir> {
     let fname_str = format!("{}", fname.as_ref().display());
-    let outdir = tempfile::tempdir().unwrap(); // will cleanup on drop
+    let outdir = tempfile::tempdir()?; // will cleanup on drop
     let outfile = outdir.path().join("output.mp4");
     let mut args = vec![
         "strand-convert",
@@ -128,7 +127,7 @@ fn do_convert<P: AsRef<Path>>(
 
     // The movie is written under a temporary name beside its destination. On
     // success only the destination may remain.
-    assert_eq!(names_in(outdir.path()), ["output.mp4"]);
+    assert_eq!(names_in(outdir.path())?, ["output.mp4"]);
 
     // // Actually test output of mp4
     // assert!(are_equivalent(&fname, &outfile)?);
@@ -372,7 +371,7 @@ fn failed_conversion_leaves_no_output() -> Result<()> {
 
     // An FMF file holds no H264 stream to copy. That is found out only when
     // the first frame is to be written, after the output has been created.
-    let convert = |extra_arg: Option<&str>| -> Result<Vec<String>> {
+    let convert = |extra_arg: Option<&str>| -> Result<Vec<std::ffi::OsString>> {
         let outdir = tempfile::tempdir()?;
         let outfile = outdir.path().join("output.mp4");
         let mut args = vec![
@@ -388,7 +387,7 @@ fn failed_conversion_leaves_no_output() -> Result<()> {
         args.extend(extra_arg);
         let cli = clap::Parser::try_parse_from(&args)?;
         assert!(strand_convert::run_cli(cli).is_err());
-        Ok(names_in(outdir.path()))
+        Ok(names_in(outdir.path())?)
     };
 
     assert!(convert(None)?.is_empty());
@@ -441,7 +440,7 @@ fn mkv_mono_uncompressed_with_ffmpeg() -> Result<()> {
         ];
         args.extend(extra_args);
         strand_convert::run_cli(clap::Parser::try_parse_from(&args)?)?;
-        assert_eq!(names_in(outdir.path()), ["output.mp4"]);
+        assert_eq!(names_in(outdir.path())?, ["output.mp4"]);
         Ok(outdir)
     };
 
@@ -493,6 +492,6 @@ fn failed_ffmpeg_conversion_leaves_no_output() -> Result<()> {
         "no-such-codec",
     ];
     assert!(strand_convert::run_cli(clap::Parser::try_parse_from(args)?).is_err());
-    assert!(names_in(outdir.path()).is_empty());
+    assert!(names_in(outdir.path())?.is_empty());
     Ok(())
 }

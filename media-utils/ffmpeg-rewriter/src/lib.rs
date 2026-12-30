@@ -1749,13 +1749,12 @@ mod test {
     }
 
     /// The names in `dir`, sorted.
-    fn names_in(dir: &Path) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(dir)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .collect();
+    fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+        let mut names = std::fs::read_dir(dir)?
+            .map(|entry| entry.map(|e| e.file_name()))
+            .collect::<std::io::Result<Vec<_>>>()?;
         names.sort();
-        names
+        Ok(names)
     }
 
     /// Record the [`CRASH_TEST_FRAMES`] test frames into `mp4`, and return the
@@ -2113,7 +2112,7 @@ mod test {
         let before = std::fs::read(&mp4)?;
 
         // A normal close leaves the recording and nothing else.
-        assert_eq!(names_in(tempdir.path()), ["crashed.mp4"]);
+        assert_eq!(names_in(tempdir.path())?, ["crashed.mp4"]);
 
         // Now put the sidecars back, as a crash between renaming the rewritten
         // file into place and deleting them would have.
@@ -2188,7 +2187,7 @@ mod test {
         assert_eq!(inspect(&mp4)?, State::RewrittenNotInPlace);
         assert_eq!(find_interrupted(tempdir.path())?, vec![PathBuf::from(&mp4)]);
         std::assert_matches!(repair(&mp4)?, Repair::MovedIntoPlace);
-        assert_eq!(names_in(tempdir.path()), ["crashed.mp4"]);
+        assert_eq!(names_in(tempdir.path())?, ["crashed.mp4"]);
         assert_repaired(&mp4, CRASH_TEST_FRAMES)?;
         Ok(())
     }
@@ -2206,12 +2205,12 @@ mod test {
         // distinguishes this case. There is no sidecar file.
         let sidecars = Sidecars::for_mp4(&mp4)?;
         std::fs::rename(&sidecars.mp4, &sidecars.capture)?;
-        assert_eq!(names_in(tempdir.path()), ["crashed.mp4.partial"]);
+        assert_eq!(names_in(tempdir.path())?, ["crashed.mp4.partial"]);
 
         assert_eq!(inspect(&mp4)?, State::FinishedNotInPlace);
         assert_eq!(find_interrupted(tempdir.path())?, vec![PathBuf::from(&mp4)]);
         std::assert_matches!(repair(&mp4)?, Repair::MovedIntoPlace);
-        assert_eq!(names_in(tempdir.path()), ["crashed.mp4"]);
+        assert_eq!(names_in(tempdir.path())?, ["crashed.mp4"]);
         assert_repaired(&mp4, CRASH_TEST_FRAMES)?;
         Ok(())
     }
@@ -2229,7 +2228,7 @@ mod test {
             IfUnfinished::KeepForRepair,
         )?);
         assert_eq!(
-            names_in(tempdir.path()),
+            names_in(tempdir.path())?,
             [
                 "crashed-ffmpeg-rewriter.srt",
                 "crashed-metadata.json",
@@ -2243,14 +2242,14 @@ mod test {
         // What was kept can be repaired.
         wait_for_finalized_mp4(&mp4);
         std::assert_matches!(repair(&mp4)?, Repair::Rewritten(_));
-        assert_eq!(names_in(tempdir.path()), ["crashed.mp4"]);
+        assert_eq!(names_in(tempdir.path())?, ["crashed.mp4"]);
 
         // Conversion: deleted, and an existing result is left as it was.
         let tempdir = tempfile::tempdir()?;
         let mp4 = crash_test_mp4(tempdir.path());
         std::fs::write(&mp4, "the result of an earlier conversion")?;
         drop(record_crash_test_recording(&mp4, IfUnfinished::Delete)?);
-        assert_eq!(names_in(tempdir.path()), ["crashed.mp4"]);
+        assert_eq!(names_in(tempdir.path())?, ["crashed.mp4"]);
         assert_eq!(
             std::fs::read_to_string(&mp4)?,
             "the result of an earlier conversion"
@@ -2258,7 +2257,7 @@ mod test {
 
         // A conversion which completes replaces it.
         record_crash_test_recording(&mp4, IfUnfinished::Delete)?.close()?;
-        assert_eq!(names_in(tempdir.path()), ["crashed.mp4"]);
+        assert_eq!(names_in(tempdir.path())?, ["crashed.mp4"]);
         assert_repaired(&mp4, CRASH_TEST_FRAMES)?;
         Ok(())
     }

@@ -201,13 +201,12 @@ mod tests {
         url
     }
 
-    fn names_in(dir: &std::path::Path) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(dir)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .collect();
+    fn names_in(dir: &std::path::Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+        let mut names = std::fs::read_dir(dir)?
+            .map(|entry| entry.map(|e| e.file_name()))
+            .collect::<std::io::Result<Vec<_>>>()?;
         names.sort();
-        names
+        Ok(names)
     }
 
     const HELLO_SHA256: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
@@ -224,7 +223,7 @@ mod tests {
             &crate::Hash::Sha256(HELLO_SHA256.into()),
         )?;
         assert_eq!(std::fs::read(&dest)?, b"hello");
-        assert_eq!(names_in(dest.parent().unwrap()), ["hello.txt"]);
+        assert_eq!(names_in(dest.parent().unwrap())?, ["hello.txt"]);
         Ok(())
     }
 
@@ -240,7 +239,7 @@ mod tests {
             &crate::Hash::Sha256(HELLO_SHA256.into()),
         );
         assert!(result.is_err());
-        assert!(names_in(dir.path()).is_empty());
+        assert!(names_in(dir.path())?.is_empty());
         Ok(())
     }
 

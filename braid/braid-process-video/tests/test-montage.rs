@@ -32,11 +32,10 @@ async fn do_config(cfg: &Valid<BraidRetrackVideoConfig>) -> eyre::Result<()> {
     // gone once the output is in place.
     for output_fname in output_fnames.iter() {
         assert!(output_fname.exists(), "{}", output_fname.display());
-        let partial_files: Vec<_> = std::fs::read_dir(output_fname.parent().unwrap())?
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .filter(|name| name.ends_with(".partial"))
-            .collect();
-        assert!(partial_files.is_empty(), "{partial_files:?}");
+        for entry in std::fs::read_dir(output_fname.parent().unwrap())? {
+            let name = entry?.file_name();
+            assert!(!name.as_encoded_bytes().ends_with(b".partial"), "{name:?}");
+        }
     }
 
     // start parsing video output
@@ -198,13 +197,12 @@ async fn test_fc6_flies_100fps_2_cams_mp4() -> eyre::Result<()> {
 }
 
 /// The names in `dir`, sorted.
-fn names_in(dir: &std::path::Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
+fn names_in(dir: &std::path::Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+    let mut names = std::fs::read_dir(dir)?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
-    names
+    Ok(names)
 }
 
 /// When processing fails, no .braidz file may be written, because one cut
@@ -237,7 +235,7 @@ async fn test_failed_run_writes_no_braidz() -> eyre::Result<()> {
     // for a full second.
     let mut clean_polls = 0;
     for _ in 0..400 {
-        clean_polls = if names_in(outdir.path()) == ["blocker"] {
+        clean_polls = if names_in(outdir.path())? == ["blocker"] {
             clean_polls + 1
         } else {
             0
@@ -247,7 +245,7 @@ async fn test_failed_run_writes_no_braidz() -> eyre::Result<()> {
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
-    assert_eq!(names_in(outdir.path()), ["blocker"]);
+    assert_eq!(names_in(outdir.path())?, ["blocker"]);
     Ok(())
 }
 
@@ -274,7 +272,7 @@ async fn test_refuses_an_existing_braid_dir() -> eyre::Result<()> {
     assert!(braid_process_video::run_config(&cfg, false).await.is_err());
 
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-    assert_eq!(names_in(outdir.path()), ["out.braid"]);
+    assert_eq!(names_in(outdir.path())?, ["out.braid"]);
     assert_eq!(
         std::fs::read_to_string(existing.join("precious.txt"))?,
         "not ours to delete"

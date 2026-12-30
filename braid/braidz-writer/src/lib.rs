@@ -81,13 +81,12 @@ mod tests {
     use super::*;
 
     /// The names in `dir`, sorted.
-    fn names_in(dir: &Path) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(dir)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .collect();
+    fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+        let mut names = std::fs::read_dir(dir)?
+            .map(|entry| entry.map(|e| e.file_name()))
+            .collect::<std::io::Result<Vec<_>>>()?;
         names.sort();
-        names
+        Ok(names)
     }
 
     /// The `.braidz` file is written under a temporary name and moved into
@@ -104,7 +103,7 @@ mod tests {
         std::fs::write(&dest, "stale")?;
 
         dir_to_braidz(&src, &dest)?;
-        assert_eq!(names_in(root.path()), ["rec.braid", "rec.braidz"]);
+        assert_eq!(names_in(root.path())?, ["rec.braid", "rec.braidz"]);
 
         let mut archive = zip::ZipArchive::new(std::fs::File::open(&dest)?)?;
         assert_eq!(archive.len(), 2);
