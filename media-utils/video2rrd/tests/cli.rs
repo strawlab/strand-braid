@@ -18,13 +18,14 @@ fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
     Ok(names)
 }
 
-fn video2rrd(input: &str, output: &Path) -> std::process::ExitStatus {
+fn video2rrd(input: impl AsRef<Path>, output: &Path) -> std::io::Result<std::process::ExitStatus> {
     Command::new(env!("CARGO_BIN_EXE_video2rrd"))
         .args(["--no-progress", "--start-time", "2026-01-01T00:00:00Z"])
-        .args(["--input", input, "--output"])
+        .arg("--input")
+        .arg(input.as_ref())
+        .arg("--output")
         .arg(output)
         .status()
-        .unwrap()
 }
 
 /// The recording is written under a temporary name beside its output and
@@ -34,7 +35,7 @@ fn recording_appears_at_its_output() -> eyre::Result<()> {
     let dir = tempfile::tempdir()?;
     let output = dir.path().join("movie.rrd");
 
-    assert!(video2rrd(FIXTURE, &output).success());
+    assert!(video2rrd(FIXTURE, &output)?.success());
     assert_eq!(names_in(dir.path())?, ["movie.rrd"]);
     // An RRD file starts with this marker. A file which was moved into place
     // before Rerun wrote to it would be empty.
@@ -50,7 +51,7 @@ fn failed_recording_leaves_nothing() -> eyre::Result<()> {
     std::fs::write(&not_a_movie, "this is not an MP4 file")?;
 
     let output = dir.path().join("movie.rrd");
-    assert!(!video2rrd(not_a_movie.to_str().unwrap(), &output).success());
+    assert!(!video2rrd(&not_a_movie, &output)?.success());
     assert_eq!(names_in(dir.path())?, ["input.mp4"]);
     Ok(())
 }

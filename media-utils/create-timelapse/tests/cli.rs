@@ -18,12 +18,16 @@ fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
     Ok(names)
 }
 
-fn create_timelapse(input: &str, output: &Path) -> std::process::ExitStatus {
+fn create_timelapse(
+    input: impl AsRef<Path>,
+    output: &Path,
+) -> std::io::Result<std::process::ExitStatus> {
     Command::new(env!("CARGO_BIN_EXE_create-timelapse"))
-        .args(["--interval", "1", "--input", input, "--output"])
+        .args(["--interval", "1", "--input"])
+        .arg(input.as_ref())
+        .arg("--output")
         .arg(output)
         .status()
-        .unwrap()
 }
 
 /// The timelapse is written under a temporary name beside its output and
@@ -34,13 +38,13 @@ fn timelapse_appears_at_its_output() -> eyre::Result<()> {
     let dir = tempfile::tempdir()?;
     let output = dir.path().join("timelapse.mp4");
 
-    assert!(create_timelapse(FIXTURE, &output).success());
+    assert!(create_timelapse(FIXTURE, &output)?.success());
     assert_eq!(names_in(dir.path())?, ["timelapse.mp4"]);
     let movie = std::fs::read(&output)?;
     assert!(!movie.is_empty());
 
     // An existing output is refused, and left as it was.
-    assert!(!create_timelapse(FIXTURE, &output).success());
+    assert!(!create_timelapse(FIXTURE, &output)?.success());
     assert_eq!(names_in(dir.path())?, ["timelapse.mp4"]);
     assert_eq!(std::fs::read(&output)?, movie);
     Ok(())
@@ -54,7 +58,7 @@ fn failed_timelapse_leaves_nothing() -> eyre::Result<()> {
     std::fs::write(&not_a_movie, "this is not an MP4 file")?;
 
     let output = dir.path().join("timelapse.mp4");
-    assert!(!create_timelapse(not_a_movie.to_str().unwrap(), &output).success());
+    assert!(!create_timelapse(&not_a_movie, &output)?.success());
     assert_eq!(names_in(dir.path())?, ["input.mp4"]);
     Ok(())
 }
