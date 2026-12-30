@@ -257,12 +257,12 @@ pub(crate) async fn frame_process_task<'a>(
     let mut post_trig_buffer = post_trigger_buffer::PostTriggerBuffer::new();
 
     #[cfg(feature = "fiducial")]
-    let mut april_td = apriltag::Detector::new();
+    let mut april_td = apriltag::Detector::new()?;
 
     #[cfg(feature = "fiducial")]
     let mut current_tag_family = strand_cam_remote_control::TagFamily::default();
     #[cfg(feature = "fiducial")]
-    let april_tf = make_family(&current_tag_family);
+    let april_tf = make_family(&current_tag_family)?;
     #[cfg(feature = "fiducial")]
     april_td.add_family(april_tf);
 
@@ -1073,13 +1073,13 @@ pub(crate) async fn frame_process_task<'a>(
                             if current_tag_family != ts.april_family {
                                 april_td.clear_families();
                                 current_tag_family = ts.april_family.clone();
-                                let april_tf = make_family(&current_tag_family);
+                                let april_tf = make_family(&current_tag_family)?;
                                 april_td.add_family(april_tf);
                             }
 
                             let image = frame.image.borrow();
                             let mono8 = image.into_pixel_format::<Mono8>()?;
-                            let detections = april_td.detect(&mono8);
+                            let detections = april_td.detect(&mono8)?;
 
                             if let Some(ref mut wtr) = apriltag_writer {
                                 wtr.save(
@@ -1653,7 +1653,9 @@ pub(crate) async fn frame_process_task<'a>(
 }
 
 #[cfg(feature = "fiducial")]
-fn make_family(family: &strand_cam_remote_control::TagFamily) -> apriltag::Family {
+fn make_family(
+    family: &strand_cam_remote_control::TagFamily,
+) -> std::result::Result<apriltag::Family, apriltag::Error> {
     use strand_cam_remote_control::TagFamily::*;
     match family {
         Family36h11 => apriltag::Family::new_tag_36h11(),
@@ -1708,7 +1710,7 @@ impl AprilTagWriter {
     ) -> Result<()> {
         let time_microseconds = ts.duration_since(self.t0).as_micros() as i64;
         for det in detections.as_slice().iter() {
-            let atd: DetectionSerializer = to_serializer(det, frame, time_microseconds);
+            let atd: DetectionSerializer = to_serializer(det, frame, time_microseconds)?;
             self.wtr.serialize(atd)?;
         }
         Ok(())
@@ -1758,12 +1760,12 @@ fn to_serializer(
     orig: &apriltag::Detection,
     frame: usize,
     time_microseconds: i64,
-) -> DetectionSerializer {
+) -> Result<DetectionSerializer> {
     let h = orig.h();
     // We are not going to save h22, so (in debug builds) let's check it meets
     // our expectations.
     debug_assert!((h[8] - 1.0).abs() < 1e-16);
-    DetectionSerializer {
+    Ok(DetectionSerializer {
         frame,
         time_microseconds,
         id: orig.id(),
@@ -1777,8 +1779,8 @@ fn to_serializer(
         h12: h[5],
         h20: h[6],
         h21: h[7],
-        family: orig.family_type().to_str().to_string(),
-    }
+        family: orig.family_type()?.to_str().to_string(),
+    })
 }
 
 #[cfg(feature = "flydratrax")]

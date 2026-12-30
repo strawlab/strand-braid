@@ -130,12 +130,12 @@ fn to_serializer(
     orig: &apriltag::Detection,
     frame: usize,
     // time_microseconds: i64,
-) -> DetectionSerializer {
+) -> Result<DetectionSerializer> {
     let h = orig.h();
     // We are not going to save h22, so (in debug builds) let's check it meets
     // our expectations.
     debug_assert!((h[8] - 1.0).abs() < 1e-16);
-    DetectionSerializer {
+    Ok(DetectionSerializer {
         frame,
         // time_microseconds,
         id: orig.id(),
@@ -149,14 +149,14 @@ fn to_serializer(
         h12: h[5],
         h20: h[6],
         h21: h[7],
-        family: orig.family_type().to_str().to_string(),
-    }
+        family: orig.family_type()?.to_str().to_string(),
+    })
 }
 
 pub fn run_cli(cli: Cli) -> Result<()> {
-    let mut td = apriltag::Detector::new();
-    td.add_family(apriltag::Family::new_tag_standard_41h12());
-    td.add_family(apriltag::Family::new_tag_36h11());
+    let mut td = apriltag::Detector::new()?;
+    td.add_family(apriltag::Family::new_tag_standard_41h12()?);
+    td.add_family(apriltag::Family::new_tag_36h11()?);
 
     let csv_output_fname = cli.output;
 
@@ -195,7 +195,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             file.write_all(&png_buf)?;
         }
 
-        let detections = td.detect(&decoded_mono8);
+        let detections = td.detect(&decoded_mono8)?;
 
         if wtr.is_none() {
             let create_file = if cli.force {
@@ -224,7 +224,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
 
         if !detections.is_empty() {
             for det in detections.as_slice().iter() {
-                let atd: DetectionSerializer = to_serializer(det, frame); //, time_microseconds);
+                let atd: DetectionSerializer = to_serializer(det, frame)?;
                 wtr.as_mut().unwrap().serialize(atd)?;
             }
         }

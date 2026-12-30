@@ -162,6 +162,7 @@ dependencies = [
  "convert-image",
  "image",
  "machine-vision-formats",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

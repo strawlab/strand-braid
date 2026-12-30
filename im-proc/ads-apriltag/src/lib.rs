@@ -1,9 +1,32 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: BSD-2-Clause
 
-use std::os::raw::c_char;
+use std::ffi::CStr;
 
 use machine_vision_formats::{ImageStride, pixel_format::Mono8};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("AprilTag family allocation failed for {0:?}")]
+    FamilyAllocation(FamilyType),
+    #[error("AprilTag detection has no family name")]
+    MissingFamilyName,
+    #[error("unknown AprilTag family {0:?}")]
+    UnknownFamily(std::ffi::CString),
+    #[error("AprilTag detector allocation failed")]
+    DetectorAllocation,
+    #[error("AprilTag supports 0 to 3 correction bits, got {0}")]
+    InvalidCorrectionBits(i32),
+    #[error("invalid AprilTag Mono8 layout: {width}x{height}, stride {stride}, {len} bytes")]
+    InvalidImageLayout {
+        width: u32,
+        height: u32,
+        stride: usize,
+        len: usize,
+    },
+    #[error("AprilTag returned an invalid detection array")]
+    InvalidDetectionArray,
+}
 
 /// Associates array pointer destroy function to a Zarray.
 pub trait ArrayDealloc {
@@ -24,26 +47,28 @@ pub struct Zarray<'det, T: ArrayDealloc> {
 }
 
 impl<'det, T: ArrayDealloc> Zarray<'det, T> {
-    unsafe fn from_raw(inner: *mut apriltag_sys::zarray_t) -> Zarray<'det, T> {
-        unsafe {
-            assert!(!inner.is_null());
-            assert!((*inner).el_sz == std::mem::size_of::<T>());
-            // Note that we cannot assume the size is non-zero nor that the data
-            // pointer is not null.
-
-            Self {
-                inner,
-                marker: std::marker::PhantomData,
-            }
+    unsafe fn from_raw(inner: *mut apriltag_sys::zarray_t) -> Result<Self, Error> {
+        let array = unsafe { inner.as_ref() }.ok_or(Error::InvalidDetectionArray)?;
+        // An empty array may have a null data pointer. A malformed array cannot
+        // safely be passed to the C destructor, which walks its entries.
+        if array.el_sz != std::mem::size_of::<T>()
+            || array.size < 0
+            || array.size > array.alloc
+            || (array.size > 0 && (array.data.is_null() || !array.data.cast::<T>().is_aligned()))
+            || std::alloc::Layout::array::<T>(array.size as usize).is_err()
+        {
+            return Err(Error::InvalidDetectionArray);
         }
+        Ok(Self {
+            inner,
+            marker: std::marker::PhantomData,
+        })
     }
 
     /// Return the length of the array.
     pub fn len(&self) -> usize {
-        unsafe {
-            let ptr = *self.inner;
-            ptr.size.try_into().unwrap()
-        }
+        // The size was checked in from_raw and the array is immutable.
+        unsafe { (*self.inner).size as usize }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -97,18 +122,14 @@ pub struct Detector {
 
 unsafe impl Send for Detector {}
 
-impl Default for Detector {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Detector {
-    /// Constructor
-    pub fn new() -> Self {
+    /// Returns an error if the C library returns a null detector.
+    pub fn new() -> Result<Self, Error> {
         let td: *mut apriltag_sys::apriltag_detector =
             unsafe { apriltag_sys::apriltag_detector_create() };
-        assert!(!td.is_null(), "AprilTag detector allocation failed");
+        if td.is_null() {
+            return Err(Error::DetectorAllocation);
+        }
         // Keep preprocessing on a separate decimated image. The C detector
         // can otherwise blur the caller's pixels in place.
         unsafe {
@@ -118,10 +139,10 @@ impl Detector {
             (*td).decode_sharpening = 0.25;
             (*td).debug = false;
         }
-        Self {
+        Ok(Self {
             td,
             families: vec![],
-        }
+        })
     }
 
     /// Add a tag family.
@@ -135,23 +156,21 @@ impl Detector {
     ///
     /// We take ownership of the family to keep its lifetime.
     pub fn add_family(&mut self, family: Family) {
-        // In theory, we could add a phantomdata type to detector with the
-        // lifetime of the families, but I'm not sure how we could do that with
-        // multiple families with potentially different lifetimes. Furthermore,
-        // that would make the type signature for Detector more complicated.
         let bits = family.family_type().recommended_correction_bits();
-        self.add_family_bits(family, bits)
+        self.register_family(family, bits)
     }
 
-    /// Add a tag family
-    ///
-    /// We take ownership of the family to keep its lifetime.
-    pub fn add_family_bits(&mut self, family: Family, bits: i32) {
-        assert!(
-            (0..=3).contains(&bits),
-            "AprilTag supports 0 to 3 correction bits"
-        );
-        unsafe { apriltag_sys::apriltag_detector_add_family_bits(self.td, family.0, bits) };
+    /// Add a tag family, returning an error for correction counts outside 0..=3.
+    pub fn add_family_bits(&mut self, family: Family, bits: i32) -> Result<(), Error> {
+        if !(0..=3).contains(&bits) {
+            return Err(Error::InvalidCorrectionBits(bits));
+        }
+        self.register_family(family, bits);
+        Ok(())
+    }
+
+    fn register_family(&mut self, family: Family, bits: i32) {
+        unsafe { apriltag_sys::apriltag_detector_add_family_bits(self.td, family.ptr, bits) };
         self.families.push(family)
     }
 
@@ -164,10 +183,11 @@ impl Detector {
     /// Detect tags in a borrowed Mono8 image, including an owned
     /// `OImage<Mono8>` or a view. Only the detector is borrowed by the result.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if either dimension is outside 7..=65534 pixels, the stride
+    /// Returns an error if either dimension is outside 7..=65534 pixels, the stride
     /// or buffer is too short, or pixel offsets do not fit in a C int.
+    /// Also rejects a missing or malformed detection array.
     ///
     /// # Lifetimes
     ///
@@ -180,16 +200,17 @@ impl Detector {
     ///     drop(detections);
     /// }
     /// ```
-    pub fn detect(&mut self, im: &dyn ImageStride<Mono8>) -> Zarray<'_, Detection> {
+    pub fn detect(&mut self, im: &dyn ImageStride<Mono8>) -> Result<Zarray<'_, Detection>, Error> {
         let pixels = im.buffer_ref().data;
         let (width, height, stride) = (im.width(), im.height(), im.stride());
         let len = pixels.len();
         let (width, height, stride) =
-            checked_layout(width, height, stride, len).unwrap_or_else(|| {
-                panic!(
-                    "invalid AprilTag Mono8 layout: {width}x{height}, stride {stride}, {len} bytes"
-                )
-            });
+            checked_layout(width, height, stride, len).ok_or(Error::InvalidImageLayout {
+                width,
+                height,
+                stride,
+                len,
+            })?;
         let mut raw = apriltag_sys::image_u8 {
             width,
             height,
@@ -199,15 +220,7 @@ impl Detector {
         // SAFETY: With the settings fixed in new(), C only reads the original
         // pixels, within the checked rows, and finishes all workers before
         // returning. The result owns the array and borrows the detector's families.
-        let result = unsafe {
-            Zarray::<Detection>::from_raw(apriltag_sys::apriltag_detector_detect(self.td, &mut raw))
-        };
-
-        for det in result.as_slice() {
-            debug_assert_eq!(det.center()[0], det.h()[2]);
-            debug_assert_eq!(det.center()[1], det.h()[5]);
-        }
-        result
+        unsafe { Zarray::from_raw(apriltag_sys::apriltag_detector_detect(self.td, &mut raw)) }
     }
 }
 
@@ -220,92 +233,111 @@ impl Drop for Detector {
     }
 }
 
-#[repr(transparent)]
 #[derive(Debug)]
-pub struct Family(*mut apriltag_sys::apriltag_family_t);
+pub struct Family {
+    ptr: *mut apriltag_sys::apriltag_family_t,
+    kind: FamilyType,
+}
 
 unsafe impl Send for Family {}
 
 impl Family {
-    /// Create a new detector family for 16h5 tags.
-    pub fn new_tag_16h5() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t = unsafe { apriltag_sys::tag16h5_create() };
-        Self(tf)
+    fn new(ptr: *mut apriltag_sys::apriltag_family_t, kind: FamilyType) -> Result<Self, Error> {
+        if ptr.is_null() {
+            return Err(Error::FamilyAllocation(kind));
+        }
+        Ok(Self { ptr, kind })
     }
 
-    /// Create a new detector family for 25h9 tags.
-    pub fn new_tag_25h9() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t = unsafe { apriltag_sys::tag25h9_create() };
-        Self(tf)
+    /// Create a detector family for tag16h5.
+    pub fn new_tag_16h5() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tag16h5_create() },
+            FamilyType::Family16H5,
+        )
     }
 
-    /// Create a new detector family for 36h11 tags.
-    pub fn new_tag_36h11() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t = unsafe { apriltag_sys::tag36h11_create() };
-        Self(tf)
+    /// Create a detector family for tag25h9.
+    pub fn new_tag_25h9() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tag25h9_create() },
+            FamilyType::Family25H9,
+        )
     }
 
-    /// Create a new detector family for Circle21h7 tags.
-    pub fn new_tag_circle_21h7() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t =
-            unsafe { apriltag_sys::tagCircle21h7_create() };
-        Self(tf)
+    /// Create a detector family for tag36h11.
+    pub fn new_tag_36h11() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tag36h11_create() },
+            FamilyType::Family36H11,
+        )
     }
 
-    /// Create a new detector family for Circle49h12 tags.
-    pub fn new_tag_circle_49h12() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t =
-            unsafe { apriltag_sys::tagCircle49h12_create() };
-        Self(tf)
+    /// Create a detector family for tagCircle21h7.
+    pub fn new_tag_circle_21h7() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tagCircle21h7_create() },
+            FamilyType::FamilyCircle21h7,
+        )
     }
 
-    /// Create a new detector family for Custom48h12 tags.
-    pub fn new_tag_custom_48h12() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t =
-            unsafe { apriltag_sys::tagCustom48h12_create() };
-        Self(tf)
+    /// Create a detector family for tagCircle49h12.
+    pub fn new_tag_circle_49h12() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tagCircle49h12_create() },
+            FamilyType::FamilyCircle49H12,
+        )
     }
 
-    /// Create a new detector family for standard 41h12 tags.
-    pub fn new_tag_standard_41h12() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t =
-            unsafe { apriltag_sys::tagStandard41h12_create() };
-        Self(tf)
+    /// Create a detector family for tagCustom48h12.
+    pub fn new_tag_custom_48h12() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tagCustom48h12_create() },
+            FamilyType::FamilyCustom48h12,
+        )
     }
 
-    /// Create a new detector family for standard 52h13 tags.
-    pub fn new_tag_standard_52h13() -> Self {
-        let tf: *mut apriltag_sys::apriltag_family_t =
-            unsafe { apriltag_sys::tagStandard52h13_create() };
-        Self(tf)
+    /// Create a detector family for tagStandard41h12.
+    pub fn new_tag_standard_41h12() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tagStandard41h12_create() },
+            FamilyType::Family41H12,
+        )
+    }
+
+    /// Create a detector family for tagStandard52h13.
+    pub fn new_tag_standard_52h13() -> Result<Self, Error> {
+        Self::new(
+            unsafe { apriltag_sys::tagStandard52h13_create() },
+            FamilyType::Family52H13,
+        )
     }
 
     pub fn family_type(&self) -> FamilyType {
-        let name = unsafe { (*self.0).name };
-        FamilyType::from_name(name)
+        self.kind
     }
 }
 
 impl Drop for Family {
     fn drop(&mut self) {
-        if !self.0.is_null() {
-            use FamilyType::*;
-            match self.family_type() {
-                Family16H5 => unsafe { apriltag_sys::tag16h5_destroy(self.0) },
-                Family25H9 => unsafe { apriltag_sys::tag25h9_destroy(self.0) },
-                Family36H11 => unsafe { apriltag_sys::tag36h11_destroy(self.0) },
-                FamilyCircle21h7 => unsafe { apriltag_sys::tagCircle21h7_destroy(self.0) },
-                FamilyCircle49H12 => unsafe { apriltag_sys::tagCircle49h12_destroy(self.0) },
-                FamilyCustom48h12 => unsafe { apriltag_sys::tagCustom48h12_destroy(self.0) },
-                Family41H12 => unsafe { apriltag_sys::tagStandard41h12_destroy(self.0) },
-                Family52H13 => unsafe { apriltag_sys::tagStandard52h13_destroy(self.0) },
+        use FamilyType::*;
+        // Select the destructor by construction, independently of the C name.
+        unsafe {
+            match self.kind {
+                Family16H5 => apriltag_sys::tag16h5_destroy(self.ptr),
+                Family25H9 => apriltag_sys::tag25h9_destroy(self.ptr),
+                Family36H11 => apriltag_sys::tag36h11_destroy(self.ptr),
+                FamilyCircle21h7 => apriltag_sys::tagCircle21h7_destroy(self.ptr),
+                FamilyCircle49H12 => apriltag_sys::tagCircle49h12_destroy(self.ptr),
+                FamilyCustom48h12 => apriltag_sys::tagCustom48h12_destroy(self.ptr),
+                Family41H12 => apriltag_sys::tagStandard41h12_destroy(self.ptr),
+                Family52H13 => apriltag_sys::tagStandard52h13_destroy(self.ptr),
             }
-            self.0 = std::ptr::null::<apriltag_sys::apriltag_family_t>() as *mut _;
         }
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FamilyType {
     Family16H5,
     Family25H9,
@@ -318,24 +350,21 @@ pub enum FamilyType {
 }
 
 impl FamilyType {
-    fn from_name(name: *mut c_char) -> Self {
-        let slice = unsafe { std::ffi::CStr::from_ptr(name) };
-
+    fn from_name(name: &CStr) -> Result<Self, Error> {
         use FamilyType::*;
-        match slice.to_bytes() {
-            b"tag16h5" => Family16H5,
-            b"tag25h9" => Family25H9,
-            b"tag36h11" => Family36H11,
-            b"tagCircle21h7" => FamilyCircle21h7,
-            b"tagCircle49h12" => FamilyCircle49H12,
-            b"tagCustom48h12" => FamilyCustom48h12,
-            b"tagStandard41h12" => Family41H12,
-            b"tagStandard52h13" => Family52H13,
-            other => match std::str::from_utf8(other) {
-                Ok(name) => panic!("unknown tag: {}", name),
-                Err(_) => panic!("unknown non-utf8 tag: {:?}", other),
-            },
-        }
+        [
+            Family16H5,
+            Family25H9,
+            Family36H11,
+            FamilyCircle21h7,
+            FamilyCircle49H12,
+            FamilyCustom48h12,
+            Family41H12,
+            Family52H13,
+        ]
+        .into_iter()
+        .find(|kind| kind.to_str().as_bytes() == name.to_bytes())
+        .ok_or_else(|| Error::UnknownFamily(name.to_owned()))
     }
 
     pub fn to_str(&self) -> &str {
@@ -388,10 +417,12 @@ impl Detection {
     pub fn id(&self) -> i32 {
         unsafe { (*self.0).id }
     }
-    pub fn family_type(&self) -> FamilyType {
-        let fam_ptr = unsafe { (*self.0).family };
-        let name = unsafe { (*fam_ptr).name };
-        FamilyType::from_name(name)
+    pub fn family_type(&self) -> Result<FamilyType, Error> {
+        let family = unsafe { (*self.0).family.as_ref() }.ok_or(Error::MissingFamilyName)?;
+        if family.name.is_null() {
+            return Err(Error::MissingFamilyName);
+        }
+        FamilyType::from_name(unsafe { CStr::from_ptr(family.name) })
     }
     pub fn hamming(&self) -> i32 {
         unsafe { (*self.0).hamming }
@@ -432,7 +463,19 @@ mod test {
     use crate::*;
 
     #[test]
+    fn missing_detection_array() {
+        assert!(matches!(
+            unsafe { Zarray::<Detection>::from_raw(std::ptr::null_mut()) },
+            Err(Error::InvalidDetectionArray)
+        ));
+    }
+
+    #[test]
     fn image_layout() {
+        assert_eq!(
+            checked_layout(65534, 7, 65534, 65534 * 7),
+            Some((65534, 7, 65534))
+        );
         assert_eq!(checked_layout(7, 7, 8, 55), Some((7, 7, 8)));
         assert_eq!(checked_layout(7, 7, 8, 54), None);
         assert_eq!(checked_layout(7, 7, 6, 55), None);
@@ -443,46 +486,43 @@ mod test {
     }
 
     #[test]
-    fn family_types() {
-        let f = Family::new_tag_16h5();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tag16h5");
+    fn family_types() -> Result<(), Error> {
+        for family in [
+            Family::new_tag_16h5()?,
+            Family::new_tag_25h9()?,
+            Family::new_tag_36h11()?,
+            Family::new_tag_circle_21h7()?,
+            Family::new_tag_circle_49h12()?,
+            Family::new_tag_custom_48h12()?,
+            Family::new_tag_standard_41h12()?,
+            Family::new_tag_standard_52h13()?,
+        ] {
+            let name = unsafe { CStr::from_ptr((*family.ptr).name) };
+            assert_eq!(FamilyType::from_name(name)?, family.family_type());
+        }
+        Ok(())
+    }
 
-        let f = Family::new_tag_25h9();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tag25h9");
+    #[test]
+    fn unknown_family_names() {
+        for name in [c"unknown", c"\xff"] {
+            assert!(
+                matches!(FamilyType::from_name(name), Err(Error::UnknownFamily(raw)) if raw.as_c_str() == name)
+            );
+        }
+    }
 
-        let f = Family::new_tag_36h11();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tag36h11");
-
-        let f = Family::new_tag_circle_21h7();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tagCircle21h7");
-
-        let f = Family::new_tag_circle_49h12();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tagCircle49h12");
-
-        let f = Family::new_tag_custom_48h12();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tagCustom48h12");
-
-        let f = Family::new_tag_standard_41h12();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tagStandard41h12");
-
-        let f = Family::new_tag_standard_52h13();
-        let ft = f.family_type();
-        let s = ft.to_str();
-        assert_eq!(s, "tagStandard52h13");
+    #[test]
+    fn invalid_correction_bits() -> Result<(), Error> {
+        let mut detector = Detector::new()?;
+        for bits in [-1, 4] {
+            let family = Family::new_tag_16h5()?;
+            assert!(
+                matches!(detector.add_family_bits(family, bits), Err(Error::InvalidCorrectionBits(n)) if n == bits)
+            );
+        }
+        assert!(detector.families.is_empty());
+        Ok(())
     }
 
     #[test]

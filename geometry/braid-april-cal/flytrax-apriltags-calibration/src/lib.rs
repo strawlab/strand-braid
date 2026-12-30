@@ -20,8 +20,8 @@ mod img_write;
 fn read_apriltags<P: AsRef<std::path::Path>>(
     fname: P,
 ) -> anyhow::Result<(Vec<AprilTagCoords2D>, Vec<u8>)> {
-    let mut td = apriltag::Detector::new();
-    let tf = apriltag::Family::new_tag_36h11();
+    let mut td = apriltag::Detector::new()?;
+    let tf = apriltag::Family::new_tag_36h11()?;
     td.add_family(tf);
 
     let jpeg_buf =
@@ -55,7 +55,7 @@ fn read_apriltags<P: AsRef<std::path::Path>>(
             td.detect(&flipped_mono8)
         } else {
             td.detect(&mono8)
-        };
+        }?;
 
         tracing::info!(
             "In image file {}, got {} detection(s) with vertical_flip {}.",

@@ -9,6 +9,7 @@ description = "Rust bindings to the AprilTag C library for fiducial marker detec
 [dependencies]
 apriltag-sys = "0.4"
 machine-vision-formats.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 convert-image.workspace = true
