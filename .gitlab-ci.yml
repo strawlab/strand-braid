@@ -99,6 +99,7 @@ test_flydra2:
 
     - cargo build -p braid-offline --release
     - cd $CI_PROJECT_DIR/braid/braid-offline
+    - $CI_PROJECT_DIR/flydra2env/bin/python -m unittest discover -s test_data -p test_compare_flydra.py
     # test 3D retracking
     - PATH="$CI_PROJECT_DIR/flydra2env/bin:$CI_PROJECT_DIR/target/release:$PATH" cargo test --release -- --include-ignored
     # test 2D retracking

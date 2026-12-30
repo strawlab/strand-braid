@@ -77,101 +77,39 @@ where
     }
 }
 
-#[cfg(test)]
-fn sanity_checks_csvdir<P>(
-    src: P,
-    expected_num_obj_ids: usize,
-    expected_num_rows: usize,
-) -> Result<(), eyre::Report>
-where
-    P: AsRef<Path>,
-{
-    println!(
-        "sanity checks on {}, expected num obj_ids {}, expected num kest rows {}",
-        src.as_ref().display(),
-        expected_num_obj_ids,
-        expected_num_rows
-    );
-
-    use braid_types::{KalmanEstimatesRow, SyncFno};
-
-    let kest_reader = {
-        let csv_path = src.as_ref().join(braid_types::KALMAN_ESTIMATES_CSV_FNAME);
-        let rdr = pick_csvgz_or_csv(&csv_path)?;
-        csv::Reader::from_reader(rdr)
-    };
-
-    use std::collections::HashMap;
-    let mut current_frame: HashMap<u32, SyncFno> = HashMap::new();
-
-    let mut actual_num_rows: usize = 0;
-    for kest_row in kest_reader.into_deserialize() {
-        actual_num_rows += 1;
-        let kest_row: KalmanEstimatesRow = kest_row?;
-        // println!("{:?}", kest_row);
-
-        // For each obj_id, test that each row is one frame apart.
-        //
-        // This also ensures that:
-        //  - each frame has each obj_id only once
-        //  - each living obj_id is updated every frame
-        //
-        // It can be that obj_ids last only a few frames, though.
-        {
-            use std::collections::hash_map::Entry::*;
-            match current_frame.entry(kest_row.obj_id) {
-                Occupied(mut oe) => {
-                    let cur_frame = oe.get_mut();
-                    let diff = kest_row.frame.0 - cur_frame.0;
-                    if diff != 1 {
-                        let e = format!(
-                            "For obj_id {}, frame {}, \
-                            inter-frame interval is {}, not 1.",
-                            kest_row.obj_id, kest_row.frame, diff
-                        );
-                        return Err(eyre::eyre!(e));
-                    }
-                    *cur_frame = kest_row.frame;
-                }
-                Vacant(ve) => {
-                    ve.insert(kest_row.frame);
-                }
-            }
+// Check this before the HDF5 conversion, which can fill gaps with NaN rows.
+fn check_frame_continuity(dir: &Path) -> eyre::Result<()> {
+    let path = dir.join(braid_types::KALMAN_ESTIMATES_CSV_FNAME);
+    let mut reader = csv::Reader::from_reader(pick_csvgz_or_csv(&path)?);
+    let mut last_frame = std::collections::HashMap::new();
+    for row in reader.deserialize::<braid_types::KalmanEstimatesRow>() {
+        let row = row?;
+        if let Some(previous) = last_frame.insert(row.obj_id, row.frame.0) {
+            eyre::ensure!(
+                row.frame.0.checked_sub(previous) == Some(1),
+                "nonconsecutive frames for object {}: {previous} then {}",
+                row.obj_id,
+                row.frame
+            );
         }
     }
-
-    approx::assert_relative_eq!(
-        expected_num_rows as f64,
-        actual_num_rows as f64,
-        epsilon = f64::INFINITY,
-        max_relative = 2.0,
-    );
-
-    let actual_num_obj_ids = current_frame.len();
-    approx::assert_relative_eq!(
-        expected_num_obj_ids as f64,
-        actual_num_obj_ids as f64,
-        epsilon = f64::INFINITY,
-        max_relative = 2.0,
-    );
-
     Ok(())
 }
 
-fn run_python(script: &str, input: &Path) -> eyre::Result<()> {
+fn run_python(script: &str, inputs: &[&Path]) -> eyre::Result<()> {
     let output = Command::new("python")
         .arg(script)
-        .arg(input)
+        .args(inputs)
         .output()
-        .wrap_err_with(|| format!("running {script} on {}", input.display()))?;
+        .wrap_err_with(|| format!("running {script} on {inputs:?}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
     eyre::ensure!(
         output.status.success(),
-        "{script} failed for {} ({})\nstdout: {}\nstderr: {}",
-        input.display(),
+        "{script} failed for {inputs:?} ({})\nstdout: {stdout}\nstderr: {}",
         output.status,
-        String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
+    print!("{stdout}");
     Ok(())
 }
 
@@ -199,7 +137,7 @@ where
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/user-docs/scripts/convert_braidz_to_flydra_h5.py"
     );
-    run_python(script, src.as_ref())?;
+    run_python(script, &[src.as_ref()])?;
 
     eyre::ensure!(
         out_loc.is_file(),
@@ -287,7 +225,7 @@ where
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/user-docs/scripts/export_h5_to_csv.py"
     );
-    run_python(script, src.as_ref())?;
+    run_python(script, &[src.as_ref()])?;
 
     if out_loc.exists() {
         eyre::ensure!(
@@ -319,14 +257,15 @@ where
 }
 
 #[cfg(test)]
-async fn run_test(src: &str, untracked_dir: PathBuf) -> eyre::Result<()> {
+async fn run_test(src: &str) -> eyre::Result<()> {
+    let output_root = tempfile::tempdir()?;
+    let untracked_dir = output_root.path().join("untracked.braid");
     convert_flydra1_mainbrain_h5_to_braidz_dir(src, &untracked_dir).context(format!(
         "reading {} and saving to {}",
         src,
         untracked_dir.display()
     ))?;
 
-    let output_root = tempfile::tempdir()?; // will cleanup on drop
     let output_braidz = output_root.path().join("output.braidz");
 
     let expected_fps = None;
@@ -361,25 +300,20 @@ async fn run_test(src: &str, untracked_dir: PathBuf) -> eyre::Result<()> {
     let tracked_dir = output_root.path().join("expanded.braid");
     unzip_into(output_braidz, &tracked_dir)?;
 
-    // tracked_h5 becomes /<root>/expanded.h5
-    let mut tracked_h5 = PathBuf::from(&tracked_dir);
-    tracked_h5.set_extension("h5");
+    check_frame_continuity(&tracked_dir)
+        .wrap_err_with(|| format!("checking frame continuity for {src}"))?;
 
-    // TODO: compare actual tracked 3D points and ensure mean error is not
-    // larger than some amount? Or that mean reprojection error is not too
-    // large?
-
-    sanity_checks_csvdir(&tracked_dir, 71, 7649)
-        .context(format!("sanity checks {}", tracked_dir.display()))?;
-
+    let tracked_h5 = tracked_dir.with_extension("h5");
     convert_csvdir_to_flydra1_mainbrain_h5(&tracked_dir, &tracked_h5).context(format!(
         "reading {} and saving to {}",
         tracked_dir.display(),
         tracked_h5.display()
     ))?;
 
-    // All temporary files are cleaned up as output_root is dropped.
-    Ok(())
+    run_python(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/test_data/compare_flydra.py"),
+        &[Path::new(src), &tracked_h5],
+    )
 }
 
 #[ignore] // Ignore this test because it requires python and flydra.
@@ -397,15 +331,7 @@ async fn test_braid_vs_old_flydra() -> eyre::Result<()> {
         &download_verify::Hash::Sha256(SHA256SUM.into()),
     )?;
 
-    let untracked_dir = tempfile::tempdir()?.keep(); // must manually cleanup
-
-    run_test(&local_fname, untracked_dir.clone()).await?;
-
-    // TODO: check that results are similar to original.
-
-    // TODO: check that filesize is roughly equal to original.
-    std::fs::remove_dir_all(untracked_dir)?;
-    Ok(())
+    run_test(&local_fname).await
 }
 
 #[ignore] // Ignore this test because it requires python and flydra.
@@ -428,13 +354,5 @@ async fn test_braid_vs_old_flydra_with_water() -> eyre::Result<()> {
         &download_verify::Hash::Sha256(SHA256SUM.into()),
     )?;
 
-    let untracked_dir = tempfile::tempdir()?.keep(); // must manually cleanup
-
-    run_test(&local_fname, untracked_dir.clone()).await?;
-    // TODO: check that results are similar to original.
-
-    // TODO: check that filesize is roughly equal to original.
-
-    std::fs::remove_dir_all(untracked_dir)?;
-    Ok(())
+    run_test(&local_fname).await
 }
