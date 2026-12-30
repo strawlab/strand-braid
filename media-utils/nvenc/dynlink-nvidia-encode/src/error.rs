@@ -25,6 +25,8 @@ pub enum NvencError {
         name: String,
         source: libloading::Error,
     },
+    #[error("NVENC returned a null pointer for a nonempty buffer")]
+    NullBuffer,
     #[error("Unable to compute image size")]
     UnableToComputeSize {},
     #[error("Encode configuration required")]

@@ -4,7 +4,6 @@
 use crate::ffi::*;
 use crate::load::SharedLibrary;
 use crate::{NvInt, NvencError};
-use std::ptr::addr_of_mut;
 use std::{
     fmt::{Debug, Formatter},
     mem::MaybeUninit,
@@ -174,13 +173,9 @@ impl<'lib> Encoder<'lib> {
         // There seem to be under-documented minimum width requirements.
         // https://forums.developer.nvidia.com/t/minimum-width-in-turing-gpus/155566
         let func = load_func!(self.parent.inner, nvEncInitializeEncoder)?;
-        // We can safely assume the params won't be changed by the API
-        // according to the API documentation
-        let params = init_params.init_params;
-        let params = &params as *const NV_ENC_INITIALIZE_PARAMS;
-        let params = params as *mut NV_ENC_INITIALIZE_PARAMS;
-
-        api_call!(unsafe { func(self.inner.0, params) });
+        // SAFETY: nvEncInitializeEncoder consumes both input structures
+        // synchronously. Neither pointer escapes the call.
+        api_call!(init_params.with_raw(|params| unsafe { func(self.inner.0, params) }));
 
         Ok(())
     }
@@ -365,7 +360,17 @@ pub struct LockedInputBuffer<'lock, 'lib> {
 }
 
 impl<'lib> InputBuffer<'lib> {
-    pub fn lock<'lock>(&'lock self) -> Result<LockedInputBuffer<'lock, 'lib>, NvencError> {
+    /// Keep exclusive access until the SDK buffer is unlocked.
+    ///
+    /// ```compile_fail
+    /// use dynlink_nvidia_encode::api::InputBuffer;
+    /// fn twice(buffer: &mut InputBuffer<'_>) {
+    ///     let first = buffer.lock().unwrap();
+    ///     let second = buffer.lock().unwrap();
+    ///     drop((first, second));
+    /// }
+    /// ```
+    pub fn lock<'lock>(&'lock mut self) -> Result<LockedInputBuffer<'lock, 'lib>, NvencError> {
         let func = load_func!(self.encoder.parent.inner, nvEncLockInputBuffer)?;
 
         let params = MaybeUninit::zeroed();
@@ -376,16 +381,26 @@ impl<'lib> InputBuffer<'lib> {
 
         api_call!(unsafe { func(self.encoder.inner.0, &mut params) });
 
-        let sz = self.format.calculate_size(params.pitch, self.height)?;
-
-        let mem = unsafe { std::slice::from_raw_parts_mut(params.bufferDataPtr as *mut u8, sz) };
-
-        Ok(LockedInputBuffer {
+        // Acquire the guard before validation so errors also unlock the buffer.
+        let mut locked = LockedInputBuffer {
             inner: self,
-            mem,
+            mem: &mut [],
             pitch: params.pitch as usize,
             dropped: false,
-        })
+        };
+        let len = self
+            .format
+            .calculate_size(params.pitch, self.width, self.height)
+            .ok_or(NvencError::UnableToComputeSize {})?;
+        let ptr = std::ptr::NonNull::new(params.bufferDataPtr.cast::<u8>())
+            .ok_or(NvencError::NullBuffer)?;
+        // SAFETY: The exclusive SDK lock covers the checked plane layout.
+        // Initialize padding too before exposing readable Rust bytes.
+        unsafe {
+            ptr.as_ptr().write_bytes(0, len);
+            locked.mem = std::slice::from_raw_parts_mut(ptr.as_ptr(), len);
+        }
+        Ok(locked)
     }
 }
 
@@ -537,7 +552,7 @@ impl Drop for LockedOutputBuffer<'_, '_> {
 }
 
 impl<'lib> OutputBuffer<'lib> {
-    pub fn lock<'lock>(&'lock self) -> Result<LockedOutputBuffer<'lock, 'lib>, NvencError> {
+    pub fn lock<'lock>(&'lock mut self) -> Result<LockedOutputBuffer<'lock, 'lib>, NvencError> {
         let func = load_func!(self.encoder.parent.inner, nvEncLockBitstream)?;
 
         let params = MaybeUninit::zeroed();
@@ -553,22 +568,26 @@ impl<'lib> OutputBuffer<'lib> {
         let pts = raw2dur(output_time_stamp);
         let picture_type = params.pictureType;
 
-        let mem = unsafe {
-            std::slice::from_raw_parts(
-                params.bitstreamBufferPtr as *mut u8,
-                params.bitstreamSizeInBytes as usize,
-            )
-        };
-
-        Ok(LockedOutputBuffer {
+        let mut locked = LockedOutputBuffer {
             inner: self,
-            mem,
+            mem: &[],
             pts,
             output_time_stamp,
             output_duration,
             picture_type,
             dropped: false,
-        })
+        };
+        let len = params.bitstreamSizeInBytes as usize;
+        if len > isize::MAX as usize {
+            return Err(NvencError::UnableToComputeSize {});
+        }
+        if len != 0 {
+            let ptr = std::ptr::NonNull::new(params.bitstreamBufferPtr.cast::<u8>())
+                .ok_or(NvencError::NullBuffer)?;
+            // SAFETY: The SDK supplies len encoded bytes until the guard unlocks.
+            locked.mem = unsafe { std::slice::from_raw_parts(ptr.as_ptr(), len) };
+        }
+        Ok(locked)
     }
 }
 
@@ -592,14 +611,40 @@ pub enum BufferFormat {
 }
 
 impl BufferFormat {
-    fn calculate_size(&self, stride: u32, height: u32) -> Result<usize, NvencError> {
-        match self {
-            &BufferFormat::NV12 | &BufferFormat::YV12 | &BufferFormat::IYUV => {
-                Ok((stride as usize) * (height as usize) * 3 / 2)
-            }
-            &BufferFormat::ARGB => Ok((stride as usize) * (height as usize) * 4),
-            _ => Err(NvencError::UnableToComputeSize {}),
+    // Pitch already counts bytes per row, including any padding.
+    fn calculate_size(self, pitch: u32, width: u32, height: u32) -> Option<usize> {
+        if width == 0 || height == 0 {
+            return None;
         }
+        let bytes = (pitch as usize).checked_mul(height as usize)?;
+        let len = match self {
+            Self::NV12 | Self::YV12 | Self::IYUV
+                if width.is_multiple_of(2)
+                    && height.is_multiple_of(2)
+                    && pitch.is_multiple_of(2)
+                    && pitch >= width =>
+            {
+                bytes.checked_add(bytes / 2)?
+            }
+            Self::ARGB if pitch >= width.checked_mul(4)? => bytes,
+            _ => return None,
+        };
+        (len <= isize::MAX as usize).then_some(len)
+    }
+}
+
+#[test]
+fn locked_input_layout() {
+    use BufferFormat::*;
+    assert_eq!(ARGB.calculate_size(32, 7, 3), Some(96));
+    assert_eq!(ARGB.calculate_size(27, 7, 3), None);
+    assert_eq!(ARGB.calculate_size(32, u32::MAX, 1), None);
+    for format in [NV12, YV12, IYUV] {
+        assert_eq!(format.calculate_size(16, 10, 4), Some(96));
+        assert_eq!(format.calculate_size(8, 10, 4), None);
+        assert_eq!(format.calculate_size(16, 10, 3), None);
+        assert_eq!(format.calculate_size(16, 0, 4), None);
+        assert_eq!(format.calculate_size(u32::MAX - 1, 2, u32::MAX - 1), None);
     }
 }
 
@@ -607,6 +652,16 @@ impl BufferFormat {
 pub struct InitParams {
     init_params: NV_ENC_INITIALIZE_PARAMS,
     encode_config: EncodeConfig,
+}
+
+impl InitParams {
+    fn with_raw<T>(&self, call: impl FnOnce(&mut NV_ENC_INITIALIZE_PARAMS) -> T) -> T {
+        // Form the pointer only after the config is in its final location.
+        let mut config = self.encode_config.config;
+        let mut params = self.init_params;
+        params.encodeConfig = &mut config;
+        call(&mut params)
+    }
 }
 
 impl Debug for InitParams {
@@ -650,62 +705,49 @@ fn arr_string(arr: &[u8; 8]) -> String {
 }
 
 pub struct InitParamsBuilder {
-    init_params: std::mem::MaybeUninit<NV_ENC_INITIALIZE_PARAMS>,
+    init_params: NV_ENC_INITIALIZE_PARAMS,
     encode_config: Option<EncodeConfig>,
 }
 
 impl InitParamsBuilder {
     pub fn new(encode: GUID, width: u32, height: u32) -> Self {
-        let mut uninit = std::mem::MaybeUninit::<NV_ENC_INITIALIZE_PARAMS>::zeroed();
-
-        let ptr = uninit.as_mut_ptr();
-
-        unsafe {
-            addr_of_mut!((*ptr).version).write(NV_ENC_INITIALIZE_PARAMS_VER);
-            addr_of_mut!((*ptr).encodeGUID).write(encode);
-            addr_of_mut!((*ptr).encodeWidth).write(width);
-            addr_of_mut!((*ptr).encodeHeight).write(height);
-            addr_of_mut!((*ptr).darWidth).write(width);
-            addr_of_mut!((*ptr).darHeight).write(height);
-            addr_of_mut!((*ptr).enablePTD).write(1);
-            addr_of_mut!((*ptr).maxEncodeWidth).write(width);
-            addr_of_mut!((*ptr).maxEncodeHeight).write(height);
-        }
+        // SAFETY: The binding contains integer fields, raw pointers and
+        // arrays of those types. NVENC requires zeroed reserved fields.
+        let mut params: NV_ENC_INITIALIZE_PARAMS = unsafe { std::mem::zeroed() };
+        params.version = NV_ENC_INITIALIZE_PARAMS_VER;
+        params.encodeGUID = encode;
+        params.encodeWidth = width;
+        params.encodeHeight = height;
+        params.darWidth = width;
+        params.darHeight = height;
+        params.enablePTD = 1;
+        params.maxEncodeWidth = width;
+        params.maxEncodeHeight = height;
         Self {
-            init_params: uninit,
+            init_params: params,
             encode_config: None,
         }
     }
 
     // display aspect ratio width
     pub fn dar_width(mut self, width: u32) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).darWidth).write(width);
-        }
+        self.init_params.darWidth = width;
         self
     }
 
     // display aspect ratio height
     pub fn dar_height(mut self, height: u32) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).darHeight).write(height);
-        }
+        self.init_params.darHeight = height;
         self
     }
 
     pub fn preset_guid(mut self, preset: GUID) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).presetGUID).write(preset);
-        }
+        self.init_params.presetGUID = preset;
         self
     }
 
     pub fn set_encode_config(mut self, config: EncodeConfig) -> Self {
         self.encode_config = Some(config);
-        // We will set the `(*ptr).encodeConfig` when `Self::build` is called.
         self
     }
 
@@ -714,35 +756,40 @@ impl InitParamsBuilder {
     /// Note: "The frame rate has no meaning in NVENC other than deciding rate
     /// control parameters." <https://devtalk.nvidia.com/default/topic/1023473>
     pub fn set_framerate(mut self, num: u32, den: u32) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).frameRateNum).write(num);
-            addr_of_mut!((*ptr).frameRateDen).write(den);
-        }
+        self.init_params.frameRateNum = num;
+        self.init_params.frameRateDen = den;
         self
     }
 
     pub fn build(self) -> Result<Pin<Box<InitParams>>, NvencError> {
-        let encode_config = match self.encode_config {
-            Some(c) => c,
-            None => {
-                return Err(NvencError::EncodeConfigRequired {});
-            }
-        };
-        let params = InitParams {
-            init_params: unsafe { self.init_params.assume_init() },
-            encode_config,
-        };
-        let mut boxed = Box::pin(params);
-
-        let ptr: *mut NV_ENC_CONFIG = &mut boxed.encode_config.config;
-        // we know this is safe because modifying a field doesn't move the whole struct
-        unsafe {
-            let mut_ref: Pin<&mut InitParams> = Pin::as_mut(&mut boxed);
-            Pin::get_unchecked_mut(mut_ref).init_params.encodeConfig = ptr;
-        }
-        Ok(boxed)
+        Ok(Box::pin(InitParams {
+            init_params: self.init_params,
+            encode_config: self
+                .encode_config
+                .ok_or(NvencError::EncodeConfigRequired {})?,
+        }))
     }
+}
+
+#[test]
+fn config_pointer_is_local_to_initialization() {
+    let builder = InitParamsBuilder::new(crate::NV_ENC_CODEC_H264_GUID, 640, 480)
+        .dar_width(4)
+        .dar_height(3)
+        .set_framerate(30, 1);
+    // SAFETY: Like the preset buffer in get_encode_preset_config, this
+    // raw SDK configuration permits all-zero initialization.
+    let config = EncodeConfig {
+        config: unsafe { std::mem::zeroed() },
+    };
+    let params = *Pin::into_inner(builder.set_encode_config(config).build().unwrap());
+    assert!(params.init_params.encodeConfig.is_null());
+    params.with_raw(|raw| {
+        assert!(!raw.encodeConfig.is_null());
+        assert_eq!((raw.encodeWidth, raw.encodeHeight), (640, 480));
+        assert_eq!((raw.darWidth, raw.darHeight), (4, 3));
+        assert_eq!((raw.frameRateNum, raw.frameRateDen), (30, 1));
+    });
 }
 
 /// Encoder configuration for a encode session
