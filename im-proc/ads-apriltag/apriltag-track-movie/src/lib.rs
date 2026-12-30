@@ -158,13 +158,6 @@ pub fn run_cli(cli: Cli) -> Result<()> {
     td.add_family(apriltag::Family::new_tag_standard_41h12());
     td.add_family(apriltag::Family::new_tag_36h11());
 
-    let raw_td = td.as_mut();
-    // raw_td.debug = 1;
-    raw_td.quad_decimate = 2.0;
-    raw_td.quad_sigma = 0.0;
-    raw_td.refine_edges = true;
-    raw_td.decode_sharpening = 0.25;
-
     let csv_output_fname = cli.output;
 
     println!("Decoding input: {}", cli.input);
@@ -202,8 +195,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             file.write_all(&png_buf)?;
         }
 
-        let im = apriltag::ImageU8Borrowed::view(&decoded_mono8);
-        let detections = td.detect(apriltag::ImageU8::inner(&im));
+        let detections = td.detect(&decoded_mono8);
 
         if wtr.is_none() {
             let create_file = if cli.force {
