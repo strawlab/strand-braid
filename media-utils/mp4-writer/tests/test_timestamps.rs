@@ -10,8 +10,8 @@ use strand_cam_remote_control::{H264Metadata, H264MetadataTimestampSource, Mp4Re
 use strand_dynamic_frame::DynamicFrameOwned;
 
 #[test]
-fn test_h264_precision_timestamps() -> Result<()> {
-    let start: jiff::Timestamp = jiff::Timestamp::new(60 * 60, 0).unwrap();
+fn test_h264_precision_timestamps() -> eyre::Result<()> {
+    let start: jiff::Timestamp = jiff::Timestamp::new(60 * 60, 0)?;
 
     let dt_msec = 5;
 
@@ -32,8 +32,7 @@ fn test_h264_precision_timestamps() -> Result<()> {
             cfg,
             #[cfg(feature = "nv-encode")]
             None,
-        )
-        .unwrap();
+        )?;
 
         const STRIDE: usize = W as usize * 3;
         let image_data = vec![0u8; STRIDE * H as usize];
@@ -45,10 +44,10 @@ fn test_h264_precision_timestamps() -> Result<()> {
         for fno in 0..=1000 {
             let pts = Duration::from_millis(fno * dt_msec);
             let ts = start + pts;
-            ptss.push(pts.try_into().unwrap());
-            my_mp4_writer.write_dynamic(&frame.borrow(), ts).unwrap();
+            ptss.push(pts.try_into()?);
+            my_mp4_writer.write_dynamic(&frame.borrow(), ts)?;
         }
-        my_mp4_writer.finish().unwrap();
+        my_mp4_writer.finish()?;
     }
 
     let size = mp4_buf.len() as u64;
@@ -108,10 +107,10 @@ fn test_h264_precision_timestamps() -> Result<()> {
 /// not available when the duration has to be chosen. The final frame's duration
 /// has no successor to measure against and must be extrapolated.
 #[test]
-fn test_container_cadence_matches_capture_cadence() -> Result<()> {
+fn test_container_cadence_matches_capture_cadence() -> eyre::Result<()> {
     use frame_source::h264_source::Mp4SampleTiming;
 
-    let start: jiff::Timestamp = jiff::Timestamp::new(60 * 60, 0).unwrap();
+    let start: jiff::Timestamp = jiff::Timestamp::new(60 * 60, 0)?;
     const N_FRAMES: i64 = 20;
     const INTERVAL_US: i64 = 40_000; // 25 fps
     /// Two terms, because the two legitimate error sources differ in character:
@@ -144,8 +143,7 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
             cfg,
             #[cfg(feature = "nv-encode")]
             None,
-        )
-        .unwrap();
+        )?;
         let frame = DynamicFrameOwned::from_static(
             machine_vision_formats::owned::OImage::<RGB8>::new(
                 W,
@@ -157,9 +155,9 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
         );
         for fno in 0..N_FRAMES {
             let ts = start + Duration::from_micros(fno * INTERVAL_US);
-            wtr.write_dynamic(&frame.borrow(), ts).unwrap();
+            wtr.write_dynamic(&frame.borrow(), ts)?;
         }
-        wtr.finish().unwrap();
+        wtr.finish()?;
     }
 
     let size = mp4_buf.len() as u64;
@@ -187,7 +185,7 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
     let mut pts = Vec::with_capacity(timing.len());
     for t in timing.iter() {
         pts.push(dts + t.composition_offset);
-        dts += Duration::try_from(t.decode_duration).unwrap();
+        dts += Duration::try_from(t.decode_duration)?;
     }
 
     assert_eq!(
@@ -223,12 +221,11 @@ fn test_container_cadence_matches_capture_cadence() -> Result<()> {
 /// nothing about the original recording.
 /// The time zone name beside it, which is for that offset, is kept too.
 #[test]
-fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
+fn test_h264_metadata_keeps_utc_offset() -> eyre::Result<()> {
     // UTC-03:00 all year. Neither the time zone of a developer's computer nor
     // UTC as on a CI runner, to tell it from that of the computer running the
     // test.
-    let creation_time =
-        strand_datetime_conversion::parse_rfc3339("2026-06-25T12:16:03-03:00").unwrap();
+    let creation_time = strand_datetime_conversion::parse_rfc3339("2026-06-25T12:16:03-03:00")?;
     let first_frame = creation_time.timestamp() + Duration::from_millis(250);
 
     let mut h264_metadata = strand_cam_remote_control::H264Metadata::new("test", creation_time);
@@ -251,8 +248,7 @@ fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
             cfg,
             #[cfg(feature = "nv-encode")]
             None,
-        )
-        .unwrap();
+        )?;
         let frame = DynamicFrameOwned::from_static(
             machine_vision_formats::owned::OImage::<RGB8>::new(
                 W,
@@ -264,9 +260,9 @@ fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
         );
         for fno in 0..3 {
             let ts = first_frame + Duration::from_millis(fno * 40);
-            wtr.write_dynamic(&frame.borrow(), ts).unwrap();
+            wtr.write_dynamic(&frame.borrow(), ts)?;
         }
-        wtr.finish().unwrap();
+        wtr.finish()?;
     }
 
     let open = |timestamp_source| -> Result<_> {
@@ -312,17 +308,16 @@ fn test_h264_metadata_keeps_utc_offset() -> Result<()> {
 }
 
 #[test]
-fn h264_timestamp_source_is_optional_and_round_trips() {
+fn h264_timestamp_source_is_optional_and_round_trips() -> eyre::Result<()> {
     let legacy = serde_json::json!({
         "version": strand_cam_remote_control::H264_METADATA_VERSION,
         "writing_app": "strand-cam",
         "creation_time": "2025-06-30T17:40:11.150002+02:00"
     });
-    let mut metadata: H264Metadata = serde_json::from_value(legacy).unwrap();
+    let mut metadata: H264Metadata = serde_json::from_value(legacy)?;
     assert_eq!(metadata.timestamp_source, None);
     assert!(
-        serde_json::to_value(&metadata)
-            .unwrap()
+        serde_json::to_value(&metadata)?
             .get("timestamp_source")
             .is_none()
     );
@@ -334,11 +329,10 @@ fn h264_timestamp_source_is_optional_and_round_trips() {
         ),
     ] {
         metadata.timestamp_source = Some(source);
-        let value = serde_json::to_value(&metadata).unwrap();
+        let value = serde_json::to_value(&metadata)?;
         assert_eq!(value["timestamp_source"], name);
-        assert_eq!(
-            serde_json::from_value::<H264Metadata>(value).unwrap(),
-            metadata
-        );
+        assert_eq!(serde_json::from_value::<H264Metadata>(value)?, metadata);
     }
+
+    Ok(())
 }

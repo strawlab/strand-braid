@@ -81,29 +81,29 @@ mod tests {
     const ORIG_STR: &str = "2024-02-17T21:14:34.013+01:00";
 
     #[test]
-    fn test_ntp_roundtrip() {
-        let orig: jiff::Timestamp = ORIG_STR.parse().unwrap();
-        let ntp_timestamp = timestamp_to_ntp(orig).unwrap();
+    fn test_ntp_roundtrip() -> eyre::Result<()> {
+        let orig: jiff::Timestamp = ORIG_STR.parse()?;
+        let ntp_timestamp = timestamp_to_ntp(orig)?;
         let display = format!("{ntp_timestamp}");
-        let parsed: jiff::Timestamp = display.parse().unwrap();
+        let parsed: jiff::Timestamp = display.parse()?;
         assert_eq!(orig, parsed);
+        Ok(())
     }
 
     #[test]
-    fn test_ntp_roundtrip_raw() {
-        let orig: jiff::Timestamp = ORIG_STR.parse().unwrap();
-        let ntp_timestamp = timestamp_to_ntp(orig).unwrap();
+    fn test_ntp_roundtrip_raw() -> eyre::Result<()> {
+        let orig: jiff::Timestamp = ORIG_STR.parse()?;
+        let ntp_timestamp = timestamp_to_ntp(orig)?;
         let parsed: jiff::Timestamp = ntp_timestamp.into();
         assert_eq!(orig, parsed);
+        Ok(())
     }
 
     #[test]
-    fn test_ntp_decode() {
-        let orig: jiff::Timestamp = ORIG_STR.parse().unwrap();
-        assert_eq!(
-            timestamp_to_ntp(orig).unwrap(),
-            NtpTimestamp(16824201542114736079)
-        );
+    fn test_ntp_decode() -> eyre::Result<()> {
+        let orig: jiff::Timestamp = ORIG_STR.parse()?;
+        assert_eq!(timestamp_to_ntp(orig)?, NtpTimestamp(16824201542114736079));
+        Ok(())
     }
 
     fn assert_roundtrip_equal(n0: NtpTimestamp) {
@@ -114,10 +114,11 @@ mod tests {
     }
 
     #[test]
-    fn test_now() {
+    fn test_now() -> eyre::Result<()> {
         let dt0 = jiff::Timestamp::now();
-        let n0 = NtpTimestamp::try_from(dt0).unwrap();
+        let n0 = NtpTimestamp::try_from(dt0)?;
         assert_roundtrip_equal(n0);
+        Ok(())
     }
 
     #[test]

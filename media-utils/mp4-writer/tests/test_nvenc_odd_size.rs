@@ -111,7 +111,7 @@ fn other_frames_are_not_refused() {
 /// A frame cropped to an even width and height is converted into a buffer
 /// laid out like the input buffer of the encoder.
 #[test]
-fn cropped_frame_fits_the_encoder_input() {
+fn cropped_frame_fits_the_encoder_input() -> eyre::Result<()> {
     const PITCH: usize = 672;
     let frame = frame(659, 493, PixFmt::Mono8);
     let frame = frame.borrow();
@@ -120,7 +120,7 @@ fn cropped_frame_fits_the_encoder_input() {
     #[expect(deprecated, reason = "the encoder lays out its input buffer as NV12")]
     let mut dest = ImageRefMut::<pixel_format::NV12>::new(658, 492, PITCH, &mut buf).unwrap();
     let cropped = frame.roi(0, 0, 658, 492).unwrap();
-    cropped.into_pixel_format_dest(&mut dest).unwrap();
+    cropped.into_pixel_format_dest(&mut dest)?;
 
     let (rows, _) = buf.as_chunks::<PITCH>();
     for (y, row) in rows.iter().enumerate() {
@@ -131,6 +131,7 @@ fn cropped_frame_fits_the_encoder_input() {
         }
         assert!(row[658..].iter().all(|&b| b == 0xEE), "padding of row {y}");
     }
+    Ok(())
 }
 
 /// Width and height of the video stream, as ffprobe reports them.
@@ -186,7 +187,7 @@ fn odd_sizes_are_cropped_to_even() -> Result<()> {
         let nv_enc = nvenc::NvEnc::new(&libs)?;
         let mut writer = mp4_writer::Mp4Writer::new(fd, config(false), Some(nv_enc))?;
         let frame = frame(width, height, pixfmt);
-        writer.write_dynamic(&frame.borrow(), jiff::Timestamp::new(61, 0).unwrap())?;
+        writer.write_dynamic(&frame.borrow(), jiff::Timestamp::new(61, 0)?)?;
         writer.finish()?;
 
         let saved_width = width as usize / 2 * 2;

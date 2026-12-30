@@ -8,7 +8,7 @@ use strand_cam_remote_control::Mp4RecordingConfig;
 
 #[test]
 fn test_save_then_read_with_ffmpeg() -> Result<()> {
-    let start = jiff::Timestamp::new(61, 0).unwrap();
+    let start = jiff::Timestamp::new(61, 0)?;
 
     let tmpdir = tempfile::tempdir()?;
     let base_path = tmpdir.path().to_path_buf();

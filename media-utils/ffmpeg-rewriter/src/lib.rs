@@ -880,7 +880,7 @@ mod test {
     use test_log::test;
 
     #[test]
-    fn test_ffmpeg_rewriter() -> Result<()> {
+    fn test_ffmpeg_rewriter() -> eyre::Result<()> {
         let tempdir = tempfile::tempdir()?;
         let mp4_fname = tempdir.path().join("out.mp4");
 
@@ -889,14 +889,16 @@ mod test {
         let timestamp_micros: i64 = 1_662_921_288_000_000; // Sun, 11 Sep 2022 18:34:48 UTC
 
         let mut timestamps = vec![
-            jiff::Timestamp::from_microsecond(timestamp_micros).unwrap(),
-            jiff::Timestamp::from_microsecond(timestamp_micros + 1).unwrap(),
-            jiff::Timestamp::from_microsecond(timestamp_micros + 100).unwrap(),
+            jiff::Timestamp::from_microsecond(timestamp_micros)?,
+            jiff::Timestamp::from_microsecond(timestamp_micros + 1)?,
+            jiff::Timestamp::from_microsecond(timestamp_micros + 100)?,
         ];
 
         for delta in 1..10 {
             let micros = delta * 10_000;
-            timestamps.push(jiff::Timestamp::from_microsecond(timestamp_micros + micros).unwrap());
+            timestamps.push(jiff::Timestamp::from_microsecond(
+                timestamp_micros + micros,
+            )?);
         }
 
         tracing::debug!("Encoding {} frames", timestamps.len());
@@ -980,7 +982,7 @@ mod test {
     /// Prior to the fix (composition offset forced to zero, SEI paired by
     /// decode index) this ordering was violated.
     #[test]
-    fn test_bframe_stream_remuxes_in_presentation_order() -> Result<()> {
+    fn test_bframe_stream_remuxes_in_presentation_order() -> eyre::Result<()> {
         use frame_source::h264_source::Mp4SampleTiming;
 
         let tempdir = tempfile::tempdir()?;
@@ -1090,11 +1092,11 @@ mod test {
         let mut presentation = Vec::with_capacity(n_frames);
         for (i, timing) in sample_timing.iter().enumerate() {
             let pts = decode_time
-                + jiff::SignedDuration::try_from(timing.decode_duration).unwrap()
+                + jiff::SignedDuration::try_from(timing.decode_duration)?
                 + timing.composition_offset;
             let sei = sei_times[i].expect("every sample must carry a SEI timestamp");
             presentation.push((pts, sei));
-            decode_time += jiff::SignedDuration::try_from(timing.decode_duration).unwrap();
+            decode_time += jiff::SignedDuration::try_from(timing.decode_duration)?;
         }
 
         // Walk samples in presentation order and assert the SEI capture times

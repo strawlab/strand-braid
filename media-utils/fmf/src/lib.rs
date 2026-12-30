@@ -286,31 +286,32 @@ mod tests {
     }
 
     #[test]
-    fn test_writing() {
+    fn test_writing() -> Result<(), Box<dyn std::error::Error>> {
         let w = 320;
         let h = 240;
         let f = std::io::Cursor::new(Vec::new());
         // create fmf
-        let mut writer = FMFWriter::new(f).unwrap();
+        let mut writer = FMFWriter::new(f)?;
 
         // write some frames
         let f1 = zeros(w, h);
-        let dt = jiff::Timestamp::new(61, 0).unwrap();
+        let dt = jiff::Timestamp::new(61, 0)?;
 
-        writer.write(&f1, dt).unwrap();
+        writer.write(&f1, dt)?;
 
         let f2 = zeros(w, h);
-        writer.write(&f2, dt).unwrap();
+        writer.write(&f2, dt)?;
 
         let f3 = zeros(w, h);
-        writer.write(&f3, dt).unwrap();
+        writer.write(&f3, dt)?;
 
-        let f = writer.close().unwrap();
+        let f = writer.close()?;
 
         // check what was writen
         let buf = f.into_inner();
 
         let expected = [3, 0, 0, 0, 5, 0, 0, 0, 77, 79]; // TODO improve test
         assert_eq!(&buf[0..10], expected);
+        Ok(())
     }
 }

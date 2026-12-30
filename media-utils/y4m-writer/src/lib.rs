@@ -900,13 +900,13 @@ mod odd_size_tests {
     /// Color frames with an odd width or height convert to 4:2:0. (A montage of
     /// five 659 pixel wide cameras is 3345 pixels wide.)
     #[test]
-    fn color_to_yuv420_with_odd_sizes() {
+    fn color_to_yuv420_with_odd_sizes() -> Result<()> {
         for (width, height) in [(32u32, 16u32), (33, 16), (32, 17), (33, 17), (1, 1)] {
             let (w, h) = (width as usize, height as usize);
             // Uniform gray, so that every sample has a known value.
             let buf = vec![128u8; w * h * 3];
             let frame = DynamicFrame::from_buf(width, height, w * 3, buf, PixFmt::RGB8).unwrap();
-            let y4m = encode_y4m_dynamic_frame(&frame, y4m::Colorspace::C420paldv, None).unwrap();
+            let y4m = encode_y4m_dynamic_frame(&frame, y4m::Colorspace::C420paldv, None)?;
 
             assert_eq!((y4m.width(), y4m.height()), (width, height));
             assert_eq!(y4m.y_stride(), w);
@@ -921,12 +921,13 @@ mod odd_size_tests {
                 assert!((127..=129).contains(chroma), "{width}x{height}: {chroma}");
             }
         }
+        Ok(())
     }
 
     /// A buffer may end at the last pixel, without the padding of the last row.
     /// That last row was once left out.
     #[test]
-    fn mono_keeps_the_last_row_of_a_buffer_ending_at_the_last_pixel() {
+    fn mono_keeps_the_last_row_of_a_buffer_ending_at_the_last_pixel() -> Result<()> {
         const W: usize = 31;
         const H: usize = 16;
         const STRIDE: usize = 32;
@@ -938,7 +939,7 @@ mod odd_size_tests {
         let frame = DynamicFrame::from_buf(W as u32, H as u32, STRIDE, buf, PixFmt::Mono8).unwrap();
 
         for colorspace in [y4m::Colorspace::Cmono, y4m::Colorspace::C420paldv] {
-            let y4m = encode_y4m_dynamic_frame(&frame, colorspace, None).unwrap();
+            let y4m = encode_y4m_dynamic_frame(&frame, colorspace, None)?;
             let rows = y4m.y_plane_data().chunks_exact(y4m.y_stride());
             assert_eq!(rows.len(), H);
             for (row_num, row) in rows.enumerate() {
@@ -948,5 +949,6 @@ mod odd_size_tests {
                 );
             }
         }
+        Ok(())
     }
 }

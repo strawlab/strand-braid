@@ -253,7 +253,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_sps_selects_strategy_by_pic_order_cnt_type() {
+    fn parse_sps_selects_strategy_by_pic_order_cnt_type() -> eyre::Result<()> {
         // Real SPS NAL units (EBSP, including the NAL header byte) captured from
         // sample recordings. `pic_order_cnt_type == 0` (explicit poc_lsb, can
         // carry B-frame reordering) vs `== 2` (decode order == display order).
@@ -265,18 +265,19 @@ mod tests {
             0x67, 0x64, 0x44, 0x28, 0xac, 0x4d, 0x00, 0xf0, 0x04, 0x4f, 0xcb, 0x34, 0xb7, 0x00,
             0x00, 0x03, 0x00, 0x01, 0x00, 0x00, 0x03, 0x00, 0x3c, 0x0f, 0x08, 0x84, 0x6a,
         ];
-        let (_, s0) = parse_sps(&RefNal::new(SPS_TYPE0, &[], true)).unwrap();
+        let (_, s0) = parse_sps(&RefNal::new(SPS_TYPE0, &[], true))?;
         std::assert_matches!(
             s0,
             PocStrategy::FromSliceLsb(_),
             "pic_order_cnt_type 0 should read poc_lsb from slices"
         );
-        let (_, s2) = parse_sps(&RefNal::new(SPS_TYPE2, &[], true)).unwrap();
+        let (_, s2) = parse_sps(&RefNal::new(SPS_TYPE2, &[], true))?;
         std::assert_matches!(
             s2,
             PocStrategy::DecodeOrder { .. },
             "pic_order_cnt_type 2 should fall back to decode order"
         );
+        Ok(())
     }
 
     #[test]

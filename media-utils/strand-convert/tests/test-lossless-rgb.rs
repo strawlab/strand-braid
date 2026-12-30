@@ -81,7 +81,7 @@ fn fmf_rgb8_to_lossless_mp4() -> Result<()> {
     let output = dir.path().join("output.mp4");
 
     let frames = frames();
-    let start = jiff::Timestamp::new(1_700_000_000, 0).unwrap();
+    let start = jiff::Timestamp::new(1_700_000_000, 0)?;
     {
         let mut writer = fmf::FMFWriter::new(std::fs::File::create(&input)?)?;
         for (i, frame) in frames.iter().enumerate() {

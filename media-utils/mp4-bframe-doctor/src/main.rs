@@ -982,9 +982,9 @@ mod tests {
     /// in. Afterwards there must be the repaired movie, the backup of the
     /// original, and no temporary file.
     #[test]
-    fn fix_leaves_the_movie_and_its_backup_only() {
-        let dir = tempfile::tempdir().unwrap();
-        let input = Utf8PathBuf::from_path_buf(dir.path().join("movie.mp4")).unwrap();
+    fn fix_leaves_the_movie_and_its_backup_only() -> eyre::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let input = Utf8PathBuf::try_from(dir.path().join("movie.mp4"))?;
 
         // `fix` needs the capture times Strand Camera records, so record a few
         // frames the way it does.
@@ -994,8 +994,8 @@ mod tests {
                 max_framerate: RecordingFrameRate::Unlimited,
                 h264_metadata: None,
             };
-            let fd = std::fs::File::create(&input).unwrap();
-            let mut wtr = mp4_writer::Mp4Writer::new(fd, cfg, None).unwrap();
+            let fd = std::fs::File::create(&input)?;
+            let mut wtr = mp4_writer::Mp4Writer::new(fd, cfg, None)?;
             let frame =
                 strand_dynamic_frame::DynamicFrameOwned::from_static(
                     machine_vision_formats::owned::OImage::<
@@ -1003,19 +1003,18 @@ mod tests {
                     >::new(32, 16, 32, vec![0u8; 32 * 16])
                     .unwrap(),
                 );
-            let start = jiff::Timestamp::new(3600, 0).unwrap();
+            let start = jiff::Timestamp::new(3600, 0)?;
             for fno in 0..5 {
                 let stamp = start + jiff::SignedDuration::from_millis(fno * 40);
-                wtr.write_dynamic(&frame.borrow(), stamp).unwrap();
+                wtr.write_dynamic(&frame.borrow(), stamp)?;
             }
-            wtr.finish().unwrap();
+            wtr.finish()?;
         }
-        let original = std::fs::read(&input).unwrap();
+        let original = std::fs::read(&input)?;
 
-        cmd_fix(&input, true).unwrap();
+        cmd_fix(&input, true)?;
 
-        let mut names: Vec<String> = std::fs::read_dir(dir.path())
-            .unwrap()
+        let mut names: Vec<String> = std::fs::read_dir(dir.path())?
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();
         names.sort();
@@ -1024,8 +1023,9 @@ mod tests {
         assert!(!names.iter().any(|n| n.ends_with(".partial")), "{names:?}");
         // The backup is the original, and the movie in its place is readable.
         let backup = names.iter().find(|n| *n != "movie.mp4").unwrap();
-        assert_eq!(std::fs::read(dir.path().join(backup)).unwrap(), original);
-        assert_eq!(check_file(&input).unwrap().problems(), Vec::<String>::new());
+        assert_eq!(std::fs::read(dir.path().join(backup))?, original);
+        assert_eq!(check_file(&input)?.problems(), Vec::<String>::new());
+        Ok(())
     }
 
     /// Borrows `frame-source`'s committed fixture rather than duplicating a
