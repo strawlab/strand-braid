@@ -65,10 +65,14 @@ impl ImOpsProcessor {
         let mu00 = imops::spatial_moment_00(&thresholded);
         let mu01 = imops::spatial_moment_01(&thresholded);
         let mu10 = imops::spatial_moment_10(&thresholded);
-        let centroid = (mu00 != 0.0).then(|| ImagePoint {
-            x: mu10 / mu00,
-            y: mu01 / mu00,
-        });
+        let centroid = if mu00 == 0.0 {
+            None
+        } else {
+            Some(ImagePoint {
+                x: mu10 / mu00,
+                y: mu01 / mu00,
+            })
+        };
 
         ImOpsDetection {
             metadata,
