@@ -4,7 +4,6 @@
 use crate::ffi::*;
 use crate::load::SharedLibrary;
 use crate::{NvInt, NvencError};
-use std::ptr::addr_of_mut;
 use std::{
     fmt::{Debug, Formatter},
     mem::MaybeUninit,
@@ -174,13 +173,9 @@ impl<'lib> Encoder<'lib> {
         // There seem to be under-documented minimum width requirements.
         // https://forums.developer.nvidia.com/t/minimum-width-in-turing-gpus/155566
         let func = load_func!(self.parent.inner, nvEncInitializeEncoder)?;
-        // We can safely assume the params won't be changed by the API
-        // according to the API documentation
-        let params = init_params.init_params;
-        let params = &params as *const NV_ENC_INITIALIZE_PARAMS;
-        let params = params as *mut NV_ENC_INITIALIZE_PARAMS;
-
-        api_call!(unsafe { func(self.inner.0, params) });
+        // SAFETY: nvEncInitializeEncoder consumes both input structures
+        // synchronously. Neither pointer escapes the call.
+        api_call!(init_params.with_raw(|params| unsafe { func(self.inner.0, params) }));
 
         Ok(())
     }
@@ -609,6 +604,16 @@ pub struct InitParams {
     encode_config: EncodeConfig,
 }
 
+impl InitParams {
+    fn with_raw<T>(&self, call: impl FnOnce(&mut NV_ENC_INITIALIZE_PARAMS) -> T) -> T {
+        // Form the pointer only after the config is in its final location.
+        let mut config = self.encode_config.config;
+        let mut params = self.init_params;
+        params.encodeConfig = &mut config;
+        call(&mut params)
+    }
+}
+
 impl Debug for InitParams {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         let p = &self.init_params;
@@ -650,62 +655,49 @@ fn arr_string(arr: &[u8; 8]) -> String {
 }
 
 pub struct InitParamsBuilder {
-    init_params: std::mem::MaybeUninit<NV_ENC_INITIALIZE_PARAMS>,
+    init_params: NV_ENC_INITIALIZE_PARAMS,
     encode_config: Option<EncodeConfig>,
 }
 
 impl InitParamsBuilder {
     pub fn new(encode: GUID, width: u32, height: u32) -> Self {
-        let mut uninit = std::mem::MaybeUninit::<NV_ENC_INITIALIZE_PARAMS>::zeroed();
-
-        let ptr = uninit.as_mut_ptr();
-
-        unsafe {
-            addr_of_mut!((*ptr).version).write(NV_ENC_INITIALIZE_PARAMS_VER);
-            addr_of_mut!((*ptr).encodeGUID).write(encode);
-            addr_of_mut!((*ptr).encodeWidth).write(width);
-            addr_of_mut!((*ptr).encodeHeight).write(height);
-            addr_of_mut!((*ptr).darWidth).write(width);
-            addr_of_mut!((*ptr).darHeight).write(height);
-            addr_of_mut!((*ptr).enablePTD).write(1);
-            addr_of_mut!((*ptr).maxEncodeWidth).write(width);
-            addr_of_mut!((*ptr).maxEncodeHeight).write(height);
-        }
+        // SAFETY: The binding contains integer fields, raw pointers and
+        // arrays of those types. NVENC requires zeroed reserved fields.
+        let mut params: NV_ENC_INITIALIZE_PARAMS = unsafe { std::mem::zeroed() };
+        params.version = NV_ENC_INITIALIZE_PARAMS_VER;
+        params.encodeGUID = encode;
+        params.encodeWidth = width;
+        params.encodeHeight = height;
+        params.darWidth = width;
+        params.darHeight = height;
+        params.enablePTD = 1;
+        params.maxEncodeWidth = width;
+        params.maxEncodeHeight = height;
         Self {
-            init_params: uninit,
+            init_params: params,
             encode_config: None,
         }
     }
 
     // display aspect ratio width
     pub fn dar_width(mut self, width: u32) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).darWidth).write(width);
-        }
+        self.init_params.darWidth = width;
         self
     }
 
     // display aspect ratio height
     pub fn dar_height(mut self, height: u32) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).darHeight).write(height);
-        }
+        self.init_params.darHeight = height;
         self
     }
 
     pub fn preset_guid(mut self, preset: GUID) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).presetGUID).write(preset);
-        }
+        self.init_params.presetGUID = preset;
         self
     }
 
     pub fn set_encode_config(mut self, config: EncodeConfig) -> Self {
         self.encode_config = Some(config);
-        // We will set the `(*ptr).encodeConfig` when `Self::build` is called.
         self
     }
 
@@ -714,35 +706,40 @@ impl InitParamsBuilder {
     /// Note: "The frame rate has no meaning in NVENC other than deciding rate
     /// control parameters." <https://devtalk.nvidia.com/default/topic/1023473>
     pub fn set_framerate(mut self, num: u32, den: u32) -> Self {
-        let ptr = self.init_params.as_mut_ptr();
-        unsafe {
-            addr_of_mut!((*ptr).frameRateNum).write(num);
-            addr_of_mut!((*ptr).frameRateDen).write(den);
-        }
+        self.init_params.frameRateNum = num;
+        self.init_params.frameRateDen = den;
         self
     }
 
     pub fn build(self) -> Result<Pin<Box<InitParams>>, NvencError> {
-        let encode_config = match self.encode_config {
-            Some(c) => c,
-            None => {
-                return Err(NvencError::EncodeConfigRequired {});
-            }
-        };
-        let params = InitParams {
-            init_params: unsafe { self.init_params.assume_init() },
-            encode_config,
-        };
-        let mut boxed = Box::pin(params);
-
-        let ptr: *mut NV_ENC_CONFIG = &mut boxed.encode_config.config;
-        // we know this is safe because modifying a field doesn't move the whole struct
-        unsafe {
-            let mut_ref: Pin<&mut InitParams> = Pin::as_mut(&mut boxed);
-            Pin::get_unchecked_mut(mut_ref).init_params.encodeConfig = ptr;
-        }
-        Ok(boxed)
+        Ok(Box::pin(InitParams {
+            init_params: self.init_params,
+            encode_config: self
+                .encode_config
+                .ok_or(NvencError::EncodeConfigRequired {})?,
+        }))
     }
+}
+
+#[test]
+fn config_pointer_is_local_to_initialization() {
+    let builder = InitParamsBuilder::new(crate::NV_ENC_CODEC_H264_GUID, 640, 480)
+        .dar_width(4)
+        .dar_height(3)
+        .set_framerate(30, 1);
+    // SAFETY: Like the preset buffer in get_encode_preset_config, this
+    // raw SDK configuration permits all-zero initialization.
+    let config = EncodeConfig {
+        config: unsafe { std::mem::zeroed() },
+    };
+    let params = *Pin::into_inner(builder.set_encode_config(config).build().unwrap());
+    assert!(params.init_params.encodeConfig.is_null());
+    params.with_raw(|raw| {
+        assert!(!raw.encodeConfig.is_null());
+        assert_eq!((raw.encodeWidth, raw.encodeHeight), (640, 480));
+        assert_eq!((raw.darWidth, raw.darHeight), (4, 3));
+        assert_eq!((raw.frameRateNum, raw.frameRateDen), (30, 1));
+    });
 }
 
 /// Encoder configuration for a encode session
