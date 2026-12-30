@@ -1,5 +1,7 @@
 ## unreleased
 
+* Reading a CUDA device name no longer risks freeing a buffer with the wrong
+  size or leaking it when the driver returns an error.
 * **Basler cameras need Pylon 26.11.2 instead of 7.3.** The packages contain a
   shim library built for this version. A shim that you downloaded for an older
   release of Strand Camera does not work any more: use one with `v2` in its
