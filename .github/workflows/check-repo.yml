@@ -136,6 +136,27 @@ jobs:
       - name: Pre-fetch all dependencies (for the offline trunk frontend build)
         run: |
           cargo fetch
+      - name: Check that only FFI packages can opt out of the unsafe code ban
+        shell: python
+        run: |
+          import json
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          def manifest(path):
+              return tomllib.loads(Path(path).read_text(encoding="utf-8"))
+
+          if manifest("Cargo.toml")["workspace"]["lints"]["rust"]["unsafe_code"] != "forbid":
+              raise SystemExit("The workspace must forbid unsafe_code")
+
+          ffi = {"ads-apriltag", "ci2-vimba", "vimba", "dynlink-cuda", "dynlink-nvidia-encode"}
+          metadata = subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version=1"])
+          for package in json.loads(metadata)["packages"]:
+              path = package["manifest_path"]
+              lints = manifest(path).get("lints", {})
+              if package["name"] not in ffi and lints.get("workspace") is not True:
+                  raise SystemExit(f"{path} must inherit workspace lints with [lints] workspace = true")
       - name: Test that `cargo clippy` is happy (warnings are errors)
         run: |
           cargo clippy --workspace --all-targets -- -D warnings
