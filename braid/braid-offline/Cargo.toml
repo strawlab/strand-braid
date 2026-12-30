@@ -38,7 +38,6 @@ flydra-feature-detector-types.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 zip.workspace = true
-approx.workspace = true
 fs_extra.workspace = true
 
 download-verify.workspace = true
