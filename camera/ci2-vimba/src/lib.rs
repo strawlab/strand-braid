@@ -1006,7 +1006,7 @@ fn auto_mode_to_str(value: ci2::AutoMode) -> &'static str {
 }
 
 #[test]
-fn copy_before_requeue() {
+fn copy_before_requeue() -> anyhow::Result<()> {
     use formats::{ImageData, pixel_format::Mono8};
     let mut buffer = [99u8, 1, 2, 3, 4, 88];
     // SAFETY: VmbFrame contains only raw pointers and integer fields.
@@ -1021,7 +1021,7 @@ fn copy_before_requeue() {
         assert!(copy_image(&frame).is_err()); // ambiguous extra bytes
         frame.receiveFlags = vmbc_sys::VmbFrameFlagsType::VmbFrameFlagsImageData.0;
         frame.imageData = frame.buffer.cast::<u8>().wrapping_add(1);
-        let image = copy_image(&frame).unwrap();
+        let image = copy_image(&frame)?;
         frame.imageData = frame.buffer.cast::<u8>().wrapping_add(3);
         assert!(copy_image(&frame).is_err());
         frame.receiveFlags = 0;
@@ -1037,4 +1037,5 @@ fn copy_before_requeue() {
             &[1, 2, 3, 4]
         );
     }
+    Ok(())
 }

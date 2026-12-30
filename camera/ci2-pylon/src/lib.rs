@@ -1106,15 +1106,13 @@ mod tests {
     // color formats and the ffmpeg/y4m recording fallback cannot be used on
     // such cameras.
     #[test]
-    fn test_modern_pixel_format_names_recognized() {
+    fn test_modern_pixel_format_names_recognized() -> anyhow::Result<()> {
+        assert_eq!(convert_to_pixel_format("RGB8")?, formats::PixFmt::RGB8);
         assert_eq!(
-            convert_to_pixel_format("RGB8").unwrap(),
-            formats::PixFmt::RGB8
-        );
-        assert_eq!(
-            convert_to_pixel_format("YCbCr422_8").unwrap(),
+            convert_to_pixel_format("YCbCr422_8")?,
             formats::PixFmt::YUV422
         );
+        Ok(())
     }
 
     fn names(vals: &[&str]) -> Vec<String> {
@@ -1125,30 +1123,32 @@ mod tests {
     // setting RGB8 / YUV422 must resolve to those (not the legacy names that
     // ace2 cameras reject).
     #[test]
-    fn test_choose_pixel_format_name_ace2() {
+    fn test_choose_pixel_format_name_ace2() -> anyhow::Result<()> {
         let offered = names(&["Mono8", "BayerRG8", "RGB8", "YCbCr422_8"]);
         assert_eq!(
-            choose_pixel_format_name(formats::PixFmt::RGB8, &offered).unwrap(),
+            choose_pixel_format_name(formats::PixFmt::RGB8, &offered)?,
             "RGB8"
         );
         assert_eq!(
-            choose_pixel_format_name(formats::PixFmt::YUV422, &offered).unwrap(),
+            choose_pixel_format_name(formats::PixFmt::YUV422, &offered)?,
             "YCbCr422_8"
         );
+        Ok(())
     }
 
     // A legacy camera only offers the legacy names.
     #[test]
-    fn test_choose_pixel_format_name_legacy() {
+    fn test_choose_pixel_format_name_legacy() -> anyhow::Result<()> {
         let offered = names(&["Mono8", "BayerRG8", "RGB8packed", "YUV422packed"]);
         assert_eq!(
-            choose_pixel_format_name(formats::PixFmt::RGB8, &offered).unwrap(),
+            choose_pixel_format_name(formats::PixFmt::RGB8, &offered)?,
             "RGB8packed"
         );
         assert_eq!(
-            choose_pixel_format_name(formats::PixFmt::YUV422, &offered).unwrap(),
+            choose_pixel_format_name(formats::PixFmt::YUV422, &offered)?,
             "YUV422packed"
         );
+        Ok(())
     }
 
     // The Pylon camera emulator (PYLON_CAMEMU, used by the smoke tests) offers
@@ -1156,7 +1156,7 @@ mod tests {
     // reports, and it must resolve to `RGB8`. Regression guard for the
     // convert_pixel_format bug that emitted only lowercase `RGB8packed`.
     #[test]
-    fn test_choose_pixel_format_name_emulator() {
+    fn test_choose_pixel_format_name_emulator() -> anyhow::Result<()> {
         let offered = names(&[
             "Mono8",
             "Mono10",
@@ -1172,13 +1172,14 @@ mod tests {
             "BayerBG8",
         ]);
         assert_eq!(
-            choose_pixel_format_name(formats::PixFmt::RGB8, &offered).unwrap(),
+            choose_pixel_format_name(formats::PixFmt::RGB8, &offered)?,
             "RGB8Packed"
         );
         assert_eq!(
-            convert_to_pixel_format("RGB8Packed").unwrap(),
+            convert_to_pixel_format("RGB8Packed")?,
             formats::PixFmt::RGB8
         );
+        Ok(())
     }
 
     // If the camera offers none of the candidate names, we get an error rather
@@ -1192,7 +1193,7 @@ mod tests {
     // Every candidate name must round-trip back through
     // `convert_to_pixel_format` (guards against the old "RGB8Packed" typo).
     #[test]
-    fn test_pixel_format_roundtrip() {
+    fn test_pixel_format_roundtrip() -> anyhow::Result<()> {
         for pixfmt in [
             formats::PixFmt::Mono8,
             formats::PixFmt::RGB8,
@@ -1202,19 +1203,20 @@ mod tests {
             formats::PixFmt::BayerGB8,
             formats::PixFmt::BayerBG8,
         ] {
-            for name in pixel_format_name_candidates(pixfmt).unwrap() {
+            for name in pixel_format_name_candidates(pixfmt)? {
                 assert_eq!(
-                    convert_to_pixel_format(name).unwrap(),
+                    convert_to_pixel_format(name)?,
                     pixfmt,
                     "round-trip failed for name {name:?}"
                 );
             }
             // The public single-name accessor must also round-trip.
             assert_eq!(
-                convert_to_pixel_format(convert_pixel_format(pixfmt).unwrap()).unwrap(),
+                convert_to_pixel_format(convert_pixel_format(pixfmt)?)?,
                 pixfmt
             );
         }
+        Ok(())
     }
 }
 
@@ -1230,8 +1232,8 @@ mod shim_discovery_tests {
     }
 
     #[test]
-    fn finds_only_shims_of_the_right_abi_version() {
-        let dir = tempfile::tempdir().unwrap();
+    fn finds_only_shims_of_the_right_abi_version() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
         // Shims of other ABI versions, a wrong suffix and a wrong stem.
         for name in [
             format!("{DLL_PREFIX}pylon-cabi{DLL_SUFFIX}"),
@@ -1249,5 +1251,6 @@ mod shim_discovery_tests {
             &format!("{DLL_PREFIX}pylon-cabi-v2-os-arch-pylon_1.2.3{DLL_SUFFIX}"),
         );
         assert_eq!(find_shim_in_dir(dir.path()), Some(shim));
+        Ok(())
     }
 }

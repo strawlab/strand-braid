@@ -83,7 +83,7 @@ fn sim_camera_frames_are_detected_at_projected_location() -> eyre::Result<()> {
         BackgroundUpdateMode::Synchronous,
     )?;
 
-    let base: jiff::Timestamp = jiff::Timestamp::new(1_700_000_000, 0).unwrap();
+    let base: jiff::Timestamp = jiff::Timestamp::new(1_700_000_000, 0)?;
     let n_insect_frames = 30usize;
     let mut detected_frames = 0usize;
     let mut checked_frames = 0usize;

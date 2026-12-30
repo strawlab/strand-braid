@@ -15,25 +15,25 @@ fn unpack_zip_into<R: Read + Seek>(
     mut archive: ZipArchive<R>,
     mcsc_dir_name: &Utf8Path,
 ) -> Result<()> {
-    std::fs::create_dir_all(mcsc_dir_name).unwrap();
+    std::fs::create_dir_all(mcsc_dir_name)?;
     for i in 0..archive.len() {
-        let mut file = archive.by_index(i).unwrap();
+        let mut file = archive.by_index(i)?;
         let outpath = match file.enclosed_name() {
-            Some(path) => Utf8PathBuf::from_path_buf(path.to_owned()).unwrap(),
+            Some(path) => Utf8PathBuf::try_from(path.to_owned())?,
             None => continue,
         };
         let outpath = mcsc_dir_name.join(outpath);
 
         if file.name()?.ends_with('/') {
-            std::fs::create_dir_all(&outpath).unwrap();
+            std::fs::create_dir_all(&outpath)?;
         } else {
             if let Some(p) = outpath.parent()
                 && !p.exists()
             {
-                std::fs::create_dir_all(p).unwrap();
+                std::fs::create_dir_all(p)?;
             }
-            let mut outfile = std::fs::File::create(&outpath).unwrap();
-            std::io::copy(&mut file, &mut outfile).unwrap();
+            let mut outfile = std::fs::File::create(&outpath)?;
+            std::io::copy(&mut file, &mut outfile)?;
         }
     }
     Ok(())
@@ -46,12 +46,10 @@ fn test_checkerboard() -> Result<()> {
         format!("{}/{}", URL_BASE, FNAME).as_str(),
         &local_fname,
         &download_verify::Hash::Sha256(SHA256SUM.into()),
-    )
-    .unwrap();
+    )?;
 
     let data_root = tempfile::tempdir()?;
-    let data_root_dir_name =
-        Utf8PathBuf::from_path_buf(std::path::PathBuf::from(data_root.path())).unwrap();
+    let data_root_dir_name = Utf8PathBuf::try_from(std::path::PathBuf::from(data_root.path()))?;
 
     let rdr = std::fs::File::open(&local_fname)?;
     let cal_data_archive = ZipArchive::new(rdr)?;

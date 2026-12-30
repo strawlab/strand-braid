@@ -83,7 +83,7 @@ impl PseudoCameraCalibrationData {
 }
 
 #[test]
-fn test_pseudo_cal() {
+fn test_pseudo_cal() -> Result<(), braid_mvg::MvgError> {
     use braid_mvg::{DistortedPixel, PointWorldFrame};
     use na::geometry::{Point2, Point3};
 
@@ -98,7 +98,7 @@ fn test_pseudo_cal() {
             radius: 100,
         },
     };
-    let cam = pc.to_cam().expect("pc.to_cam()");
+    let cam = pc.to_cam()?;
 
     let m: f64 = pc.physical_diameter_meters as f64 * 0.5;
     let pt_x = PointWorldFrame {
@@ -125,4 +125,5 @@ fn test_pseudo_cal() {
     };
     approx::assert_relative_eq!(actual_x.coords, expected_x.coords, max_relative = 1e-5);
     approx::assert_relative_eq!(actual_y.coords, expected_y.coords, max_relative = 1e-5);
+    Ok(())
 }

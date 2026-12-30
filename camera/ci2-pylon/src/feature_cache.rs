@@ -219,27 +219,28 @@ mod pfs_tests {
 
     /// Pylon 7 sets the selector and then the value.
     #[test]
-    fn pylon_7_format() {
+    fn pylon_7_format() -> anyhow::Result<()> {
         let pfs = "# {05D8C294}\n# GenApi persistence file (version 3.1.0)\nWidth\t640\n\
             ImageFilename\t\nTriggerSelector\tFrameStart\nTriggerMode\tOff";
-        let mut cache = PfsCache::new_from_string(pfs.into()).unwrap();
+        let mut cache = PfsCache::new_from_string(pfs.into())?;
         assert_eq!(cache.to_header_string(), pfs);
         cache.update("TriggerMode", "On".into());
         assert_eq!(
             cache.to_header_string(),
             pfs.replace("TriggerMode\tOff", "TriggerMode\tOn")
         );
+        Ok(())
     }
 
     /// Pylon 26 has the selectors in the line with the value.
     #[test]
-    fn pylon_26_format() {
+    fn pylon_26_format() -> anyhow::Result<()> {
         let pfs = "# {05D8C294}\n# GenApi persistence file (version 3.5.0)\nWidth\t640\n\
             TriggerMode\t{TriggerSelector=FrameBurstStart}\tOff\n\
             TriggerMode\t{TriggerSelector=FrameStart}\tOff\n\
             TriggerSelector\tFrameStart\n\
             Value\t{ASelector=A}\t{BSelector=B}\t1.0";
-        let mut cache = PfsCache::new_from_string(pfs.into()).unwrap();
+        let mut cache = PfsCache::new_from_string(pfs.into())?;
         assert_eq!(cache.to_header_string(), pfs);
 
         // Only the value for what is selected changes.
@@ -258,6 +259,7 @@ mod pfs_tests {
                 "TriggerSelector\tFrameBurstStart"
             )
         );
+        Ok(())
     }
 
     #[test]

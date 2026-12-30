@@ -48,21 +48,21 @@ fn device_timestamp(frame: &ci2::DynamicFrameWithInfo) -> u64 {
 }
 
 #[test]
-fn hardware_timestamp_is_true_cadence_while_host_clock_is_bunched() {
+fn hardware_timestamp_is_true_cadence_while_host_clock_is_bunched() -> eyre::Result<()> {
     let dir = std::env::temp_dir();
     let path = dir.join(format!("ci2-sim-m5-{}.toml", std::process::id()));
-    std::fs::write(&path, SIM_TOML).unwrap();
+    std::fs::write(&path, SIM_TOML)?;
 
-    let module = ci2_sim::new_module(&path).unwrap();
+    let module = ci2_sim::new_module(&path)?;
     let mut module_ref: &ci2_sim::WrappedModule = &module;
-    let mut cam = module_ref.camera("simcam0").unwrap();
-    cam.acquisition_start().unwrap();
+    let mut cam = module_ref.camera("simcam0")?;
+    cam.acquisition_start()?;
 
     // Grab two frames 60 apart and measure both clocks.
-    let f0 = cam.next_frame().unwrap();
-    let mut last = cam.next_frame().unwrap();
+    let f0 = cam.next_frame()?;
+    let mut last = cam.next_frame()?;
     for _ in 0..59 {
-        last = cam.next_frame().unwrap();
+        last = cam.next_frame()?;
     }
 
     let d_frames = (last.host_timing.fno - f0.host_timing.fno) as f64;
@@ -88,4 +88,5 @@ fn hardware_timestamp_is_true_cadence_while_host_clock_is_bunched() {
     );
 
     let _ = std::fs::remove_file(&path);
+    Ok(())
 }

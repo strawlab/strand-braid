@@ -492,7 +492,7 @@ mod tests {
     /// browser UI, where the shape is a YAML tag. A user may have kept such
     /// text, and a program may send it as `CamArgSetLedProgramConfig`.
     #[test]
-    fn reads_led_program_config_written_by_1_0_0_rc_6() {
+    fn reads_led_program_config_written_by_1_0_0_rc_6() -> Result<(), Box<dyn std::error::Error>> {
         let circle = "\
 led_trigger_mode: Off
 led_on_shape_pixels: !Circle
@@ -514,7 +514,7 @@ led_hysteresis_pixels: 3.0
             led_second_stage_radius: 50,
             led_hysteresis_pixels: 3.0,
         };
-        let cfg: LedProgramConfig = strand_yaml::from_str(circle).unwrap();
+        let cfg: LedProgramConfig = strand_yaml::from_str(circle)?;
         assert_eq!(cfg, expected);
 
         let circles = "\
@@ -530,7 +530,7 @@ led_channel_num: 1
 led_second_stage_radius: 50
 led_hysteresis_pixels: 3.0
 ";
-        let cfg: LedProgramConfig = strand_yaml::from_str(circles).unwrap();
+        let cfg: LedProgramConfig = strand_yaml::from_str(circles)?;
         assert_eq!(
             cfg.led_on_shape_pixels,
             Shape::MultipleCircles(vec![
@@ -561,7 +561,7 @@ led_channel_num: 2
 led_second_stage_radius: 50
 led_hysteresis_pixels: 3.0
 ";
-        let cfg: LedProgramConfig = strand_yaml::from_str(polygon).unwrap();
+        let cfg: LedProgramConfig = strand_yaml::from_str(polygon)?;
         assert_eq!(cfg.led_trigger_mode, LEDTriggerMode::PositionTriggered);
         assert_eq!(cfg.led_channel_num, 2);
         assert_eq!(
@@ -575,15 +575,17 @@ led_hysteresis_pixels: 3.0
             "led_on_shape_pixels: !Circle\n  center_x: 100\n  center_y: -200\n  radius: 50\n",
             "led_on_shape_pixels: Everything\n",
         );
-        let cfg: LedProgramConfig = strand_yaml::from_str(&everything).unwrap();
+        let cfg: LedProgramConfig = strand_yaml::from_str(&everything)?;
         assert_eq!(cfg.led_on_shape_pixels, Shape::Everything);
+        Ok(())
     }
 
     /// The shape is written as a map now, and read back.
     #[test]
-    fn led_program_config_is_written_with_the_shape_as_a_map() {
+    fn led_program_config_is_written_with_the_shape_as_a_map()
+    -> Result<(), Box<dyn std::error::Error>> {
         let cfg = LedProgramConfig::default();
-        let text = strand_yaml::to_string(&cfg).unwrap();
+        let text = strand_yaml::to_string(&cfg)?;
         assert_eq!(
             text,
             "\
@@ -598,7 +600,8 @@ led_second_stage_radius: 50
 led_hysteresis_pixels: 3.0
 "
         );
-        let read: LedProgramConfig = strand_yaml::from_str(&text).unwrap();
+        let read: LedProgramConfig = strand_yaml::from_str(&text)?;
         assert_eq!(read, cfg);
+        Ok(())
     }
 }
