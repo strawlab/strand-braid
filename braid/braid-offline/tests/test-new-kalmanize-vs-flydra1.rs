@@ -158,20 +158,21 @@ where
     Ok(())
 }
 
-fn run_command(arg: &str) -> std::process::Output {
-    if cfg!(target_os = "windows") {
-        Command::new("cmd")
-            .arg("/C")
-            .arg(arg)
-            .output()
-            .expect("failed to execute process")
-    } else {
-        Command::new("sh")
-            .arg("-c")
-            .arg(arg)
-            .output()
-            .expect("failed to execute process")
-    }
+fn run_python(script: &str, input: &Path) -> eyre::Result<()> {
+    let output = Command::new("python")
+        .arg(script)
+        .arg(input)
+        .output()
+        .wrap_err_with(|| format!("running {script} on {}", input.display()))?;
+    eyre::ensure!(
+        output.status.success(),
+        "{script} failed for {} ({})\nstdout: {}\nstderr: {}",
+        input.display(),
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
 }
 
 /// Convert `src` to `dest`. This will delete `src`.
@@ -180,8 +181,8 @@ where
     P: AsRef<Path>,
     Q: AsRef<Path>,
 {
-    let mut out_loc = PathBuf::from(src.as_ref());
-    out_loc.set_extension("h5");
+    // The converter appends ".h5" to the full input directory name.
+    let out_loc = src.as_ref().with_added_extension("h5");
 
     if out_loc.exists() {
         println!("deleting pre-existing destination {}", out_loc.display());
@@ -198,11 +199,13 @@ where
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/user-docs/scripts/convert_braidz_to_flydra_h5.py"
     );
-    let arg = format!("python {} {}", script, src.as_ref().display());
+    run_python(script, src.as_ref())?;
 
-    // This will run the command, which will delete `src`.
-    let output = run_command(&arg);
-
+    eyre::ensure!(
+        out_loc.is_file(),
+        "missing HDF5 output {}",
+        out_loc.display()
+    );
     if out_loc != dest.as_ref() {
         if dest.as_ref().exists() {
             println!(
@@ -218,14 +221,7 @@ where
             dest.as_ref().display()
         );
 
-        assert!(out_loc.is_dir());
         move_path(&out_loc, dest)?;
-    }
-
-    if !output.status.success() {
-        println!("{}", String::from_utf8_lossy(&output.stdout));
-        eprintln!("{}", String::from_utf8_lossy(&output.stderr));
-        return Err(eyre::eyre!("python script failed"));
     }
 
     if src.as_ref().exists() {
@@ -291,11 +287,14 @@ where
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/user-docs/scripts/export_h5_to_csv.py"
     );
-    let arg = format!("python {} {}", script, src.as_ref().display());
-    // python script puts results in out_loc
-    let output = run_command(&arg);
+    run_python(script, src.as_ref())?;
 
     if out_loc.exists() {
+        eyre::ensure!(
+            out_loc.is_dir(),
+            "expected a directory at {}",
+            out_loc.display()
+        );
         if dest.as_ref().exists() {
             println!(
                 "deleting pre-existing destination {}",
@@ -310,14 +309,7 @@ where
             dest.as_ref().display()
         );
 
-        assert!(out_loc.is_dir());
         move_path(&out_loc, &dest)?;
-    }
-
-    if !output.status.success() {
-        println!("{}", String::from_utf8_lossy(&output.stdout));
-        eprintln!("{}", String::from_utf8_lossy(&output.stderr));
-        return Err(eyre::eyre!("python script failed"));
     }
 
     // Add metadata file

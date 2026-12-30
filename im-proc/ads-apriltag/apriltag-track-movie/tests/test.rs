@@ -36,11 +36,10 @@ fn test_detect_tags() -> eyre::Result<()> {
 
     // The detections are written under a temporary name beside the output,
     // which must be gone once they are in place.
-    let partial_files: Vec<_> = std::fs::read_dir("scratch")?
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| name.ends_with(".partial"))
-        .collect();
-    assert!(partial_files.is_empty(), "{partial_files:?}");
+    for entry in std::fs::read_dir("scratch")? {
+        let name = entry?.file_name();
+        assert!(!name.as_encoded_bytes().ends_with(b".partial"), "{name:?}");
+    }
 
     // Without `--force` an existing output is refused, and left as it was.
     let detections = std::fs::read(&out_fname)?;

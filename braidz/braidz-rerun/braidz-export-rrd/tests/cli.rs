@@ -4,13 +4,12 @@
 use std::{path::Path, process::Command};
 
 /// The names in `dir`, sorted.
-fn names_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
+fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+    let mut names = std::fs::read_dir(dir)?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
-    names
+    Ok(names)
 }
 
 /// The recording is written under a temporary name beside its output and
@@ -36,7 +35,7 @@ fn recording_appears_at_its_output() -> eyre::Result<()> {
         .arg(&output)
         .status()?;
     assert!(status.success());
-    assert_eq!(names_in(dir.path()), ["tracking.rrd"]);
+    assert_eq!(names_in(dir.path())?, ["tracking.rrd"]);
     // An RRD file starts with this marker. A file which was moved into place
     // before Rerun wrote to it would be empty.
     assert!(std::fs::read(&output)?.starts_with(b"RRF2"));
@@ -56,6 +55,6 @@ fn failed_recording_leaves_nothing() -> eyre::Result<()> {
         .arg(dir.path().join("tracking.rrd"))
         .status()?;
     assert!(!status.success());
-    assert_eq!(names_in(dir.path()), ["input.braidz"]);
+    assert_eq!(names_in(dir.path())?, ["input.braidz"]);
     Ok(())
 }
