@@ -24,13 +24,6 @@ fn read_apriltags<P: AsRef<std::path::Path>>(
     let tf = apriltag::Family::new_tag_36h11();
     td.add_family(tf);
 
-    let raw_td = td.as_mut();
-    // raw_td.debug = 1;
-    raw_td.quad_decimate = 2.0;
-    raw_td.quad_sigma = 0.0;
-    raw_td.refine_edges = true;
-    raw_td.decode_sharpening = 0.25;
-
     let jpeg_buf =
         std::fs::read(&fname).with_context(|| format!("reading {}", fname.as_ref().display()))?;
     let image = image::load_from_memory_with_format(&jpeg_buf, image::ImageFormat::Jpeg)
@@ -39,15 +32,14 @@ fn read_apriltags<P: AsRef<std::path::Path>>(
     let rgb = convert_image::image_to_rgb8(image)?;
 
     let mono8 = convert_image::convert_ref::<_, Mono8>(&rgb)?;
-    let mut flipped_mono8;
     let mut best_res: Option<Vec<AprilTagCoords2D>> = None;
     for vertical_flip in [false, true] {
-        let im = if vertical_flip {
+        let detections = if vertical_flip {
             use machine_vision_formats::{
                 ImageData, Stride,
                 iter::{HasRowChunksExact, HasRowChunksExactMut},
             };
-            flipped_mono8 = machine_vision_formats::owned::OImage::<Mono8>::zeros(
+            let mut flipped_mono8 = machine_vision_formats::owned::OImage::<Mono8>::zeros(
                 mono8.width(),
                 mono8.height(),
                 mono8.stride(),
@@ -60,12 +52,10 @@ fn read_apriltags<P: AsRef<std::path::Path>>(
             {
                 dest_row.copy_from_slice(src_row);
             }
-            apriltag::ImageU8Borrowed::view(&flipped_mono8)
+            td.detect(&flipped_mono8)
         } else {
-            apriltag::ImageU8Borrowed::view(&mono8)
+            td.detect(&mono8)
         };
-
-        let detections = td.detect(apriltag::ImageU8::inner(&im));
 
         tracing::info!(
             "In image file {}, got {} detection(s) with vertical_flip {}.",

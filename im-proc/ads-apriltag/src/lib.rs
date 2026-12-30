@@ -3,7 +3,7 @@
 
 use std::os::raw::c_char;
 
-use machine_vision_formats::pixel_format::Mono8;
+use machine_vision_formats::{ImageStride, pixel_format::Mono8};
 
 /// Associates array pointer destroy function to a Zarray.
 pub trait ArrayDealloc {
@@ -73,131 +73,19 @@ impl<T: ArrayDealloc> Drop for Zarray<'_, T> {
     }
 }
 
-pub trait ImageU8 {
-    fn inner(&self) -> &apriltag_sys::image_u8;
-
-    fn inner_mut(&mut self) -> &mut apriltag_sys::image_u8;
-
-    fn data(&self) -> &[u8];
-    fn data_mut(&mut self) -> &mut [u8];
-
-    fn width(&self) -> i32 {
-        self.inner().width
+// ImageStride is a safe trait, so validate the reported layout against the
+// actual slice before passing it to C. AprilTag uses signed int offsets.
+fn checked_layout(width: u32, height: u32, stride: usize, len: usize) -> Option<(i32, i32, i32)> {
+    // Quad thresholding needs a complete 4x4 tile after 2x decimation
+    // and stores coordinates in 15 bits.
+    if !(7..=65534).contains(&width) || !(7..=65534).contains(&height) {
+        return None;
     }
-
-    fn height(&self) -> i32 {
-        self.inner().height
-    }
-
-    fn stride(&self) -> i32 {
-        self.inner().stride
-    }
-}
-
-pub struct ImageU8Owned {
-    inner: apriltag_sys::image_u8,
-    data: Vec<u8>,
-}
-
-impl ImageU8Owned {
-    pub fn new(width: i32, height: i32, stride: i32, mut data: Vec<u8>) -> Option<Self> {
-        let min_size = (height as usize - 1) * stride as usize + width as usize;
-        if data.len() >= min_size {
-            let inner = apriltag_sys::image_u8 {
-                width,
-                height,
-                stride,
-                buf: data.as_mut_ptr(),
-            };
-
-            Some(Self { inner, data })
-        } else {
-            None
-        }
-    }
-}
-
-impl From<ImageU8Owned> for Vec<u8> {
-    fn from(val: ImageU8Owned) -> Self {
-        val.data
-    }
-}
-
-impl ImageU8 for ImageU8Owned {
-    fn inner(&self) -> &apriltag_sys::image_u8 {
-        &self.inner
-    }
-
-    fn inner_mut(&mut self) -> &mut apriltag_sys::image_u8 {
-        &mut self.inner
-    }
-
-    fn data(&self) -> &[u8] {
-        &self.data
-    }
-
-    fn data_mut(&mut self) -> &mut [u8] {
-        &mut self.data
-    }
-}
-
-pub struct ImageU8Borrowed<'a> {
-    inner: apriltag_sys::image_u8,
-    data_lifetime: std::marker::PhantomData<&'a [u8]>,
-}
-
-impl<'a> ImageU8Borrowed<'a> {
-    pub fn new(width: i32, height: i32, stride: i32, data: &'a [u8]) -> Option<Self> {
-        let min_size = (height as usize - 1) * stride as usize + width as usize;
-        if data.len() >= min_size {
-            let inner = apriltag_sys::image_u8 {
-                width,
-                height,
-                stride,
-                buf: data.as_ptr() as *mut u8,
-            };
-
-            Some(Self {
-                inner,
-                data_lifetime: std::marker::PhantomData,
-            })
-        } else {
-            None
-        }
-    }
-    pub fn view(im: &dyn machine_vision_formats::AsImageStride<Mono8>) -> Self {
-        let inner = apriltag_sys::image_u8 {
-            width: im.width().try_into().unwrap(),
-            height: im.height().try_into().unwrap(),
-            stride: im.stride().try_into().unwrap(),
-            buf: im.buffer_ref().data.as_ptr() as *mut u8,
-        };
-
-        Self {
-            inner,
-            data_lifetime: std::marker::PhantomData,
-        }
-    }
-}
-
-impl<'a> ImageU8 for ImageU8Borrowed<'a> {
-    fn inner(&self) -> &apriltag_sys::image_u8 {
-        &self.inner
-    }
-
-    fn inner_mut(&mut self) -> &mut apriltag_sys::image_u8 {
-        &mut self.inner
-    }
-
-    fn data(&self) -> &[u8] {
-        let len = self.inner.height as usize * self.inner.stride as usize;
-        unsafe { std::slice::from_raw_parts(self.inner.buf, len) }
-    }
-
-    fn data_mut(&mut self) -> &mut [u8] {
-        let len = self.inner.height as usize * self.inner.stride as usize;
-        unsafe { std::slice::from_raw_parts_mut(self.inner.buf, len) }
-    }
+    let (width, height) = (width as i32, height as i32);
+    let stride = i32::try_from(stride).ok()?;
+    // The final row need not have padding.
+    let required = (height - 1).checked_mul(stride)?.checked_add(width)?;
+    (stride >= width && len >= required as usize).then_some((width, height, stride))
 }
 
 /// The main type for detecting tags
@@ -220,6 +108,16 @@ impl Detector {
     pub fn new() -> Self {
         let td: *mut apriltag_sys::apriltag_detector =
             unsafe { apriltag_sys::apriltag_detector_create() };
+        assert!(!td.is_null(), "AprilTag detector allocation failed");
+        // Keep preprocessing on a separate decimated image. The C detector
+        // can otherwise blur the caller's pixels in place.
+        unsafe {
+            (*td).quad_decimate = 2.0;
+            (*td).quad_sigma = 0.0;
+            (*td).refine_edges = true;
+            (*td).decode_sharpening = 0.25;
+            (*td).debug = false;
+        }
         Self {
             td,
             families: vec![],
@@ -263,24 +161,47 @@ impl Detector {
         self.families.clear()
     }
 
-    /// Detect points. The returned detections reference families owned by this detector.
+    /// Detect tags in a borrowed Mono8 image, including an owned
+    /// `OImage<Mono8>` or a view. Only the detector is borrowed by the result.
+    ///
+    /// # Panics
+    ///
+    /// Panics if either dimension is outside 7..=65534 pixels, the stride
+    /// or buffer is too short, or pixel offsets do not fit in a C int.
     ///
     /// # Lifetimes
     ///
     /// ```compile_fail
-    /// use ads_apriltag::{Detector, ImageU8, ImageU8Owned};
-    /// fn clear(td: &mut Detector, im: &ImageU8Owned) {
-    ///     let detections = td.detect(im.inner());
+    /// use ads_apriltag::Detector;
+    /// use machine_vision_formats::{owned::OImage, pixel_format::Mono8};
+    /// fn clear(td: &mut Detector, im: &OImage<Mono8>) {
+    ///     let detections = td.detect(im);
     ///     td.clear_families();
     ///     drop(detections);
     /// }
     /// ```
-    pub fn detect(&mut self, im: &apriltag_sys::image_u8) -> Zarray<'_, Detection> {
-        let detections: *mut apriltag_sys::zarray_t = unsafe {
-            let im_orig = im as *const apriltag_sys::image_u8;
-            apriltag_sys::apriltag_detector_detect(self.td, im_orig as *mut _)
+    pub fn detect(&mut self, im: &dyn ImageStride<Mono8>) -> Zarray<'_, Detection> {
+        let pixels = im.buffer_ref().data;
+        let (width, height, stride) = (im.width(), im.height(), im.stride());
+        let len = pixels.len();
+        let (width, height, stride) =
+            checked_layout(width, height, stride, len).unwrap_or_else(|| {
+                panic!(
+                    "invalid AprilTag Mono8 layout: {width}x{height}, stride {stride}, {len} bytes"
+                )
+            });
+        let mut raw = apriltag_sys::image_u8 {
+            width,
+            height,
+            stride,
+            buf: pixels.as_ptr().cast_mut(),
         };
-        let result: Zarray<'_, Detection> = unsafe { Zarray::from_raw(detections) };
+        // SAFETY: With the settings fixed in new(), C only reads the original
+        // pixels, within the checked rows, and finishes all workers before
+        // returning. The result owns the array and borrows the detector's families.
+        let result = unsafe {
+            Zarray::<Detection>::from_raw(apriltag_sys::apriltag_detector_detect(self.td, &mut raw))
+        };
 
         for det in result.as_slice() {
             debug_assert_eq!(det.center()[0], det.h()[2]);
@@ -296,12 +217,6 @@ impl Drop for Detector {
             unsafe { apriltag_sys::apriltag_detector_destroy(self.td) };
             self.td = std::ptr::null::<apriltag_sys::apriltag_detector>() as *mut _;
         }
-    }
-}
-
-impl std::convert::AsMut<apriltag_sys::apriltag_detector> for Detector {
-    fn as_mut(&mut self) -> &mut apriltag_sys::apriltag_detector {
-        unsafe { &mut *self.td }
     }
 }
 
@@ -515,6 +430,17 @@ impl ArrayDealloc for Detection {
 #[cfg(test)]
 mod test {
     use crate::*;
+
+    #[test]
+    fn image_layout() {
+        assert_eq!(checked_layout(7, 7, 8, 55), Some((7, 7, 8)));
+        assert_eq!(checked_layout(7, 7, 8, 54), None);
+        assert_eq!(checked_layout(7, 7, 6, 55), None);
+        assert_eq!(checked_layout(6, 7, 8, 55), None);
+        assert_eq!(checked_layout(7, 65535, 8, usize::MAX), None);
+        assert_eq!(checked_layout(7, 7, i32::MAX as usize, usize::MAX), None);
+        assert_eq!(checked_layout(7, 7, usize::MAX, usize::MAX), None);
+    }
 
     #[test]
     fn family_types() {

@@ -31,8 +31,6 @@ use flydra_feature_detector_types::ImPtDetectCfg;
 use fmf::FMFWriter;
 use machine_vision_formats::{owned::OImage, pixel_format::Mono8};
 use strand_cam_bui_types::RecordingPath;
-#[cfg(feature = "fiducial")]
-use strand_dynamic_frame::DynamicFrame;
 use strand_dynamic_frame::match_all_dynamic_fmts;
 use strand_http_video_streaming::AnnotatedFrame;
 
@@ -1081,9 +1079,9 @@ pub(crate) async fn frame_process_task<'a>(
                                 april_td.add_family(april_tf);
                             }
 
-                            let mut im = frame2april(&frame.image.borrow())?;
-
-                            let detections = april_td.detect(im.inner_mut());
+                            let image = frame.image.borrow();
+                            let mono8 = image.into_pixel_format::<Mono8>()?;
+                            let detections = april_td.detect(&mono8);
 
                             if let Some(ref mut wtr) = apriltag_writer {
                                 wtr.save(
@@ -1728,18 +1726,6 @@ fn det2display(det: &apriltag::Detection) -> strand_http_video_streaming_types::
         theta: None,
         area: None,
     }
-}
-
-#[cfg(feature = "fiducial")]
-fn frame2april(frame: &DynamicFrame) -> Result<Box<dyn apriltag::ImageU8>> {
-    use machine_vision_formats::{ImageData, Stride};
-    let mono8 = frame.into_pixel_format::<machine_vision_formats::pixel_format::Mono8>()?;
-    let w = mono8.width().try_into().unwrap();
-    let h = mono8.height().try_into().unwrap();
-    let stride = mono8.stride().try_into().unwrap();
-    let buf = mono8.buffer();
-    let im = apriltag::ImageU8Owned::new(w, h, stride, buf.data).unwrap();
-    Ok(Box::new(im))
 }
 
 // The center pixel of the detection is (h02,h12)
