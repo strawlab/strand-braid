@@ -1096,7 +1096,7 @@ pub(crate) struct HypothesisTestResult {
 }
 
 #[test]
-fn test_csv_nan() {
+fn test_csv_nan() -> eyre::Result<()> {
     // test https://github.com/BurntSushi/rust-csv/issues/153
 
     let save_row_data = Data2dDistortedRowF32 {
@@ -1121,16 +1121,16 @@ fn test_csv_nan() {
 
     {
         let mut wtr = csv::Writer::from_writer(&mut csv_buf);
-        wtr.serialize(&save_row_data).unwrap();
+        wtr.serialize(&save_row_data)?;
     }
 
-    println!("{}", std::str::from_utf8(&csv_buf).unwrap());
+    println!("{}", std::str::from_utf8(&csv_buf)?);
 
     {
         let rdr = csv::Reader::from_reader(csv_buf.as_slice());
         let mut count = 0;
         for row in rdr.into_deserialize() {
-            let row: braid_types::Data2dDistortedRow = row.unwrap();
+            let row: braid_types::Data2dDistortedRow = row?;
             count += 1;
             assert!(row.x.is_nan());
             assert!(row.y.is_nan());
@@ -1139,4 +1139,5 @@ fn test_csv_nan() {
         }
         assert_eq!(count, 1);
     }
+    Ok(())
 }

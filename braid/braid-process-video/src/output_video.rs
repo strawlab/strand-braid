@@ -511,12 +511,13 @@ mod tests {
     use braid_types::RawCamName;
 
     #[test]
-    fn caption_escapes_svg_content() {
+    fn caption_escapes_svg_content() -> eyre::Result<()> {
         let mut writer = tagger::new(String::new());
-        draw_caption(&mut writer, "20 fps & <40 Hz>", 1600, 502).unwrap();
+        draw_caption(&mut writer, "20 fps & <40 Hz>", 1600, 502)?;
         let svg = writer.into_writer();
         assert!(svg.contains("20 fps &amp; &lt;40 Hz&gt;"));
         assert!(svg.contains("text-anchor=\"middle\""));
+        Ok(())
     }
 
     #[test]

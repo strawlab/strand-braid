@@ -255,10 +255,10 @@ where
         saving_time: None,
         ptp_utc_offset_secs: None,
     };
-    let metadata_buf = strand_yaml::to_string(&metadata).unwrap();
+    let metadata_buf = strand_yaml::to_string(&metadata)?;
 
     let mut fd = std::fs::File::create(braid_metadata_path)?;
-    fd.write_all(metadata_buf.as_bytes()).unwrap();
+    fd.write_all(metadata_buf.as_bytes())?;
 
     Ok(())
 }
@@ -343,7 +343,7 @@ async fn run_test(src: &str, untracked_dir: PathBuf) -> eyre::Result<()> {
     println!("tracking with default 3D tracking parameters");
 
     let data_src = braidz_parser::incremental_parser::IncrementalParser::open_dir(&untracked_dir)
-        .unwrap_or_else(|_| panic!("While opening dir {}", untracked_dir.display()));
+        .wrap_err_with(|| format!("opening {}", untracked_dir.display()))?;
     let data_src = data_src
         .parse_basics()
         .with_context(|| format!("While reading dir: {}", untracked_dir.display()))?;
@@ -403,8 +403,7 @@ async fn test_braid_vs_old_flydra() -> eyre::Result<()> {
         format!("{}/{}", URL_BASE, FNAME).as_str(),
         &local_fname,
         &download_verify::Hash::Sha256(SHA256SUM.into()),
-    )
-    .unwrap();
+    )?;
 
     let untracked_dir = tempfile::tempdir()?.keep(); // must manually cleanup
 
@@ -435,16 +434,15 @@ async fn test_braid_vs_old_flydra_with_water() -> eyre::Result<()> {
         format!("{}/{}", URL_BASE, FNAME).as_str(),
         &local_fname,
         &download_verify::Hash::Sha256(SHA256SUM.into()),
-    )
-    .unwrap();
+    )?;
 
-    let untracked_dir = tempfile::tempdir().unwrap().keep(); // must manually cleanup
+    let untracked_dir = tempfile::tempdir()?.keep(); // must manually cleanup
 
     run_test(&local_fname, untracked_dir.clone()).await?;
     // TODO: check that results are similar to original.
 
     // TODO: check that filesize is roughly equal to original.
 
-    std::fs::remove_dir_all(untracked_dir).unwrap();
+    std::fs::remove_dir_all(untracked_dir)?;
     Ok(())
 }

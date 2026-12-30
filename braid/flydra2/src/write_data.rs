@@ -775,10 +775,11 @@ pub(crate) fn writer_task_main(
 #[cfg(test)]
 mod test {
     use super::*;
+    use eyre::WrapErr;
     use std::sync::atomic::AtomicBool;
 
     #[test]
-    fn ptp_utc_offset_is_recorded_only_when_known() {
+    fn ptp_utc_offset_is_recorded_only_when_known() -> eyre::Result<()> {
         let metadata = |builder: BraidMetadataBuilder| {
             let BraidMetadataBuilder::GenerateNew(parts) = builder else {
                 panic!("expected GenerateNew");
@@ -796,19 +797,20 @@ mod test {
         };
         let tai =
             metadata(BraidMetadataBuilder::saving_program_name("t").ptp_utc_offset_secs(Some(37)));
-        let tai_yaml = strand_yaml::to_string(&tai).unwrap();
+        let tai_yaml = strand_yaml::to_string(&tai)?;
         assert!(tai_yaml.contains("ptp_utc_offset_secs: 37"), "{tai_yaml}");
-        let reread: BraidMetadata = strand_yaml::from_str(&tai_yaml).unwrap();
+        let reread: BraidMetadata = strand_yaml::from_str(&tai_yaml)?;
         assert_eq!(reread.ptp_utc_offset_secs, Some(37));
 
         let no_ptp = metadata(BraidMetadataBuilder::saving_program_name("t"));
-        let no_ptp_yaml = strand_yaml::to_string(&no_ptp).unwrap();
+        let no_ptp_yaml = strand_yaml::to_string(&no_ptp)?;
         assert!(
             !no_ptp_yaml.contains("ptp_utc_offset_secs"),
             "{no_ptp_yaml}"
         );
-        let reread: BraidMetadata = strand_yaml::from_str(&no_ptp_yaml).unwrap();
+        let reread: BraidMetadata = strand_yaml::from_str(&no_ptp_yaml)?;
         assert_eq!(reread.ptp_utc_offset_secs, None);
+        Ok(())
     }
 
     /// Build a `WritingState` whose single camera reports `cfg` as its feature
@@ -816,8 +818,8 @@ mod test {
     /// per-camera file it saved under `feature_detect_settings/`.
     fn write_and_read_feature_detect_settings(
         cfg: flydra_feature_detector_types::ImPtDetectCfg,
-    ) -> String {
-        let root = tempfile::tempdir().unwrap();
+    ) -> eyre::Result<String> {
+        let root = tempfile::tempdir()?;
         let braid_root = root.path().join("test.braid");
 
         let raw_cam_name = braid_types::RawCamName::new("Basler-1234".to_string());
@@ -862,16 +864,15 @@ mod test {
             Arc::new(braid_types::default_tracking_params_full_3d()),
             true,
             BraidMetadataBuilder::saving_program_name(format!("{}:{}", file!(), line!())),
-        )
-        .unwrap();
+        )?;
 
         let saved = braid_root
             .join(FEATURE_DETECT_SETTINGS_DIRNAME)
             .join(format!("{}.toml", raw_cam_name.as_str()));
         let buf = std::fs::read_to_string(&saved)
-            .unwrap_or_else(|e| panic!("reading {}: {e}", saved.display()));
+            .wrap_err_with(|| format!("reading {}", saved.display()))?;
         std::mem::drop(ws);
-        buf
+        Ok(buf)
     }
 
     /// Start saving a recording which started at `local` in the time zone
@@ -880,8 +881,8 @@ mod test {
     fn metadata_and_first_textlog_row(
         local: Option<jiff::ZonedDateTime>,
         local_time_zone: Option<String>,
-    ) -> (String, TextlogRow) {
-        let root = tempfile::tempdir().unwrap();
+    ) -> eyre::Result<(String, TextlogRow)> {
+        let root = tempfile::tempdir()?;
         let braid_root = root.path().join("test.braid");
 
         let start_cfg = StartSavingCsvConfig {
@@ -913,32 +914,29 @@ mod test {
             Arc::new(braid_types::default_tracking_params_full_3d()),
             true,
             BraidMetadataBuilder::saving_program_name("t"),
-        )
-        .unwrap();
+        )?;
 
         let read = |fname: &str| {
             let path = braid_root.join(fname);
-            std::fs::read_to_string(&path)
-                .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()))
+            std::fs::read_to_string(&path).wrap_err_with(|| format!("reading {}", path.display()))
         };
-        let metadata = read(braid_types::BRAID_METADATA_YML_FNAME);
-        let textlog = read(braid_types::TEXTLOG_CSV_FNAME);
+        let metadata = read(braid_types::BRAID_METADATA_YML_FNAME)?;
+        let textlog = read(braid_types::TEXTLOG_CSV_FNAME)?;
         std::mem::drop(ws);
 
         let row0 = csv::Reader::from_reader(textlog.as_bytes())
             .into_deserialize()
             .next()
-            .unwrap()
-            .unwrap();
-        (metadata, row0)
+            .ok_or_else(|| eyre::eyre!("empty textlog.csv"))??;
+        Ok((metadata, row0))
     }
 
     /// A time in a time zone which is neither that of a developer's computer
     /// nor UTC as on a CI runner, to tell it from the time zone of the
     /// computer running the test.
-    fn johannesburg_recording_time() -> jiff::ZonedDateTime {
-        let ts: jiff::Timestamp = "2026-06-25T15:16:03.339709124Z".parse().unwrap();
-        ts.to_zoned_datetime(jiff::tz::TimeZone::get("Africa/Johannesburg").unwrap())
+    fn johannesburg_recording_time() -> eyre::Result<jiff::ZonedDateTime> {
+        let ts: jiff::Timestamp = "2026-06-25T15:16:03.339709124Z".parse()?;
+        Ok(ts.to_zoned_datetime(jiff::tz::TimeZone::get("Africa/Johannesburg")?))
     }
 
     /// The metadata has the recording time with its UTC offset, as plain RFC
@@ -947,12 +945,12 @@ mod test {
     /// recording starts now (Braid) or was made earlier and elsewhere
     /// (retracking, which passes on what the original file has).
     #[test]
-    fn recording_time_zone_is_saved() {
-        let local = johannesburg_recording_time();
+    fn recording_time_zone_is_saved() -> eyre::Result<()> {
+        let local = johannesburg_recording_time()?;
         let (metadata, row0) = metadata_and_first_textlog_row(
             Some(strand_datetime_conversion::fixed_offset(&local)),
             strand_datetime_conversion::iana_time_zone_name(&local),
-        );
+        )?;
 
         assert!(
             metadata.contains(
@@ -975,35 +973,37 @@ mod test {
             "{}",
             row0.message
         );
+        Ok(())
     }
 
     /// When the file is written is saved apart from when the recording was
     /// made, which for a retracked file is long before.
     #[test]
-    fn saving_time_is_now_whatever_the_recording_time() {
-        let recording_time = johannesburg_recording_time();
+    fn saving_time_is_now_whatever_the_recording_time() -> eyre::Result<()> {
+        let recording_time = johannesburg_recording_time()?;
         let before = jiff::Timestamp::now();
         let (metadata, _) = metadata_and_first_textlog_row(
             Some(strand_datetime_conversion::fixed_offset(&recording_time)),
             None,
-        );
+        )?;
         let after = jiff::Timestamp::now();
 
-        let metadata: BraidMetadata = strand_yaml::from_str(&metadata).unwrap();
+        let metadata: BraidMetadata = strand_yaml::from_str(&metadata)?;
         let saving_time = metadata.saving_time.unwrap();
         assert!(before <= saving_time && saving_time <= after);
         assert_eq!(
             metadata.original_recording_time.unwrap().timestamp(),
             recording_time.timestamp()
         );
+        Ok(())
     }
 
     /// Where the time zone of the recording is not known by name, none is
     /// saved: not that of the computer writing the file either.
     #[test]
-    fn unnamed_recording_time_zone_is_saved_as_utc_offset() {
-        let local = strand_datetime_conversion::fixed_offset(&johannesburg_recording_time());
-        let (metadata, row0) = metadata_and_first_textlog_row(Some(local), None);
+    fn unnamed_recording_time_zone_is_saved_as_utc_offset() -> eyre::Result<()> {
+        let local = strand_datetime_conversion::fixed_offset(&johannesburg_recording_time()?);
+        let (metadata, row0) = metadata_and_first_textlog_row(Some(local), None)?;
 
         assert!(
             metadata.contains("original_recording_time: 2026-06-25T17:16:03.339709124+02:00\n"),
@@ -1018,6 +1018,7 @@ mod test {
             "{}",
             row0.message
         );
+        Ok(())
     }
 
     /// The saved file must name every parameter, even the ones the user left at
@@ -1026,8 +1027,8 @@ mod test {
     /// scheme that saved the user's config text verbatim) from quietly
     /// dropping that provenance now that omitted fields are allowed on input.
     #[test]
-    fn feature_detect_settings_records_every_parameter() {
-        let buf = write_and_read_feature_detect_settings(Default::default());
+    fn feature_detect_settings_records_every_parameter() -> eyre::Result<()> {
+        let buf = write_and_read_feature_detect_settings(Default::default())?;
         for field in [
             "do_update_background_model",
             "polarity",
@@ -1050,8 +1051,9 @@ mod test {
             );
         }
         // and it must read back as exactly what was in use
-        let readback: flydra_feature_detector_types::ImPtDetectCfg = toml::from_str(&buf).unwrap();
+        let readback: flydra_feature_detector_types::ImPtDetectCfg = toml::from_str(&buf)?;
         assert_eq!(readback, Default::default());
+        Ok(())
     }
 
     /// One `valid_region` of each shape, with the settings file which
@@ -1105,32 +1107,34 @@ despeckle_threshold = 5
 
     /// Every `valid_region` shape has to survive the trip.
     #[test]
-    fn feature_detect_settings_records_every_valid_region_shape() {
+    fn feature_detect_settings_records_every_valid_region_shape() -> eyre::Result<()> {
         for (region, _) in valid_regions_and_files_saved_by_1_0_0_rc_6() {
             let cfg = flydra_feature_detector_types::ImPtDetectCfg {
                 valid_region: region.clone(),
                 ..Default::default()
             };
-            let buf = write_and_read_feature_detect_settings(cfg.clone());
+            let buf = write_and_read_feature_detect_settings(cfg.clone())?;
             let readback: flydra_feature_detector_types::ImPtDetectCfg = toml::from_str(&buf)
-                .unwrap_or_else(|e| panic!("parsing saved {region:?}: {e}\n{buf}"));
+                .wrap_err_with(|| format!("parsing saved {region:?}\n{buf}"))?;
             assert_eq!(readback, cfg, "{region:?} did not survive being saved");
         }
+        Ok(())
     }
 
     /// The settings files in existing `.braidz` files were written with toml
     /// 0.5, and have to stay readable.
     #[test]
-    fn reads_feature_detect_settings_saved_by_1_0_0_rc_6() {
+    fn reads_feature_detect_settings_saved_by_1_0_0_rc_6() -> eyre::Result<()> {
         for (region, saved) in valid_regions_and_files_saved_by_1_0_0_rc_6() {
             let cfg: flydra_feature_detector_types::ImPtDetectCfg = toml::from_str(&saved)
-                .unwrap_or_else(|e| panic!("parsing {region:?} as saved by rc.6: {e}\n{saved}"));
+                .wrap_err_with(|| format!("parsing {region:?} as saved by rc.6\n{saved}"))?;
             let expected = flydra_feature_detector_types::ImPtDetectCfg {
                 valid_region: region,
                 ..Default::default()
             };
             assert_eq!(cfg, expected);
         }
+        Ok(())
     }
 
     /// Released versions read the settings file with toml 0.5, so what is
@@ -1140,7 +1144,7 @@ despeckle_threshold = 5
     /// now an inline array (the same TOML data). (That toml 0.5 reads the
     /// files written here to the same values was checked by hand.)
     #[test]
-    fn feature_detect_settings_are_saved_as_by_1_0_0_rc_6() {
+    fn feature_detect_settings_are_saved_as_by_1_0_0_rc_6() -> eyre::Result<()> {
         fn without_blank_lines(s: &str) -> String {
             s.lines()
                 .filter(|line| !line.is_empty())
@@ -1152,7 +1156,7 @@ despeckle_threshold = 5
                 valid_region: region.clone(),
                 ..Default::default()
             };
-            let buf = write_and_read_feature_detect_settings(cfg);
+            let buf = write_and_read_feature_detect_settings(cfg)?;
             let expected = match saved_by_rc_6.find("[[valid_region.MultipleCircles]]") {
                 Some(i) => format!(
                     "{}[valid_region]\nMultipleCircles = [{{ center_x = 100, center_y = 200, radius = 50 }}, {{ center_x = 100, center_y = 200, radius = 50 }}]",
@@ -1166,12 +1170,13 @@ despeckle_threshold = 5
                 "{region:?} is saved differently:\n{buf}"
             );
         }
+        Ok(())
     }
 
     #[test]
-    fn test_save_braidz_on_drop() {
+    fn test_save_braidz_on_drop() -> eyre::Result<()> {
         // create temporary dir to hold everything here.
-        let root = tempfile::tempdir().unwrap().keep(); // must manually cleanup
+        let root = tempfile::tempdir()?.keep(); // must manually cleanup
 
         let braid_root = root.join("test.braid");
         let braidz_name = root.join("test.braidz");
@@ -1207,8 +1212,7 @@ despeckle_threshold = 5
                 tracking_params,
                 save_empty_data2d,
                 BraidMetadataBuilder::saving_program_name(format!("{}:{}", file!(), line!())),
-            )
-            .unwrap();
+            )?;
 
             // Check that original directory exists.
             assert!(braid_root.exists());
@@ -1224,14 +1228,18 @@ despeckle_threshold = 5
         // Check that .braidz is present.
         assert!(braidz_name.exists());
 
-        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     /// Start saving into a fresh directory, end it either stopped or
     /// interrupted, and report whether the `.braid` directory and the `.braidz`
     /// file exist afterwards.
-    fn end_saving(if_interrupted: IfSavingInterrupted, stopped: bool) -> (bool, bool) {
-        let root = tempfile::tempdir().unwrap();
+    fn end_saving(
+        if_interrupted: IfSavingInterrupted,
+        stopped: bool,
+    ) -> eyre::Result<(bool, bool)> {
+        let root = tempfile::tempdir()?;
         let braid_root = root.path().join("test.braid");
         let braidz_name = root.path().join("test.braidz");
 
@@ -1261,8 +1269,7 @@ despeckle_threshold = 5
             Arc::new(braid_types::default_tracking_params_full_3d()),
             false,
             BraidMetadataBuilder::saving_program_name(format!("{}:{}", file!(), line!())),
-        )
-        .unwrap();
+        )?;
         assert!(braid_root.exists());
         ws.stopped = stopped;
         std::mem::drop(ws);
@@ -1270,17 +1277,14 @@ despeckle_threshold = 5
         let result = (braid_root.exists(), braidz_name.exists());
         // Whatever the outcome, nothing else may be left lying around.
         let expected_entries = usize::from(result.0) + usize::from(result.1);
-        assert_eq!(
-            std::fs::read_dir(root.path()).unwrap().count(),
-            expected_entries
-        );
-        result
+        assert_eq!(std::fs::read_dir(root.path())?.count(), expected_entries);
+        Ok(result)
     }
 
     /// Saving which was stopped on purpose always becomes a `.braidz` file.
     /// Saving which was interrupted does what its `IfSavingInterrupted` says.
     #[test]
-    fn interrupted_saving_follows_its_policy() {
+    fn interrupted_saving_follows_its_policy() -> eyre::Result<()> {
         use IfSavingInterrupted::{Delete, KeepDir, SaveBraidz};
         // (policy, stopped) -> (directory still there, .braidz written)
         for (policy, stopped, expected) in [
@@ -1292,17 +1296,18 @@ despeckle_threshold = 5
             (KeepDir, true, (false, true)),
         ] {
             assert_eq!(
-                end_saving(policy, stopped),
+                end_saving(policy, stopped)?,
                 expected,
                 "{policy:?}, stopped: {stopped}"
             );
         }
+        Ok(())
     }
 
     /// Ensure that .braidz files can exceed 4GB.
     #[ignore]
     #[test]
-    fn test_giant_braidz_for_zip64_support() -> Result<()> {
+    fn test_giant_braidz_for_zip64_support() -> eyre::Result<()> {
         let root = tempfile::tempdir()?;
 
         println!("saving giant files in temp dir {}", root.path().display());
@@ -1403,11 +1408,11 @@ despeckle_threshold = 5
         assert!(metadata.len() > 5_000_000_000);
 
         let zip_reader = std::fs::File::open(braidz_name)?;
-        let mut zip_archive = zip::ZipArchive::new(zip_reader).unwrap();
+        let mut zip_archive = zip::ZipArchive::new(zip_reader)?;
 
         let data2d_fname = format!("{}.gz", braid_types::DATA2D_DISTORTED_CSV_FNAME);
 
-        let gz_rdr = zip_archive.by_name(&data2d_fname).unwrap();
+        let gz_rdr = zip_archive.by_name(&data2d_fname)?;
 
         let raw_csv_rdr = libflate::gzip::Decoder::new(gz_rdr)?;
         let csv_rdr = csv::Reader::from_reader(raw_csv_rdr);

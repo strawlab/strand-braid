@@ -70,17 +70,17 @@ mod test {
     };
 
     #[test]
-    fn cbor_decoder() {
+    fn cbor_decoder() -> eyre::Result<()> {
         use bytes::{BufMut, BytesMut};
 
         let p1 = make_test_packet(1);
-        let p1_bytes = cbor2::to_vec(&p1).unwrap();
+        let p1_bytes = cbor2::to_vec(&p1)?;
 
         let p2 = make_test_packet(2);
-        let p2_bytes = cbor2::to_vec(&p2).unwrap();
+        let p2_bytes = cbor2::to_vec(&p2)?;
 
         let p1234 = make_test_packet(1234);
-        let p1234_bytes = cbor2::to_vec(&p1234).unwrap();
+        let p1234_bytes = cbor2::to_vec(&p1234)?;
 
         let mut codec = CborPacketCodec::default();
         let buf = &mut BytesMut::new();
@@ -89,20 +89,21 @@ mod test {
         buf.put_slice(&p2_bytes);
         buf.put_slice(&p1234_bytes);
 
-        assert_eq!(p1, codec.decode(buf).unwrap().unwrap());
-        assert_eq!(p2, codec.decode(buf).unwrap().unwrap());
-        assert_eq!(p1234, codec.decode(buf).unwrap().unwrap());
-        assert_eq!(None, codec.decode(buf).unwrap());
-        assert_eq!(None, codec.decode_eof(buf).unwrap());
-        let p2_bytes = cbor2::to_vec(&p2).unwrap();
+        assert_eq!(p1, codec.decode(buf)?.unwrap());
+        assert_eq!(p2, codec.decode(buf)?.unwrap());
+        assert_eq!(p1234, codec.decode(buf)?.unwrap());
+        assert_eq!(None, codec.decode(buf)?);
+        assert_eq!(None, codec.decode_eof(buf)?);
+        let p2_bytes = cbor2::to_vec(&p2)?;
         buf.put_slice(&p2_bytes);
-        assert_eq!(p2, codec.decode(buf).unwrap().unwrap());
-        assert_eq!(None, codec.decode(buf).unwrap());
-        assert_eq!(None, codec.decode_eof(buf).unwrap());
+        assert_eq!(p2, codec.decode(buf)?.unwrap());
+        assert_eq!(None, codec.decode(buf)?);
+        assert_eq!(None, codec.decode_eof(buf)?);
+        Ok(())
     }
 
     #[test]
-    fn cbor_roundtrip() {
+    fn cbor_roundtrip() -> eyre::Result<()> {
         use bytes::BytesMut;
 
         let p1234 = make_test_packet(1234);
@@ -110,8 +111,9 @@ mod test {
         let mut codec = CborPacketCodec::default();
         let mut buf = BytesMut::new();
 
-        codec.encode(p1234.clone(), &mut buf).unwrap();
-        assert_eq!(p1234, codec.decode(&mut buf).unwrap().unwrap());
+        codec.encode(p1234.clone(), &mut buf)?;
+        assert_eq!(p1234, codec.decode(&mut buf)?.unwrap());
+        Ok(())
     }
 
     /// `make_test_packet(42)` as Strand Camera 1.0.0-rc.6 sent it, encoded by
@@ -132,27 +134,25 @@ mod test {
     }
 
     #[test]
-    fn decodes_datagram_from_1_0_0_rc_6() {
+    fn decodes_datagram_from_1_0_0_rc_6() -> eyre::Result<()> {
         use bytes::BytesMut;
 
         let datagram = unhex(DATAGRAM_FROM_1_0_0_RC_6);
         let mut codec = CborPacketCodec::default();
 
         let mut buf = BytesMut::from(&datagram[..]);
-        assert_eq!(
-            make_test_packet(42),
-            codec.decode(&mut buf).unwrap().unwrap()
-        );
-        assert_eq!(None, codec.decode(&mut buf).unwrap());
+        assert_eq!(make_test_packet(42), codec.decode(&mut buf)?.unwrap());
+        assert_eq!(None, codec.decode(&mut buf)?);
 
         // Without the tag, the codec encodes the packet to the same bytes.
         let mut buf = BytesMut::new();
-        codec.encode(make_test_packet(42), &mut buf).unwrap();
+        codec.encode(make_test_packet(42), &mut buf)?;
         assert_eq!(buf[..], datagram[3..]);
 
         // A datagram which is cut short is an error, not a packet.
         let mut buf = BytesMut::from(&datagram[..datagram.len() - 1]);
         assert!(codec.decode(&mut buf).is_err());
+        Ok(())
     }
 
     fn make_test_packet(framenumber: i32) -> FlydraRawUdpPacket {

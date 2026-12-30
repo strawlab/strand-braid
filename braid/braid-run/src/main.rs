@@ -257,15 +257,16 @@ mod tests {
     }
 
     #[test]
-    fn sim_scenario_goes_with_the_sim_backend_only() {
+    fn sim_scenario_goes_with_the_sim_backend_only() -> eyre::Result<()> {
         use StartCameraBackend::{Pylon, Remote, Sim};
         assert_eq!(
-            sim_scenario(&camera(Sim, Some("sim.toml"))).unwrap(),
+            sim_scenario(&camera(Sim, Some("sim.toml")))?,
             Some("sim.toml")
         );
         assert!(sim_scenario(&camera(Sim, None)).is_err());
-        assert_eq!(sim_scenario(&camera(Pylon, None)).unwrap(), None);
+        assert_eq!(sim_scenario(&camera(Pylon, None))?, None);
         assert!(sim_scenario(&camera(Pylon, Some("sim.toml"))).is_err());
         assert!(sim_scenario(&camera(Remote, Some("sim.toml"))).is_err());
+        Ok(())
     }
 }

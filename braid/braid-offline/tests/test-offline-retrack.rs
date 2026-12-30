@@ -4,7 +4,7 @@
 const URL_BASE: &str = "https://strawlab-cdn.com/assets/";
 
 #[tokio::test]
-async fn test_min_two_rays_needed() {
+async fn test_min_two_rays_needed() -> eyre::Result<()> {
     // See https://gitlab.strawlab.org/straw/rust-cam/issues/99
     const FNAME: &str = "20201013_140707.braidz";
     const SHA256SUM: &str = "500b235c321b81ca27a442801e716ec3dd1f12488a60cc9c7d5781855e8d4424";
@@ -17,15 +17,13 @@ async fn test_min_two_rays_needed() {
         format!("{}/{}", URL_BASE, FNAME).as_str(),
         &local_fname,
         &download_verify::Hash::Sha256(SHA256SUM.into()),
-    )
-    .unwrap();
+    )?;
 
     let data_src =
-        braidz_parser::incremental_parser::IncrementalParser::open_braidz_file(&local_fname)
-            .unwrap();
-    let data_src = data_src.parse_basics().unwrap();
+        braidz_parser::incremental_parser::IncrementalParser::open_braidz_file(&local_fname)?;
+    let data_src = data_src.parse_basics()?;
 
-    let output_root = tempfile::tempdir().unwrap(); // will cleanup on drop
+    let output_root = tempfile::tempdir()?; // will cleanup on drop
     let output_braidz = output_root.path().join("output.braidz");
 
     // let output_root = std::path::PathBuf::from("test-output");
@@ -53,20 +51,19 @@ async fn test_min_two_rays_needed() {
         None,
         None,
     )
-    .await
-    .unwrap();
+    .await?;
 
     // The retracked file says when and in which time zone the recording was
     // made, as the original does, and not when and where it was retracked.
     // The original is from before the time zone name was stored in the
     // metadata, where the retracked file now has it.
-    let mut archive = zip::ZipArchive::new(std::fs::File::open(&output_braidz).unwrap()).unwrap();
-    let mut read = |fname: &str| {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(&output_braidz)?)?;
+    let mut read = |fname: &str| -> eyre::Result<String> {
         let mut buf = String::new();
-        std::io::Read::read_to_string(&mut archive.by_name(fname).unwrap(), &mut buf).unwrap();
-        buf
+        std::io::Read::read_to_string(&mut archive.by_name(fname)?, &mut buf)?;
+        Ok(buf)
     };
-    let metadata = read(braid_types::BRAID_METADATA_YML_FNAME);
+    let metadata = read(braid_types::BRAID_METADATA_YML_FNAME)?;
     assert!(
         metadata.contains(
             "original_recording_time: 2020-10-13T14:07:07.634848276+02:00\n\
@@ -79,10 +76,11 @@ async fn test_min_two_rays_needed() {
         metadata.contains("\nsaving_program_name: ") && metadata.contains("\nsaving_time: 20"),
         "{metadata}"
     );
-    let textlog = read(braid_types::TEXTLOG_CSV_FNAME);
+    let textlog = read(braid_types::TEXTLOG_CSV_FNAME)?;
     let row0 = textlog.lines().nth(1).unwrap();
     assert!(row0.starts_with("1602590827.634848"), "{row0}");
     assert!(row0.ends_with("time_tzname0 Europe/Berlin)\""), "{row0}");
+    Ok(())
 }
 
 #[tokio::test]
@@ -142,7 +140,9 @@ fn broken_input(dir: &std::path::Path) -> eyre::Result<std::path::PathBuf> {
 }
 
 /// Retrack the broken input and return the names left in the output directory.
-async fn names_left_by_failed_retrack(keep_braid_dir_on_fail: bool) -> eyre::Result<Vec<String>> {
+async fn names_left_by_failed_retrack(
+    keep_braid_dir_on_fail: bool,
+) -> eyre::Result<Vec<std::ffi::OsString>> {
     let input_dir = tempfile::tempdir()?;
     let data_src = broken_input(input_dir.path())?;
 
@@ -157,9 +157,9 @@ async fn names_left_by_failed_retrack(keep_braid_dir_on_fail: bool) -> eyre::Res
     let result = braid_offline::braid_offline_retrack(opt).await;
     assert!(result.is_err(), "retracking the broken input must fail");
 
-    let mut names: Vec<String> = std::fs::read_dir(output_dir.path())?
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
+    let mut names = std::fs::read_dir(output_dir.path())?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
     Ok(names)
 }

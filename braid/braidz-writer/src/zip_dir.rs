@@ -50,7 +50,7 @@ where
 
 #[test]
 fn test_nested_names() -> anyhow::Result<()> {
-    let output_root = tempfile::tempdir().unwrap(); // will cleanup on drop
+    let output_root = tempfile::tempdir()?; // will cleanup on drop
     let file1 = output_root.path().join("file1.txt");
     std::fs::write(file1, "file 1 contents")?;
     let subdir1 = output_root.path().join("subdir1");
