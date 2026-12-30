@@ -7,7 +7,7 @@ use machine_vision_formats::{image_ref::ImageRef, owned::OImage, pixel_format::M
 #[test]
 fn test_detect_standard_41h12() {
     let mut td = apriltag::Detector::new().unwrap();
-    let tf = apriltag::Family::new_tag_standard_41h12();
+    let tf = apriltag::Family::new_tag_standard_41h12().unwrap();
     td.add_family(tf);
 
     let file_buf = include_bytes!("frame1.jpg");
@@ -25,7 +25,7 @@ fn test_detect_standard_41h12() {
                 "  {{id: {}, center: {:?}, family: {:?}}}",
                 det.id(),
                 det.center(),
-                det.family_type()
+                det.family_type().unwrap()
             );
             assert!(det.id() == 123);
             assert_eq!(det.center()[0], det.h()[2]);
@@ -39,7 +39,7 @@ fn test_detect_standard_41h12() {
 #[test]
 fn test_detect_standard_36h11() {
     let mut td = apriltag::Detector::new().unwrap();
-    let tf = apriltag::Family::new_tag_36h11();
+    let tf = apriltag::Family::new_tag_36h11().unwrap();
     td.add_family(tf);
 
     let file_buf = include_bytes!("frame1.jpg");
@@ -54,7 +54,7 @@ fn test_detect_standard_36h11() {
 #[test]
 fn detect_without_final_row_padding() {
     let mut td = apriltag::Detector::new().unwrap();
-    td.add_family(apriltag::Family::new_tag_36h11());
+    td.add_family(apriltag::Family::new_tag_36h11().unwrap());
     let pixels = [128; 31 * 40 + 32];
     let im = ImageRef::<Mono8>::new(32, 32, 40, &pixels).unwrap();
     assert!(td.detect(&im).unwrap().is_empty());

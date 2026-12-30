@@ -21,7 +21,7 @@ fn read_apriltags<P: AsRef<std::path::Path>>(
     fname: P,
 ) -> anyhow::Result<(Vec<AprilTagCoords2D>, Vec<u8>)> {
     let mut td = apriltag::Detector::new()?;
-    let tf = apriltag::Family::new_tag_36h11();
+    let tf = apriltag::Family::new_tag_36h11()?;
     td.add_family(tf);
 
     let jpeg_buf =
