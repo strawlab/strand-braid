@@ -546,8 +546,8 @@ fn test_y4m() -> anyhow::Result<()> {
             export_y4m(x)?;
 
             let loaded = ffmpeg_to_frame(&y4m_fname, &base_path)?;
-            let loaded: &dyn machine_vision_formats::ImageStride<_> = &loaded;
-            let orig_rgb8: &dyn machine_vision_formats::ImageStride<_> = &orig_rgb8;
+            let loaded: &dyn machine_vision_formats::iter::HasRowChunksExact<_> = &loaded;
+            let orig_rgb8: &dyn machine_vision_formats::iter::HasRowChunksExact<_> = &orig_rgb8;
             println!("{input_colorspace:?} -> {output_colorspace:?}");
             for im in [loaded, orig_rgb8].iter() {
                 println!("{:?}", im.image_data());
@@ -560,37 +560,30 @@ fn test_y4m() -> anyhow::Result<()> {
 
 #[cfg(test)]
 fn are_images_equal<FMT>(
-    frame1: &dyn machine_vision_formats::ImageStride<FMT>,
-    frame2: &dyn machine_vision_formats::ImageStride<FMT>,
+    frame1: &dyn machine_vision_formats::iter::HasRowChunksExact<FMT>,
+    frame2: &dyn machine_vision_formats::iter::HasRowChunksExact<FMT>,
 ) -> bool
 where
     FMT: machine_vision_formats::PixelFormat,
 {
-    let width = frame1.width();
+    frame1.width() == frame2.width()
+        && frame1.height() == frame2.height()
+        && frame1.rowchunks_exact().eq(frame2.rowchunks_exact())
+}
 
-    if frame1.width() != frame2.width() {
-        return false;
-    }
-    if frame1.height() != frame2.height() {
-        return false;
-    }
+/// A buffer may end at the last pixel, without the padding of the last row.
+/// That last row was once not compared.
+#[test]
+fn image_comparison_includes_the_last_row() {
+    use machine_vision_formats::{owned::OImage, pixel_format::Mono8};
 
-    let fmt = machine_vision_formats::pixel_format::pixfmt::<FMT>().unwrap();
-    let valid_stride = fmt.bits_per_pixel() as usize * width as usize / 8;
+    // 3x2 with a stride of 4. `P` is padding.
+    const P: u8 = 255;
+    let image = |buf: &[u8]| OImage::<Mono8>::new(3, 2, 4, buf.to_vec()).unwrap();
+    let short = image(&[1, 2, 3, P, 4, 5, 6]);
 
-    for (f1_row, f2_row) in frame1
-        .image_data()
-        .chunks_exact(frame1.stride())
-        .zip(frame2.image_data().chunks_exact(frame2.stride()))
-    {
-        let f1_valid = &f1_row[..valid_stride];
-        let f2_valid = &f2_row[..valid_stride];
-        if f1_valid != f2_valid {
-            return false;
-        }
-    }
-
-    true
+    assert!(are_images_equal(&short, &image(&[1, 2, 3, 0, 4, 5, 6, 0])));
+    assert!(!are_images_equal(&short, &image(&[1, 2, 3, P, 4, 5, 7])));
 }
 
 #[cfg(test)]
