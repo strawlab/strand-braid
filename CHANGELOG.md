@@ -1,5 +1,8 @@
 ## unreleased
 
+* The Vimba backend now copies just the image from a payload with chunk
+  data. It reports a frame error if the image is truncated or its location
+  is ambiguous.
 * `ads-apriltag` now accepts `machine-vision-formats` images such as
   `OImage<Mono8>` and `ImageRef<Mono8>` directly in `Detector::detect`.
   It validates the layout and borrows the pixels read-only. Detections

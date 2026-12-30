@@ -62,31 +62,72 @@ fn ve2ce(orig: vimba::Error) -> ci2::Error {
     ci2::Error::from(anyhow::anyhow!("vimba::Error: {orig:?}"))
 }
 
-fn callback_rust(
+/// # Safety
+/// For a non-null buffer, the announced allocation must contain bufferSize
+/// initialized bytes and be exclusively held by this callback until requeue.
+unsafe fn copy_image(frame: &vmbc_sys::VmbFrame_t) -> ci2::Result<DynamicFrameOwned> {
+    let invalid = || {
+        ci2::Error::SingleFrameError(format!(
+            "Invalid Vimba image layout: {}x{}, pixel format {}, buffer size {}",
+            frame.width, frame.height, frame.pixelFormat, frame.bufferSize
+        ))
+    };
+    let format = vimba::pixel_format_code(frame.pixelFormat).map_vimba_err()?;
+    let stride = (frame.width as usize)
+        .checked_mul(format.bits_per_pixel() as usize)
+        .ok_or_else(invalid)?
+        / 8;
+    let len = stride
+        .checked_mul(frame.height as usize)
+        .ok_or_else(invalid)?;
+    let capacity = frame.bufferSize as usize;
+    if frame.buffer.is_null() || len == 0 || capacity > isize::MAX as usize {
+        return Err(invalid());
+    }
+    // A payload may also contain chunk data. Only infer the start when
+    // the whole payload is exactly one tightly packed image.
+    let offset = if frame.receiveFlags & vmbc_sys::VmbFrameFlagsType::VmbFrameFlagsImageData.0 != 0
+    {
+        frame
+            .imageData
+            .addr()
+            .checked_sub(frame.buffer.addr())
+            .ok_or_else(invalid)?
+    } else if len == capacity {
+        0
+    } else {
+        return Err(invalid());
+    };
+    let end = offset
+        .checked_add(len)
+        .filter(|&end| end <= capacity)
+        .ok_or_else(invalid)?;
+    // SAFETY: Use the announced allocation's provenance and the checked range.
+    let data = unsafe { std::slice::from_raw_parts(frame.buffer.cast::<u8>(), capacity) };
+    DynamicFrameOwned::from_buf(
+        frame.width,
+        frame.height,
+        stride,
+        data[offset..end].to_vec(),
+        format,
+    )
+    .ok_or_else(invalid)
+}
+
+// Safety requirements are those of callback_c.
+unsafe fn callback_rust(
     camera_handle: vmbc_sys::VmbHandle_t,
     frame: *mut vmbc_sys::VmbFrame_t,
 ) -> ci2::Result<()> {
     let now = jiff::Timestamp::now(); // earliest possible timestamp
-    let frame_status = unsafe { (*frame).receiveStatus };
     if !IS_DONE.load(Ordering::Relaxed) {
-        // Copy all data from Vimba.
-
+        // SAFETY: The SDK owns the descriptor and gives us access until requeue.
+        let received = unsafe { frame.as_ref() }.ok_or("Vimba callback received a null frame")?;
+        let frame_status = received.receiveStatus;
         let msg = if frame_status == vmbc_sys::VmbFrameStatusType::VmbFrameStatusComplete {
-            // Make reference to image buffer.
-            let buf_ref = unsafe {
-                let buf_ref1 = (*frame).buffer;
-                let buf_len = (*frame).bufferSize as usize;
-                std::slice::from_raw_parts(buf_ref1 as *const u8, buf_len)
-            };
-            // Copy image buffer.
-            let image_data = buf_ref.to_vec(); // makes copy
-
-            // Copy other pieces of information.
-            let code = unsafe { (*frame).pixelFormat };
-
-            let flags = unsafe { (*frame).receiveFlags };
+            let flags = received.receiveFlags;
             let frame_id = if flags & vmbc_sys::VmbFrameFlagsType::VmbFrameFlagsFrameID.0 != 0 {
-                unsafe { (*frame).frameID }
+                received.frameID
             } else {
                 eprintln!("no frame number data in frame");
                 0
@@ -94,46 +135,26 @@ fn callback_rust(
 
             let device_timestamp =
                 if flags & vmbc_sys::VmbFrameFlagsType::VmbFrameFlagsTimestamp.0 != 0 {
-                    unsafe { (*frame).timestamp }
+                    received.timestamp
                 } else {
                     eprintln!("no timestamp data in frame");
                     0
                 };
 
-            let pixel_format = vimba::pixel_format_code(code).map_vimba_err()?;
-
-            {
-                let extra = Box::new(ci2_vimba_types::VimbaExtra {
-                    frame_id,
-                    device_timestamp,
-                });
-
-                let width = unsafe { (*frame).width };
-                let height = unsafe { (*frame).height };
-
-                // Compute minimum stride.
-                let min_stride = width as usize * pixel_format.bits_per_pixel() as usize / 8;
-                debug_assert!(min_stride * height as usize == image_data.len());
-                let image = Arc::new(
-                    DynamicFrameOwned::from_buf(
-                        width,
-                        height,
-                        min_stride,
-                        image_data,
-                        pixel_format,
-                    )
-                    .unwrap(),
-                );
-
-                Ok(InvalidHostFramenumber(DynamicFrameWithInfo {
-                    image,
+            // SAFETY: The SDK has completed this frame, and it has not been requeued.
+            unsafe { copy_image(received) }.map(|image| {
+                InvalidHostFramenumber(DynamicFrameWithInfo {
+                    image: Arc::new(image),
                     host_timing: HostTimingInfo {
                         fno: 0, // will be fixed later
                         datetime: now,
                     },
-                    backend_data: Some(extra),
-                }))
-            }
+                    backend_data: Some(Box::new(ci2_vimba_types::VimbaExtra {
+                        frame_id,
+                        device_timestamp,
+                    })),
+                })
+            })
         } else {
             let str_msg = match frame_status {
                 vmbc_sys::VmbFrameStatusType::VmbFrameStatusIncomplete => {
@@ -200,6 +221,9 @@ fn callback_rust(
 
 /// # Safety
 ///
+/// The camera and frame must belong to an active SDK callback. The descriptor
+/// and its initialized buffer must remain valid and stable until requeue.
+///
 /// This function will not propagate panics that happen in the callback, but it
 /// should print an error to stderr and then soon stop further image-ready
 /// callbacks.
@@ -210,7 +234,7 @@ pub unsafe extern "C" fn callback_c(
     frame: *mut vmbc_sys::VmbFrame_t,
 ) {
     match std::panic::catch_unwind(|| {
-        callback_rust(camera_handle, frame).unwrap();
+        unsafe { callback_rust(camera_handle, frame) }.unwrap();
     }) {
         Ok(()) => {}
         Err(e) => {
@@ -978,5 +1002,39 @@ fn auto_mode_to_str(value: ci2::AutoMode) -> &'static str {
         Off => "Off",
         Once => "Once",
         Continuous => "Continuous",
+    }
+}
+
+#[test]
+fn copy_before_requeue() {
+    use formats::{ImageData, pixel_format::Mono8};
+    let mut buffer = [99u8, 1, 2, 3, 4, 88];
+    // SAFETY: VmbFrame contains only raw pointers and integer fields.
+    let mut frame: vmbc_sys::VmbFrame_t = unsafe { std::mem::zeroed() };
+    frame.buffer = buffer.as_mut_ptr().cast();
+    frame.bufferSize = buffer.len() as u32;
+    frame.pixelFormat = vmbc_sys::VmbPixelFormatType::VmbPixelFormatMono8;
+    frame.width = 2;
+    frame.height = 2;
+    // SAFETY: Every non-null buffer below refers to the initialized array.
+    unsafe {
+        assert!(copy_image(&frame).is_err()); // ambiguous extra bytes
+        frame.receiveFlags = vmbc_sys::VmbFrameFlagsType::VmbFrameFlagsImageData.0;
+        frame.imageData = frame.buffer.cast::<u8>().wrapping_add(1);
+        let image = copy_image(&frame).unwrap();
+        frame.imageData = frame.buffer.cast::<u8>().wrapping_add(3);
+        assert!(copy_image(&frame).is_err());
+        frame.receiveFlags = 0;
+        frame.bufferSize = 4;
+        assert!(copy_image(&frame).is_ok());
+        frame.bufferSize = 3;
+        assert!(copy_image(&frame).is_err());
+        frame.buffer = std::ptr::null_mut();
+        assert!(copy_image(&frame).is_err());
+        buffer.fill(0);
+        assert_eq!(
+            image.as_static::<Mono8>().unwrap().image_data(),
+            &[1, 2, 3, 4]
+        );
     }
 }
