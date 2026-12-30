@@ -198,26 +198,27 @@ mod tests {
     use super::DisplayTimezone;
 
     #[test]
-    fn parse_display_timezone() {
+    fn parse_display_timezone() -> anyhow::Result<()> {
         let parse = |s: &str| s.parse::<DisplayTimezone>();
         assert_eq!(parse("file"), Ok(DisplayTimezone::File));
         assert_eq!(parse("local"), Ok(DisplayTimezone::Local));
         assert_eq!(parse("UTC"), Ok(DisplayTimezone::Utc));
-        let plus2 = jiff::tz::Offset::from_seconds(2 * 3600).unwrap();
+        let plus2 = jiff::tz::Offset::from_seconds(2 * 3600)?;
         assert_eq!(parse("+02:00"), Ok(DisplayTimezone::Fixed(plus2)));
-        let minus530 = jiff::tz::Offset::from_seconds(-(5 * 3600 + 30 * 60)).unwrap();
+        let minus530 = jiff::tz::Offset::from_seconds(-(5 * 3600 + 30 * 60))?;
         assert_eq!(parse("-0530"), Ok(DisplayTimezone::Fixed(minus530)));
         assert_eq!(super::display_utc_offset(minus530), "-05:30");
         assert_eq!(super::display_utc_offset(plus2), "+02:00");
         assert_eq!(parse("-05:30"), Ok(DisplayTimezone::Fixed(minus530)));
-        let berlin = jiff::tz::TimeZone::get("Europe/Berlin").unwrap();
+        let berlin = jiff::tz::TimeZone::get("Europe/Berlin")?;
         assert_eq!(parse("Europe/Berlin"), Ok(DisplayTimezone::Named(berlin)));
         let err = parse("Mars/Olympus").unwrap_err();
         assert!(err.contains("`Mars/Olympus`"), "{err}");
+        Ok(())
     }
 
     #[test]
-    fn recording_timezone_must_agree_with_utc_offset() {
+    fn recording_timezone_must_agree_with_utc_offset() -> anyhow::Result<()> {
         use super::recording_timezone;
         let parse = |s: &str| -> jiff::ZonedDateTime {
             let ts: jiff::Timestamp = s.parse().unwrap();
@@ -233,7 +234,7 @@ mod tests {
         assert_eq!(tz.iana_name(), Some("Europe/Berlin"));
         // This is what the name is for: a time after the change to daylight
         // saving time has the offset of that time, not of the recording start.
-        let summer: jiff::Timestamp = "2021-06-01T12:00:00Z".parse().unwrap();
+        let summer: jiff::Timestamp = "2021-06-01T12:00:00Z".parse()?;
         assert_eq!(tz.to_offset(summer).seconds(), 2 * 3600);
 
         // A name which disagrees with the stored offset, or is not known
@@ -242,5 +243,6 @@ mod tests {
         assert!(recording_timezone(Some("Mars/Olympus"), Some(&winter)).is_none());
         assert!(recording_timezone(None, Some(&winter)).is_none());
         assert!(recording_timezone(Some("Europe/Berlin"), None).is_none());
+        Ok(())
     }
 }

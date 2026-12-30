@@ -735,13 +735,12 @@ mod tests {
     }
 
     #[test]
-    fn time_zone_name_must_be_from_the_recording() {
+    fn time_zone_name_must_be_from_the_recording() -> Result<(), jiff::Error> {
         // Recorded in Johannesburg, retracked an hour later in Berlin. The
         // UTC offset is the same in both, but the textlog of the retracked
         // file is not from the recording.
         let recording_time =
-            strand_datetime_conversion::parse_rfc3339("2026-06-25T17:16:03.339709124+02:00")
-                .unwrap();
+            strand_datetime_conversion::parse_rfc3339("2026-06-25T17:16:03.339709124+02:00")?;
         let recover = |delay| {
             recover_time_zone_name(
                 Some("Europe/Berlin"),
@@ -755,5 +754,6 @@ mod tests {
             recover(jiff::SignedDuration::from_secs(1)).as_deref(),
             Some("Europe/Berlin")
         );
+        Ok(())
     }
 }

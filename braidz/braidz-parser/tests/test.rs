@@ -8,7 +8,7 @@ fn init() {
 }
 
 #[test]
-fn test_20201104_174158() {
+fn test_20201104_174158() -> Result<(), Box<dyn std::error::Error>> {
     // This file was failing.
     const FILE1_FNAME: &str = "20201104_174158.braidz";
     const FILE1_SHA256SUM: &str =
@@ -20,11 +20,10 @@ fn test_20201104_174158() {
         format!("{}/{}", URL_BASE, FILE1_FNAME).as_str(),
         FILE1_FNAME,
         &download_verify::Hash::Sha256(FILE1_SHA256SUM.into()),
-    )
-    .unwrap();
+    )?;
 
-    let attr = std::fs::metadata(FILE1_FNAME).unwrap();
-    let archive = braidz_parser::braidz_parse_path(FILE1_FNAME).unwrap();
+    let attr = std::fs::metadata(FILE1_FNAME)?;
+    let archive = braidz_parser::braidz_parse_path(FILE1_FNAME)?;
     let summary = braidz_parser::summarize_braidz(&archive, FILE1_FNAME.to_string(), attr.len());
 
     // The metadata of this file predates the time zone name. It is taken from
@@ -35,10 +34,11 @@ fn test_20201104_174158() {
         summary.metadata.original_recording_time_zone.as_deref(),
         Some("Europe/Berlin")
     );
+    Ok(())
 }
 
 #[test]
-fn test_20191125_104254() {
+fn test_20191125_104254() -> Result<(), Box<dyn std::error::Error>> {
     // This file was failing.
     const FILE2_FNAME: &str = "20191125_104254.braidz";
     const FILE2_SHA256SUM: &str =
@@ -50,11 +50,10 @@ fn test_20191125_104254() {
         format!("{}/{}", URL_BASE, FILE2_FNAME).as_str(),
         FILE2_FNAME,
         &download_verify::Hash::Sha256(FILE2_SHA256SUM.into()),
-    )
-    .unwrap();
+    )?;
 
-    let attr = std::fs::metadata(FILE2_FNAME).unwrap();
-    let archive = braidz_parser::braidz_parse_path(FILE2_FNAME).unwrap();
+    let attr = std::fs::metadata(FILE2_FNAME)?;
+    let archive = braidz_parser::braidz_parse_path(FILE2_FNAME)?;
     let summary = braidz_parser::summarize_braidz(&archive, FILE2_FNAME.to_string(), attr.len());
 
     // The metadata of this file predates the time zone name. It is taken from
@@ -65,4 +64,5 @@ fn test_20191125_104254() {
         summary.metadata.original_recording_time_zone.as_deref(),
         Some("Europe/Berlin")
     );
+    Ok(())
 }

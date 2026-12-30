@@ -230,7 +230,7 @@ mod tests {
     use super::BraidMetadata;
 
     #[test]
-    fn recording_time_keeps_utc_offset() {
+    fn recording_time_keeps_utc_offset() -> Result<(), Box<dyn std::error::Error>> {
         // From a real file recorded at UTC+01:00. The offset must survive a
         // round trip regardless of the timezone of the computer reading it.
         let yaml = "schema: 1
@@ -238,7 +238,7 @@ git_revision: f801a2d7ae24e7138a463ea8be9dd6c5d5919254
 original_recording_time: \"2020-11-04T17:41:58.039288607+01:00\"
 save_empty_data2d: true
 ";
-        let md: BraidMetadata = strand_yaml::from_str(yaml).unwrap();
+        let md: BraidMetadata = strand_yaml::from_str(yaml)?;
         let t = md.original_recording_time.clone().unwrap();
         assert_eq!(t.offset().seconds(), 3600);
         assert_eq!(
@@ -246,7 +246,7 @@ save_empty_data2d: true
             "2020-11-04T17:41:58.039288607+01:00"
         );
 
-        let written = strand_yaml::to_string(&md).unwrap();
+        let written = strand_yaml::to_string(&md)?;
         assert!(
             written.contains("original_recording_time: 2020-11-04T17:41:58.039288607+01:00"),
             "{written}"
@@ -258,10 +258,12 @@ save_empty_data2d: true
             !written.contains("original_recording_time_zone"),
             "{written}"
         );
+        Ok(())
     }
 
     #[test]
-    fn recording_time_zone_is_stored_next_to_recording_time() {
+    fn recording_time_zone_is_stored_next_to_recording_time()
+    -> Result<(), Box<dyn std::error::Error>> {
         let yaml = "schema: 3
 git_revision: 5e9d3b9ac39cecc5328ffd71890f321c9c1addce
 original_recording_time: 2026-06-25T17:16:03.339709124+02:00
@@ -269,7 +271,7 @@ original_recording_time_zone: Europe/Berlin
 save_empty_data2d: true
 saving_program_name: braid
 ";
-        let md: BraidMetadata = strand_yaml::from_str(yaml).unwrap();
+        let md: BraidMetadata = strand_yaml::from_str(yaml)?;
         assert_eq!(
             md.original_recording_time_zone.as_deref(),
             Some("Europe/Berlin")
@@ -277,11 +279,12 @@ saving_program_name: braid
         assert_eq!(md.saving_time, None);
         // The datetime itself stays plain RFC 3339, which is what readers
         // from before this field existed (and other software) can parse.
-        assert_eq!(strand_yaml::to_string(&md).unwrap(), yaml);
+        assert_eq!(strand_yaml::to_string(&md)?, yaml);
+        Ok(())
     }
 
     #[test]
-    fn saving_time_is_a_utc_instant() {
+    fn saving_time_is_a_utc_instant() -> Result<(), Box<dyn std::error::Error>> {
         // A retracked file: saved months after the recording it is made from.
         let yaml = "schema: 3
 git_revision: 5e9d3b9ac39cecc5328ffd71890f321c9c1addce
@@ -291,11 +294,12 @@ save_empty_data2d: true
 saving_program_name: braid-offline-retrack
 saving_time: 2026-11-21T06:58:52.59611865Z
 ";
-        let md: BraidMetadata = strand_yaml::from_str(yaml).unwrap();
+        let md: BraidMetadata = strand_yaml::from_str(yaml)?;
         let saving_time = md.saving_time.unwrap();
         assert_eq!(saving_time.to_string(), "2026-11-21T06:58:52.59611865Z");
         let recording_time = md.original_recording_time.as_ref().unwrap().timestamp();
         assert!(saving_time > recording_time);
-        assert_eq!(strand_yaml::to_string(&md).unwrap(), yaml);
+        assert_eq!(strand_yaml::to_string(&md)?, yaml);
+        Ok(())
     }
 }

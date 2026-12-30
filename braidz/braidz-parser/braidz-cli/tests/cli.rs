@@ -35,7 +35,7 @@ fn test_file() -> String {
 }
 
 #[test]
-fn frame_by_frame_snapshot() {
+fn frame_by_frame_snapshot() -> anyhow::Result<()> {
     let opt = Opt {
         input: test_file().into(),
         data2d_distorted: false,
@@ -43,8 +43,8 @@ fn frame_by_frame_snapshot() {
         timezone: DisplayTimezone::File,
     };
     let mut buf = Vec::new();
-    braidz_cli::run(&opt, &mut buf).unwrap();
-    let output = String::from_utf8(buf).unwrap();
+    braidz_cli::run(&opt, &mut buf)?;
+    let output = String::from_utf8(buf)?;
 
     // Keep the summary and the start of the (very long) table.
     let table_start = output
@@ -59,15 +59,16 @@ fn frame_by_frame_snapshot() {
     actual.push('\n');
 
     if std::env::var_os(UPDATE_ENV_VAR).is_some() {
-        std::fs::write(SNAPSHOT, &actual).unwrap();
-        return;
+        std::fs::write(SNAPSHOT, &actual)?;
+        return Ok(());
     }
-    let expected = std::fs::read_to_string(SNAPSHOT).unwrap();
+    let expected = std::fs::read_to_string(SNAPSHOT)?;
     assert!(
         actual == expected,
         "output differs from {SNAPSHOT}. If the change is intended, rerun with \
         {UPDATE_ENV_VAR}=1 and review the diff.\n\nactual output:\n{actual}"
     );
+    Ok(())
 }
 
 fn braidz_cli() -> Command {
@@ -75,51 +76,53 @@ fn braidz_cli() -> Command {
 }
 
 #[test]
-fn missing_file_is_an_error_naming_the_path() {
-    let output = braidz_cli().arg("does-not-exist.braidz").output().unwrap();
+fn missing_file_is_an_error_naming_the_path() -> anyhow::Result<()> {
+    let output = braidz_cli().arg("does-not-exist.braidz").output()?;
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("does-not-exist.braidz"), "{stderr}");
+    Ok(())
 }
 
 #[test]
-fn summary_only_by_default() {
-    let output = braidz_cli().arg(test_file()).output().unwrap();
+fn summary_only_by_default() -> anyhow::Result<()> {
+    let output = braidz_cli().arg(test_file()).output()?;
     assert!(output.status.success());
-    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stdout = String::from_utf8(output.stdout)?;
     assert!(
         stdout.starts_with(&format!("filename: scratch/{FNAME}\n")),
         "{stdout}"
     );
     assert!(!stdout.contains("data2d_distorted table:"));
     assert!(!stdout.contains('┌'));
+    Ok(())
 }
 
 #[test]
-fn data2d_distorted_flag_prints_table() {
+fn data2d_distorted_flag_prints_table() -> anyhow::Result<()> {
     let output = braidz_cli()
         .args(["--data2d-distorted", &test_file()])
-        .output()
-        .unwrap();
+        .output()?;
     assert!(output.status.success());
-    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stdout = String::from_utf8(output.stdout)?;
     let (_summary, table) = stdout
         .split_once("data2d_distorted table: --------------\n")
         .expect("table header");
     assert!(table.lines().count() > 1000);
     assert!(table.lines().all(|l| l.starts_with("Data2dDistortedRow {")));
+    Ok(())
 }
 
 #[test]
-fn frame_by_frame_flag_prints_table() {
+fn frame_by_frame_flag_prints_table() -> anyhow::Result<()> {
     let output = braidz_cli()
         .args(["--frame-by-frame", &test_file()])
-        .output()
-        .unwrap();
+        .output()?;
     assert!(output.status.success());
-    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stdout = String::from_utf8(output.stdout)?;
     assert!(stdout.contains("│ data2d_distorted_rows "), "{stdout}");
     assert!(stdout.trim_end().ends_with('┘'));
+    Ok(())
 }
 
 /// The first time of day in the frame-by-frame table.
@@ -133,7 +136,7 @@ fn first_time_of_day(stdout: &str) -> &str {
 }
 
 #[test]
-fn timezone_option() {
+fn timezone_option() -> anyhow::Result<()> {
     let run = |timezone: &[&str]| {
         let output = braidz_cli()
             .args(["--frame-by-frame", &test_file()])
@@ -163,7 +166,7 @@ fn timezone_option() {
 
     let output = braidz_cli()
         .args(["--timezone", "Mars/Olympus", &test_file()])
-        .output()
-        .unwrap();
+        .output()?;
     assert!(!output.status.success());
+    Ok(())
 }

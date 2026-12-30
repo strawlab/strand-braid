@@ -309,9 +309,9 @@ mod tests {
     }
 
     #[test]
-    fn time_of_day_uses_given_timezone() {
+    fn time_of_day_uses_given_timezone() -> anyhow::Result<()> {
         let trigger = utc(23, 30, 0, 0);
-        let plus2 = TimeZone::fixed(jiff::tz::Offset::from_seconds(2 * 3600).unwrap());
+        let plus2 = TimeZone::fixed(jiff::tz::Offset::from_seconds(2 * 3600)?);
         let row = data2d(
             0,
             1,
@@ -323,6 +323,7 @@ mod tests {
         assert_eq!(display_time(&d.timestamp), "01:30:00");
         // The latency does not depend on the timezone.
         assert_eq!(d.cam_latency, Some(5));
+        Ok(())
     }
 
     #[test]
@@ -384,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn grouping_by_frame_skips_nan_detections() {
+    fn grouping_by_frame_skips_nan_detections() -> anyhow::Result<()> {
         let t = utc(3, 4, 5, 0);
         let data2d_rows = vec![
             Ok::<_, std::io::Error>(data2d(0, 10, None, t, 1.0)),
@@ -398,8 +399,7 @@ mod tests {
             data2d_rows,
             &[kalman(5, 12), kalman(5, 13)],
             &TimeZone::UTC,
-        )
-        .unwrap();
+        )?;
 
         assert_eq!(rows.keys().copied().collect::<Vec<_>>(), [10, 12, 13]);
         assert!(rows.iter().all(|(frame, row)| row.frame == *frame));
@@ -410,6 +410,7 @@ mod tests {
         assert_eq!(rows[&12].kalman_estimates.len(), 1);
         assert!(rows[&13].data2d_distorted_rows.is_empty());
         assert_eq!(rows[&13].kalman_estimates.len(), 1);
+        Ok(())
     }
 
     #[test]
