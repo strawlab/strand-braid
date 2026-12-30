@@ -91,6 +91,10 @@
   Previously, the chroma of the last row of such a frame, and for color
   cameras also of the last column, was not set. The MP4 writer can be told to
   refuse such a frame instead (`NvidiaH264Options::error_if_cropped`).
+* Y4M files and MP4 files saved with OpenH264 from a camera with the YUV422
+  pixel format are computed from the luma and chroma values of the camera.
+  Previously these went through RGB, which rounds and clips, so pixel values
+  can differ slightly from those of earlier versions.
 
 ### Added
 
