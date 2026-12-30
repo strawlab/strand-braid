@@ -112,7 +112,7 @@ pub(crate) fn find_fastest_path_fermat<R: RealField + Copy>(params: &RootParams<
 
 #[cfg(test)]
 #[test]
-fn test_find_fastest_path_fermat() {
+fn test_find_fastest_path_fermat() -> crate::Result<()> {
     {
         let n1 = 1.0;
         let n2 = 1.3;
@@ -123,7 +123,7 @@ fn test_find_fastest_path_fermat() {
         let h1_expected = 9.881096304310466;
 
         let params = RootParams::new(n1, n2, z1, h, z2, eps);
-        let h1 = find_fastest_path_fermat::<f64>(&params).unwrap();
+        let h1 = find_fastest_path_fermat::<f64>(&params)?;
         assert!((h1 - h1_expected).abs() < 1e-10);
     }
 
@@ -137,7 +137,8 @@ fn test_find_fastest_path_fermat() {
         let h1_expected = 8.814678829560554;
 
         let params = RootParams::new(n1, n2, z1, h, z2, eps);
-        let h1 = find_fastest_path_fermat::<f64>(&params).unwrap();
+        let h1 = find_fastest_path_fermat::<f64>(&params)?;
         assert!((h1 - h1_expected).abs() < 1e-10);
     }
+    Ok(())
 }

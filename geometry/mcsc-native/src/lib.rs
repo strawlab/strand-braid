@@ -1491,21 +1491,28 @@ mod tests {
     /// 3-D points, then verify that `euclidize` recovers a valid Euclidean
     /// reconstruction.
     /// Load a space-separated ASCII matrix file (like octave's `save -ascii`).
-    fn load_ascii_matrix(path: &str) -> DMatrix<f64> {
-        let text =
-            std::fs::read_to_string(path).unwrap_or_else(|e| panic!("Cannot read {path}: {e}"));
-        let rows: Vec<Vec<f64>> = text
+    fn load_ascii_matrix(path: &str) -> eyre::Result<DMatrix<f64>> {
+        use eyre::WrapErr;
+        let text = std::fs::read_to_string(path).wrap_err_with(|| format!("reading {path}"))?;
+        let rows = text
             .lines()
             .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
             .map(|line| {
                 line.split_whitespace()
-                    .map(|s| s.parse::<f64>().unwrap())
-                    .collect()
+                    .map(str::parse::<f64>)
+                    .collect::<std::result::Result<Vec<_>, _>>()
             })
-            .collect();
-        let nrows = rows.len();
-        let ncols = rows[0].len();
-        DMatrix::from_fn(nrows, ncols, |r, c| rows[r][c])
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .wrap_err_with(|| format!("parsing {path}"))?;
+        let ncols = rows
+            .first()
+            .ok_or_else(|| eyre::eyre!("empty matrix in {path}"))?
+            .len();
+        eyre::ensure!(
+            rows.iter().all(|row| row.len() == ncols),
+            "inconsistent row lengths in {path}"
+        );
+        Ok(DMatrix::from_fn(rows.len(), ncols, |r, c| rows[r][c]))
     }
 
     /// Feed octave's P and X through the Rust euclidize and compare
@@ -1514,18 +1521,18 @@ mod tests {
     /// This test requires data files produced by a debug run of the
     /// octave code. Skip if files don't exist.
     #[test]
-    fn test_euclidize_matches_octave() {
+    fn test_euclidize_matches_octave() -> eyre::Result<()> {
         let pfm_path = "/tmp/mcsc_debug_Pfm.dat";
         if !std::path::Path::new(pfm_path).exists() {
             tracing::debug!("Skipping test_euclidize_matches_octave: {pfm_path} not found");
-            return;
+            return Ok(());
         }
 
-        let p_fm = load_ascii_matrix(pfm_path);
-        let x_fm = load_ascii_matrix("/tmp/mcsc_debug_Xfm.dat");
-        let pp_mat = load_ascii_matrix("/tmp/mcsc_debug_pp.dat");
-        let pe_oct = load_ascii_matrix("/tmp/mcsc_debug_Pe.dat");
-        let xe_oct = load_ascii_matrix("/tmp/mcsc_debug_Xe.dat");
+        let p_fm = load_ascii_matrix(pfm_path)?;
+        let x_fm = load_ascii_matrix("/tmp/mcsc_debug_Xfm.dat")?;
+        let pp_mat = load_ascii_matrix("/tmp/mcsc_debug_pp.dat")?;
+        let pe_oct = load_ascii_matrix("/tmp/mcsc_debug_Pe.dat")?;
+        let xe_oct = load_ascii_matrix("/tmp/mcsc_debug_Xe.dat")?;
 
         let n_cams = p_fm.nrows() / 3;
         let n_pts = x_fm.ncols();
@@ -1553,8 +1560,7 @@ mod tests {
             true,
             &no_intrinsics,
             &no_intrinsics,
-        )
-        .unwrap();
+        )?;
 
         // Compare nhom(Pe*Xe) between Rust and Octave
         let pe_xe_rs = &result.pe * &result.xe;
@@ -1596,10 +1602,11 @@ mod tests {
             max_err_rs < 5.0,
             "Rust euclidize diverges from Octave: max err {max_err_rs:.4} pixels"
         );
+        Ok(())
     }
 
     #[test]
-    fn test_euclidize_invariants() {
+    fn test_euclidize_invariants() -> eyre::Result<()> {
         // 3 cameras, 10 random 3-D points
         let n_cams = 3;
         let n_pts = 10;
@@ -1784,8 +1791,7 @@ mod tests {
             true,
             &no_intrinsics,
             &no_intrinsics,
-        )
-        .unwrap();
+        )?;
 
         // Check invariant 1: Pe * Xe should reproduce the FULL pixel
         // measurement matrix.  `euclidize` adds pp back to K
@@ -1846,13 +1852,14 @@ mod tests {
             (ratio1 - ratio2).abs() / ratio1.max(ratio2) < 0.01,
             "Distance ratios not preserved: {ratio1:.6} vs {ratio2:.6}"
         );
+        Ok(())
     }
 
     /// Known-intrinsics path of `euclidize`: when the caller provides full `K`
     /// per camera, the Euclidean upgrade must recover (R, t) while preserving
     /// the supplied K exactly — no skew, no focal drift.
     #[test]
-    fn test_euclidize_known_intrinsics() {
+    fn test_euclidize_known_intrinsics() -> eyre::Result<()> {
         let n_cams = 3;
         let n_pts = 15;
 
@@ -1992,8 +1999,7 @@ mod tests {
             true,
             &k_full_vec,
             &k_c_vec,
-        )
-        .expect("euclidize with known K must succeed");
+        )?;
 
         // Invariant 1: Pe_rt * Xe must reproduce the FULL pixel matrix.
         let pe_xe = &result.pe * &result.xe;
@@ -2052,5 +2058,6 @@ mod tests {
                 "cam {i}: recovered R has det {det}, expected +1"
             );
         }
+        Ok(())
     }
 }

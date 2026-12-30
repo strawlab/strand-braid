@@ -28,9 +28,9 @@ fn generate_uv_raw(width: usize, height: usize) -> Vec<DistortedPixel<f64>> {
 }
 
 #[test]
-fn test_distortion_roundtrip() {
+fn test_distortion_roundtrip() -> eyre::Result<()> {
     let buf = include_str!("ros/camera.yaml");
-    let named_intrinsics: NamedIntrinsicParameters<f64> = from_ros_yaml(buf.as_bytes()).unwrap();
+    let named_intrinsics: NamedIntrinsicParameters<f64> = from_ros_yaml(buf.as_bytes())?;
     let intrinsics = named_intrinsics.intrinsics;
     let uv_raws = generate_uv_raw(named_intrinsics.width, named_intrinsics.height);
     for distorted in uv_raws.into_iter() {
@@ -39,6 +39,7 @@ fn test_distortion_roundtrip() {
         let distorted2 = intrinsics.distort(&undistorted);
         assert_relative_eq!(d2.data, distorted2.data, max_relative = 1.0);
     }
+    Ok(())
 }
 
 // #[test]
@@ -268,7 +269,7 @@ fn test_project_3d_roundtrip() {
 }
 
 #[test]
-fn test_dlt_mvg() {
+fn test_dlt_mvg() -> eyre::Result<()> {
     use nalgebra::{Dyn, OMatrix, U2, U3};
 
     let cam = braid_mvg::Camera::<f64>::default();
@@ -301,10 +302,10 @@ fn test_dlt_mvg() {
     let x2d = OMatrix::<_, Dyn, U2>::from_row_slice(&x2d_data);
 
     // perform DLT
-    let dlt_results = dlt::dlt(&x3d, &x2d, 1e-10).unwrap();
+    let dlt_results = dlt::dlt(&x3d, &x2d, 1e-10).map_err(eyre::Report::msg)?;
 
     // create new camera from DLT results
-    let cam2 = braid_mvg::Camera::from_pmat(cam.width(), cam.height(), &dlt_results).unwrap();
+    let cam2 = braid_mvg::Camera::from_pmat(cam.width(), cam.height(), &dlt_results)?;
 
     // project original points again to 2D with the new camera
     let epsilon = 1e-7;
@@ -313,4 +314,5 @@ fn test_dlt_mvg() {
         approx::assert_relative_eq!(orig_uv.coords[0], new_uv.coords[0], epsilon = epsilon);
         approx::assert_relative_eq!(orig_uv.coords[1], new_uv.coords[1], epsilon = epsilon);
     }
+    Ok(())
 }

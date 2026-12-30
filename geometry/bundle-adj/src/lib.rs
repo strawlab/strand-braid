@@ -796,7 +796,7 @@ mod test {
     use super::*;
 
     #[test]
-    fn test_full_bundle_adjustment() {
+    fn test_full_bundle_adjustment() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let points = na::Matrix3xX::<f64>::from_column_slice(&[
             1.0, 2.0, 3.0, 4.0, 5.0, 6.0, //  7.0, 8.0, 9.0,
             10.0, 11.0, 12.0,
@@ -840,7 +840,7 @@ mod test {
                 let observed = cam.world_to_pixel(&pts).data;
                 observed_raw.push(observed.x);
                 observed_raw.push(observed.y);
-                cam_idx.push(icam_idx.try_into().unwrap());
+                cam_idx.push(icam_idx.try_into()?);
                 pt_idx.push(ipt_idx);
             }
         }
@@ -870,8 +870,7 @@ mod test {
                     optimize_points,
                     #[cfg(feature = "with-rerun")]
                     None,
-                )
-                .unwrap();
+                )?;
 
                 // Test that numerical differentiation matches result from jacobian.
                 {
@@ -906,10 +905,11 @@ mod test {
         if !all_jacobians_approx_equal {
             panic!("Jacobian mismatch for at least one model type. See above for details.");
         }
+        Ok(())
     }
 
     #[test]
-    fn test_resection() {
+    fn test_resection() -> std::result::Result<(), Box<dyn std::error::Error>> {
         // f, cx, cy, k1, k2, p1, p2, rx, ry, rz, wx, wy, wz
         let truth = [
             1000.0, 640.0, 480.0, -0.2, 0.05, 0.001, -0.002, 0.1, -0.2, 0.05, 0.3, -0.2, -5.0,
@@ -941,12 +941,13 @@ mod test {
         start[12] += 0.3; // wz
         let cam0 = to_cam(&start, model_type, &[]);
 
-        let (cam, report) = BundleAdjuster::resection(observed, points, cam0, model_type).unwrap();
+        let (cam, report) = BundleAdjuster::resection(observed, points, cam0, model_type)?;
         assert!(report.termination.was_successful(), "{report:?}");
         let fitted = to_params(&cam, model_type);
         for (fit, expected) in fitted.iter().zip(truth.iter()) {
             approx::assert_abs_diff_eq!(*fit, *expected, epsilon = 1e-4 * expected.abs().max(1.0));
         }
+        Ok(())
     }
 
     fn standard_normal<Real: na::RealField>(
@@ -963,7 +964,8 @@ mod test {
     }
 
     #[test]
-    fn test_extrinsics_only_camera_parameters() {
+    fn test_extrinsics_only_camera_parameters()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         // intrinsics - linear
         let fx = 800.0;
         let fy = 820.0;
@@ -1036,8 +1038,7 @@ mod test {
             optimize_points,
             #[cfg(feature = "with-rerun")]
             None,
-        )
-        .unwrap();
+        )?;
         let r = levenberg_marquardt_sparse::LeastSquaresProblem::residuals(&ba).unwrap();
         print!("Residuals: {r}");
 
@@ -1068,5 +1069,6 @@ mod test {
         approx::assert_relative_eq!(j[(1, 4)], 123.729704, epsilon = 1e-6);
         approx::assert_relative_eq!(j[(1, 5)], 17.519591, epsilon = 1e-6);
         println!("spot checks passed for extrinsics-only jacobian");
+        Ok(())
     }
 }

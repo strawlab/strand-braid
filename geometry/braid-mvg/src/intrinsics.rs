@@ -56,11 +56,12 @@ mod tests {
     use nalgebra::{DefaultAllocator, U3, U7, allocator::Allocator};
 
     #[test]
-    fn test_serde() {
+    fn test_serde() -> eyre::Result<()> {
         let expected = crate::make_default_intrinsics();
-        let buf = serde_json::to_string(&expected).unwrap();
-        let actual: crate::RosOpenCvIntrinsics<f64> = serde_json::from_str(&buf).unwrap();
+        let buf = serde_json::to_string(&expected)?;
+        let actual: crate::RosOpenCvIntrinsics<f64> = serde_json::from_str(&buf)?;
         assert!(expected == actual);
+        Ok(())
     }
 
     #[test]

@@ -89,7 +89,7 @@ fn get_test_intrinsics() -> Vec<(String, RosOpenCvIntrinsics<f64>)> {
 }
 
 #[test]
-fn test_from_pmat2() {
+fn test_from_pmat2() -> eyre::Result<()> {
     for (name, cam1) in get_test_cameras().iter() {
         println!("testing camera {name}");
         if name != "cam-dist-linear_skew0" {
@@ -102,9 +102,10 @@ fn test_from_pmat2() {
                 continue;
             }
         };
-        let cam2 = crate::Camera::from_pmat(cam1.width(), cam1.height(), pmat).unwrap();
+        let cam2 = crate::Camera::from_pmat(cam1.width(), cam1.height(), pmat)?;
         println!("cam1 {cam1:?}");
         println!("cam2 {cam2:?}");
         assert!(is_similar(cam1, &cam2));
     }
+    Ok(())
 }

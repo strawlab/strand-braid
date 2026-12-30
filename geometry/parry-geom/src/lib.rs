@@ -296,8 +296,8 @@ mod tests {
     }
 
     #[test]
-    fn concave_notch_is_excluded() {
-        let mask = mask_from_points(&l_shape()).unwrap();
+    fn concave_notch_is_excluded() -> Result<(), MaskError> {
+        let mask = mask_from_points(&l_shape())?;
         // In both arms of the L.
         assert!(inside(&mask, 2.0, 2.0));
         assert!(inside(&mask, 8.0, 2.0));
@@ -305,67 +305,73 @@ mod tests {
         // The bitten-out quadrant is outside, which is the whole point.
         assert!(!inside(&mask, 8.0, 8.0));
         assert!(!inside(&mask, 6.0, 6.0));
+        Ok(())
     }
 
     #[test]
-    fn winding_direction_does_not_matter() {
+    fn winding_direction_does_not_matter() -> Result<(), MaskError> {
         let mut reversed = l_shape();
         reversed.reverse();
-        let mask = mask_from_points(&reversed).unwrap();
+        let mask = mask_from_points(&reversed)?;
         assert!(inside(&mask, 2.0, 2.0));
         assert!(!inside(&mask, 8.0, 8.0));
+        Ok(())
     }
 
     #[test]
-    fn convex_polygon_is_unchanged() {
+    fn convex_polygon_is_unchanged() -> Result<(), MaskError> {
         // Convex outlines are what worked before, and they must keep working
         // identically: interior in, exterior out.
-        let mask = mask_from_points(&square()).unwrap();
+        let mask = mask_from_points(&square())?;
         for (x, y) in [(5.0, 5.0), (0.5, 0.5), (9.5, 9.5), (0.0, 0.0), (10.0, 10.0)] {
             assert!(inside(&mask, x, y), "({x}, {y}) should be inside");
         }
         for (x, y) in [(-1.0, 5.0), (11.0, 5.0), (5.0, -1.0), (5.0, 11.0)] {
             assert!(!inside(&mask, x, y), "({x}, {y}) should be outside");
         }
+        Ok(())
     }
 
     #[test]
-    fn a_closing_duplicate_vertex_is_accepted() {
+    fn a_closing_duplicate_vertex_is_accepted() -> Result<(), MaskError> {
         let mut closed = l_shape();
         closed.push(closed[0]);
-        let mask = mask_from_points(&closed).unwrap();
+        let mask = mask_from_points(&closed)?;
         assert!(inside(&mask, 2.0, 2.0));
         assert!(!inside(&mask, 8.0, 8.0));
+        Ok(())
     }
 
     #[test]
-    fn self_crossing_ring_falls_back_to_the_convex_hull() {
+    fn self_crossing_ring_falls_back_to_the_convex_hull() -> Result<(), MaskError> {
         // A bowtie: no well-defined interior. The old convex-hull reading is
         // kept, so anything that used to give a sensible mask still does.
         let bowtie = vec![(0.0, 0.0), (10.0, 10.0), (10.0, 0.0), (0.0, 10.0)];
-        let mask = mask_from_points(&bowtie).unwrap();
+        let mask = mask_from_points(&bowtie)?;
         // The hull is the full square, including the middle of each edge that
         // the bowtie itself does not enclose.
         assert!(inside(&mask, 5.0, 5.0));
         assert!(inside(&mask, 1.0, 5.0));
         assert!(inside(&mask, 9.0, 5.0));
         assert!(!inside(&mask, 11.0, 5.0));
+        Ok(())
     }
 
     #[test]
-    fn scrambled_convex_points_still_give_the_hull() {
+    fn scrambled_convex_points_still_give_the_hull() -> Result<(), MaskError> {
         // Listing a convex polygon's vertices out of order makes a
         // self-crossing ring, so it keeps the old hull behavior rather than
         // becoming a star.
         let scrambled = vec![(0.0, 0.0), (10.0, 10.0), (0.0, 10.0), (10.0, 0.0)];
-        let mask = mask_from_points(&scrambled).unwrap();
+        let mask = mask_from_points(&scrambled)?;
         assert!(inside(&mask, 5.0, 5.0));
         assert!(inside(&mask, 1.0, 1.0));
         assert!(inside(&mask, 9.0, 9.0));
+        Ok(())
     }
 
     #[test]
-    fn a_star_polygon_keeps_its_points_and_valleys() {
+    fn a_star_polygon_keeps_its_points_and_valleys() -> Result<(), MaskError> {
         // Five-pointed star: simple (does not cross itself) but strongly
         // concave.
         let mut pts = Vec::new();
@@ -374,13 +380,14 @@ mod tests {
             let r = if k % 2 == 0 { 10.0 } else { 4.0 };
             pts.push((50.0 + r * ang.cos(), 50.0 + r * ang.sin()));
         }
-        let mask = mask_from_points(&pts).unwrap();
+        let mask = mask_from_points(&pts)?;
         // Center is inside; a valley between two points is not.
         assert!(inside(&mask, 50.0, 50.0));
         assert!(inside(&mask, 59.0, 50.0));
         let valley_ang = std::f64::consts::PI * 2.0 / 10.0;
         let (vx, vy) = (50.0 + 8.0 * valley_ang.cos(), 50.0 + 8.0 * valley_ang.sin());
         assert!(!inside(&mask, vx, vy), "({vx}, {vy}) is in a valley");
+        Ok(())
     }
 
     #[test]

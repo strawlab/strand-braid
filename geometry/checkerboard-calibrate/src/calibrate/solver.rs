@@ -253,7 +253,7 @@ mod tests {
     /// Generate a synthetic planar-target dataset with known intrinsics,
     /// distortion, and per-view poses, then check calibration recovers them.
     #[test]
-    fn recovers_synthetic_calibration() {
+    fn recovers_synthetic_calibration() -> Result<(), CalibrateError> {
         let (w, h) = (640u32, 480u32);
         let (fx, fy, cx, cy) = (525.0, 530.0, 320.0, 240.0);
         let (k1, k2, p1, p2) = (-0.25, 0.08, 0.001, -0.0015);
@@ -303,7 +303,7 @@ mod tests {
             })
             .collect();
 
-        let res = calibrate_camera(&views, w, h).expect("calibration");
+        let res = calibrate_camera(&views, w, h)?;
 
         approx::assert_abs_diff_eq!(res.camera_matrix[0], fx, epsilon = 0.5);
         approx::assert_abs_diff_eq!(res.camera_matrix[4], fy, epsilon = 0.5);
@@ -317,5 +317,6 @@ mod tests {
             "rms {}",
             res.rms_reprojection_error
         );
+        Ok(())
     }
 }

@@ -100,7 +100,7 @@ impl AsRerunTransform3D for cam_geom::ExtrinsicParameters<f64> {
 }
 
 #[test]
-fn test_rerun_transform3d() {
+fn test_rerun_transform3d() -> eyre::Result<()> {
     use nalgebra::{Matrix3xX, Vector3};
     use re_sdk_types::external::glam::{self, Affine3A};
 
@@ -134,7 +134,9 @@ fn test_rerun_transform3d() {
     // Transform points using rerun/glam
     let (rrt, rrq) = rr_translation_and_rotation(&extrinsics);
     let glam_t: Affine3A = rrt.into();
-    let glam_r: Affine3A = rrq.try_into().unwrap();
+    let glam_r: Affine3A = rrq
+        .try_into()
+        .map_err(|()| eyre::eyre!("invalid affine transform"))?;
     for i in 0..points3d.ncols() {
         let (x, y, z) = (points3d[(0, i)], points3d[(1, i)], points3d[(2, i)]);
         let pt = glam::Vec3::new(x as f32, y as f32, z as f32);
@@ -145,6 +147,7 @@ fn test_rerun_transform3d() {
         approx::assert_relative_eq!(p2.y as f64, cam.data[(i, 1)], epsilon = 1e-6);
         approx::assert_relative_eq!(p2.z as f64, cam.data[(i, 2)], epsilon = 1e-6);
     }
+    Ok(())
 }
 
 // intrinsics -----------
@@ -275,26 +278,27 @@ impl<R: RealField + Copy> crate::Camera<R> {
 }
 
 #[test]
-fn test_intrinsics_rerun_roundtrip() {
+fn test_intrinsics_rerun_roundtrip() -> eyre::Result<()> {
     // create camera, including intrinsics
     let orig = crate::Camera::<f64>::default();
     // convert to re_sdk_types
-    let rr = pinhole_projection_component(orig.intrinsics()).unwrap();
+    let rr = pinhole_projection_component(orig.intrinsics())?;
     // convert back from re_sdk_types
     let intrinsics = opencv_intrinsics::<f64>(&rr);
     // compare original intrinsics with converted
     assert_eq!(orig.intrinsics(), &intrinsics);
+    Ok(())
 }
 
 #[test]
-fn test_intrinsics_rerun() {
+fn test_intrinsics_rerun() -> eyre::Result<()> {
     use cam_geom::Points;
     use nalgebra::{OMatrix, U3, U7};
 
     // create camera, including intrinsics
     let orig = crate::Camera::<f64>::default();
     // convert to re_sdk_types
-    let rr = pinhole_projection_component(orig.intrinsics()).unwrap();
+    let rr = pinhole_projection_component(orig.intrinsics())?;
 
     let orig_intrinsics = orig.intrinsics();
 
@@ -320,4 +324,5 @@ fn test_intrinsics_rerun() {
         approx::assert_relative_eq!(pix_rr.x, px_orig[0] as f32, epsilon = 1e-10);
         approx::assert_relative_eq!(pix_rr.y, px_orig[1] as f32, epsilon = 1e-10);
     }
+    Ok(())
 }

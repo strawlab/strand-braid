@@ -13,9 +13,10 @@ fn test_read_32vert_polygon() {
 }
 
 #[test]
-fn test_read_tetrahedron() {
+fn test_read_tetrahedron() -> Result<(), simple_obj_parse::Error> {
     let buf = include_bytes!("tetrahedron.obj");
-    simple_obj_parse::obj_parse(buf).expect("parsed");
+    simple_obj_parse::obj_parse(buf)?;
+    Ok(())
 }
 
 /// A unit square made of one triangle and one quad, with texture coordinates.
@@ -35,8 +36,8 @@ f 2/2 5/5 3/3
 ";
 
 #[test]
-fn test_quad_split_into_two_triangles() {
-    let meshes = simple_obj_parse::obj_parse(TRI_AND_QUAD).expect("parsed");
+fn test_quad_split_into_two_triangles() -> Result<(), simple_obj_parse::Error> {
+    let meshes = simple_obj_parse::obj_parse(TRI_AND_QUAD)?;
     assert_eq!(meshes.len(), 1);
     let (name, mesh) = &meshes[0];
     assert_eq!(name, "shape");
@@ -59,6 +60,7 @@ fn test_quad_split_into_two_triangles() {
     );
     assert_eq!(mesh.uvs[3..6], [[1.0, 1.0], [0.0, 1.0], [0.0, 0.0]]);
     assert_eq!(mesh.indices, [[0, 1, 2], [3, 4, 5], [6, 7, 8]]);
+    Ok(())
 }
 
 #[test]

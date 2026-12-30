@@ -153,10 +153,11 @@ mod tests {
     }
 
     #[test]
-    fn test_serde() {
+    fn test_serde() -> eyre::Result<()> {
         let expected = crate::extrinsics::make_default_extrinsics();
-        let buf = serde_json::to_string(&expected).unwrap();
-        let actual: crate::ExtrinsicParameters<f64> = serde_json::from_str(&buf).unwrap();
+        let buf = serde_json::to_string(&expected)?;
+        let actual: crate::ExtrinsicParameters<f64> = serde_json::from_str(&buf)?;
         assert!(expected == actual);
+        Ok(())
     }
 }

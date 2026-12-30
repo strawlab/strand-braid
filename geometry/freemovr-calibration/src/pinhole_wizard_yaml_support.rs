@@ -633,9 +633,9 @@ mod tests {
     }
 
     #[test]
-    fn cyl_from_file_texcoord_worldcoord_roundtrip() {
+    fn cyl_from_file_texcoord_worldcoord_roundtrip() -> anyhow::Result<()> {
         let buf = include_bytes!("../tests/data/cylinder.obj");
-        let objects = simple_obj_parse::obj_parse(buf).unwrap();
+        let objects = simple_obj_parse::obj_parse(buf)?;
         assert_eq!(objects.len(), 1);
 
         let mut uvs = Vec::new();
@@ -650,9 +650,10 @@ mod tests {
         for obj in objects {
             let (_name, mesh) = obj;
             let mesh = as_ncollide_mesh(&mesh);
-            let geom = TriMeshGeom::new(&mesh, None).unwrap();
+            let geom = TriMeshGeom::new(&mesh, None)?;
             check_texcoord_worldcoord_roundtrip(&geom, &uvs);
         }
+        Ok(())
     }
 
     // tex coords are not entire 0-1 range for u or v
@@ -669,8 +670,8 @@ mod tests {
     ";
 
     #[test]
-    fn square_texcoord_worldcoord_roundtrip() {
-        let objects = simple_obj_parse::obj_parse(SQUARE).unwrap();
+    fn square_texcoord_worldcoord_roundtrip() -> anyhow::Result<()> {
+        let objects = simple_obj_parse::obj_parse(SQUARE)?;
         assert_eq!(objects.len(), 1);
 
         let mut uvs = Vec::new();
@@ -684,9 +685,10 @@ mod tests {
         for obj in objects {
             let (_name, mesh) = obj;
             let mesh = as_ncollide_mesh(&mesh);
-            let geom = TriMeshGeom::new(&mesh, None).unwrap();
+            let geom = TriMeshGeom::new(&mesh, None)?;
             check_texcoord_worldcoord_roundtrip(&geom, &uvs);
         }
+        Ok(())
     }
 
     #[test]
@@ -714,7 +716,7 @@ mod tests {
     }
 
     #[test]
-    fn trimesh_dense_interp() {
+    fn trimesh_dense_interp() -> anyhow::Result<()> {
         use crate::{Computable, Computed};
         use nalgebra::Vector3;
 
@@ -731,7 +733,7 @@ mod tests {
         let indices: Vec<Point3<usize>> = vec![Point3::new(0, 1, 2)];
 
         let mesh = ncollide3d::shape::TriMesh::<f64>::new(coords, indices, Some(uvs));
-        let geom = TriMeshGeom::new(&mesh, None).unwrap();
+        let geom = TriMeshGeom::new(&mesh, None)?;
 
         // Test roundtrip tc->wc->tc
         let uv = Point2::new(0.5, 0.5);
@@ -755,12 +757,13 @@ mod tests {
                 assert!((uv.1 - center[1]).abs() < eps);
             }
         }
+        Ok(())
     }
 
     // TODO: test yaml file which specifies display geometry in .obj file
 
     #[test]
-    fn obj_test() {
+    fn obj_test() -> anyhow::Result<()> {
         use crate::{Computable, compute_image_for_camera_view};
         use nalgebra::Vector3;
 
@@ -784,20 +787,19 @@ mod tests {
             2 * cy as usize,
             extrinsics,
             intrinsics.into(),
-        )
-        .unwrap();
+        )?;
 
-        let obj = simple_obj_parse::obj_parse(SQUARE).unwrap().remove(0);
+        let obj = simple_obj_parse::obj_parse(SQUARE)?.remove(0);
         let (_name, mesh) = obj;
         let mesh = as_ncollide_mesh(&mesh);
-        let geom = TriMeshGeom::new(&mesh, None).unwrap();
+        let geom = TriMeshGeom::new(&mesh, None)?;
 
         let (w, h) = (cam.width() as f64, cam.height() as f64);
         let viewport = vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)];
         let mask = mask_from_points(&viewport);
 
         let (texcoords, nchan) =
-            compute_image_for_camera_view(&cam, Computable::TexCoords, &geom, &mask).unwrap();
+            compute_image_for_camera_view(&cam, Computable::TexCoords, &geom, &mask)?;
 
         crate::debug_image(
             &texcoords,
@@ -806,18 +808,18 @@ mod tests {
             nchan,
             "square.jpg",
             None,
-        )
-        .unwrap();
+        )?;
+        Ok(())
     }
 
     #[test]
-    fn test_trimesh_geom() {
+    fn test_trimesh_geom() -> anyhow::Result<()> {
         // When I wrote TriMeshGeom, I falsely assumed the texture coordinate
         // indicies and the vertex indices would be 1:1. This is not true and
         // here this is tested.
         let buf = include_bytes!("../tests/data/tetrahedron/tetrahedron.obj");
         let mut buf_ref: &[u8] = buf.as_ref();
-        let trimesh = parse_obj_from_reader(&mut buf_ref, None).unwrap();
+        let trimesh = parse_obj_from_reader(&mut buf_ref, None)?;
 
         let texcoords = [
             Point2::new(0.1, 0.1),
@@ -860,5 +862,6 @@ mod tests {
                 approx::assert_relative_eq!(actual, expected, epsilon = 1e-0);
             }
         }
+        Ok(())
     }
 }
