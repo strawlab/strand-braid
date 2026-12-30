@@ -43,7 +43,7 @@ macro_rules! match_all_dynamic_fmts {
             PixFmt,
             pixel_format::{
                 BayerBG8, BayerBG32f, BayerGB8, BayerGB32f, BayerGR8, BayerGR32f, BayerRG8,
-                BayerRG32f, Mono8, Mono32f, NV12, RGB8, RGBA8, YUV422, YUV444,
+                BayerRG32f, Mono8, Mono32f, RGB8, RGBA8, YUV422, YUV444,
             },
         };
         match $self.pixel_format() {
@@ -101,10 +101,6 @@ macro_rules! match_all_dynamic_fmts {
             }
             PixFmt::YUV422 => {
                 let $x = $self.as_static::<YUV422>().unwrap();
-                $block
-            }
-            PixFmt::NV12 => {
-                let $x = $self.as_static::<NV12>().unwrap();
                 $block
             }
             _ => {
