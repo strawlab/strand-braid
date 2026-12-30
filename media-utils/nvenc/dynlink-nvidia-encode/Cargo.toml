@@ -10,3 +10,7 @@ description = "dynamic linking for the NVIDIA Video Codec SDK (NVENC)"
 libloading = "0.7.3"
 dynlink-cuda = { path = "../dynlink-cuda" }
 thiserror.workspace = true
+
+# This crate implements an FFI boundary.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

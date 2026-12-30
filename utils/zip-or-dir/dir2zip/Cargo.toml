@@ -10,3 +10,6 @@ license = "MIT OR Apache-2.0"
 anyhow.workspace = true
 
 zip-or-dir.workspace = true
+
+[lints]
+workspace = true

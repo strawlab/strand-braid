@@ -20,3 +20,6 @@ braid-types.workspace = true
 zip-or-dir.workspace = true
 
 braidz-chunked-iter = { path = ".." }
+
+[lints]
+workspace = true

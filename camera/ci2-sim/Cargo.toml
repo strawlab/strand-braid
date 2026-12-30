@@ -23,3 +23,6 @@ flydra-feature-detector.workspace = true
 flydra-feature-detector-types.workspace = true
 braid-types.workspace = true
 eyre.workspace = true
+
+[lints]
+workspace = true

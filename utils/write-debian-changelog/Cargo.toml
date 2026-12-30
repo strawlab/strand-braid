@@ -7,3 +7,6 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 jiff.workspace = true
+
+[lints]
+workspace = true

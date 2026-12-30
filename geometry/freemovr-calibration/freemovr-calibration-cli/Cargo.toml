@@ -25,3 +25,6 @@ env-tracing-logger.workspace = true
 
 [features]
 default = []
+
+[lints]
+workspace = true

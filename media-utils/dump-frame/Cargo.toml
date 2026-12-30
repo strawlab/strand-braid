@@ -15,3 +15,6 @@ y4m.workspace = true
 tiff.workspace = true
 
 convert-image.workspace = true
+
+[lints]
+workspace = true

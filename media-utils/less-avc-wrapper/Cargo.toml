@@ -26,3 +26,5 @@ image.workspace = true
 font-drawing.workspace = true
 env-tracing-logger.workspace = true
 
+[lints]
+workspace = true

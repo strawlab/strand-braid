@@ -16,3 +16,6 @@ strand-dynamic-frame.workspace = true
 
 [features]
 openh264 = ["dep:openh264"]
+
+[lints]
+workspace = true

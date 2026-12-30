@@ -22,3 +22,7 @@ strand-dynamic-frame.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
+
+# This crate implements an FFI boundary.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

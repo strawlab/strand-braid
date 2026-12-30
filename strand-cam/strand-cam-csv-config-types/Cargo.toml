@@ -14,3 +14,6 @@ strand-datetime-conversion.workspace = true
 
 flydra-feature-detector-types.workspace = true
 strand-yaml.workspace = true
+
+[lints]
+workspace = true

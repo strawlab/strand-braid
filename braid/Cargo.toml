@@ -17,3 +17,6 @@ eyre.workspace = true
 env-tracing-logger.workspace = true
 exe-dirs.workspace = true
 braid-config-data.workspace = true
+
+[lints]
+workspace = true

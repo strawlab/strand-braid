@@ -51,3 +51,6 @@ strand-dynamic-frame = { workspace = true, features = ["convert-image"] }
 [features]
 openh264-encode = ["openh264", "frame-source/openh264"]
 nv-encode = ["nvenc", "dynlink-cuda", "dynlink-nvidia-encode"]
+
+[lints]
+workspace = true

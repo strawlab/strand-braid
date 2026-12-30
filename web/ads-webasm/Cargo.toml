@@ -60,3 +60,6 @@ features = [
 [features]
 obj = ["simple-obj-parse", "textured-tri-mesh"]
 csv-widget = ["csv"]
+
+[lints]
+workspace = true

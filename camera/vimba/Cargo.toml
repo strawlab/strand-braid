@@ -25,3 +25,7 @@ tokio = { workspace = true, features = [
 ] }
 
 env-tracing-logger.workspace = true
+
+# This crate implements an FFI boundary.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

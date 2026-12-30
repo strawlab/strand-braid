@@ -19,3 +19,6 @@ ci2-pylon-types.workspace = true
 
 ci2-vimba.workspace = true
 ci2-vimba-types.workspace = true
+
+[lints]
+workspace = true

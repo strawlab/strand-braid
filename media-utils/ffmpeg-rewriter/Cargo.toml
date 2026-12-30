@@ -38,3 +38,6 @@ tempfile.workspace = true
 test-log = { workspace = true, features = [
     "trace",
 ] }
+
+[lints]
+workspace = true

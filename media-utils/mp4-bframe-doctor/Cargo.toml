@@ -24,3 +24,6 @@ machine-vision-formats.workspace = true
 tempfile.workspace = true
 
 strand-dynamic-frame.workspace = true
+
+[lints]
+workspace = true

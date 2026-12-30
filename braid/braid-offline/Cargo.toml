@@ -44,3 +44,6 @@ fs_extra.workspace = true
 download-verify.workspace = true
 braidz-types.workspace = true
 strand-yaml.workspace = true
+
+[lints]
+workspace = true

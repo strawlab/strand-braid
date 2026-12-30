@@ -24,3 +24,6 @@ refraction.workspace = true
 [dev-dependencies]
 num-iter.workspace = true
 approx.workspace = true
+
+[lints]
+workspace = true

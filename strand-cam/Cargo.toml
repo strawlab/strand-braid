@@ -153,3 +153,6 @@ flydratrax = [
 
 # build with the flydra-feature-detector
 flydra_feat_detect = ["dep:flydra-feature-detector"]
+
+[lints]
+workspace = true

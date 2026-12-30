@@ -30,3 +30,6 @@ download-verify.workspace = true
 env-tracing-logger.workspace = true
 eyre.workspace = true
 target.workspace = true
+
+[lints]
+workspace = true

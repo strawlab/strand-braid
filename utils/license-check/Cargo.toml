@@ -12,3 +12,6 @@ clap.workspace = true
 eyre.workspace = true
 serde.workspace = true
 toml.workspace = true
+
+[lints]
+workspace = true

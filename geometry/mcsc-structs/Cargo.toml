@@ -12,3 +12,6 @@ zip = { workspace = true, optional = true }
 
 [features]
 with-octave = ["dep:zip"]
+
+[lints]
+workspace = true

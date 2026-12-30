@@ -11,3 +11,6 @@ jiff.workspace = true
 
 strand-datetime-conversion.workspace = true
 strand-yaml.workspace = true
+
+[lints]
+workspace = true

@@ -7,3 +7,6 @@ description = "Vimba-specific type definitions for the ci2 camera interface"
 
 [dependencies]
 ci2.workspace = true
+
+[lints]
+workspace = true

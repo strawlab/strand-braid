@@ -10,3 +10,6 @@ serde = { workspace = true, features = ["derive"], optional = true }
 
 [features]
 serde-serialize = ["serde"]
+
+[lints]
+workspace = true

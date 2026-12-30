@@ -8,3 +8,6 @@ description = "write a file beside its destination and move it into place only o
 
 [dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -8,3 +8,6 @@ description = "generic bisection search algorithm over ordered fields"
 
 [dependencies]
 simba = { workspace = true, features = ["libm"] }
+
+[lints]
+workspace = true

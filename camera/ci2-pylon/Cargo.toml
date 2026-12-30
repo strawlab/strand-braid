@@ -24,3 +24,6 @@ tempfile.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rlimit = "0.6"
+
+[lints]
+workspace = true

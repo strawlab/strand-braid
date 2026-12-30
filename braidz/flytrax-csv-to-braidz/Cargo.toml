@@ -43,3 +43,6 @@ zip-or-dir.workspace = true
 
 [features]
 with_apriltags = ["flytrax-apriltags-calibration"]
+
+[lints]
+workspace = true

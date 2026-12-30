@@ -21,3 +21,6 @@ env-tracing-logger.workspace = true
 
 ci2-pylon.workspace = true
 ci2-vimba.workspace = true
+
+[lints]
+workspace = true

@@ -10,3 +10,6 @@ keywords = ["strand-cam", "camera", "utils"]
 [dependencies]
 serde.workspace = true
 strand-cam-enum-iter.workspace = true
+
+[lints]
+workspace = true

@@ -20,3 +20,6 @@ strand-yaml.workspace = true
 
 [dev-dependencies]
 download-verify.workspace = true
+
+[lints]
+workspace = true

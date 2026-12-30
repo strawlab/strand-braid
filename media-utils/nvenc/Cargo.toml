@@ -10,3 +10,6 @@ description = "GPU-accelerated H.264 video encoding using NVIDIA NVENC"
 dynlink-cuda = { path = "dynlink-cuda" }
 dynlink-nvidia-encode = { path = "dynlink-nvidia-encode" }
 thiserror.workspace = true
+
+[lints]
+workspace = true

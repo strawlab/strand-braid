@@ -13,3 +13,6 @@ braidz-rerun.workspace = true
 
 [build-dependencies]
 re_build_tools.workspace = true
+
+[lints]
+workspace = true

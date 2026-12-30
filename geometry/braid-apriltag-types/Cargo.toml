@@ -7,3 +7,6 @@ description = "AprilTag detection type definitions for the Braid ecosystem"
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
+
+[lints]
+workspace = true

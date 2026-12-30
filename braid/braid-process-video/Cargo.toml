@@ -50,3 +50,6 @@ serde_json.workspace = true
 tempfile.workspace = true
 
 download-verify.workspace = true
+
+[lints]
+workspace = true

@@ -14,3 +14,6 @@ thread-control = "0.1.2"
 
 ci2 = { path = "../ci2" }
 machine-vision-formats.workspace = true
+
+[lints]
+workspace = true

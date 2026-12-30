@@ -19,3 +19,6 @@ strand-datetime-conversion.workspace = true
 
 [dev-dependencies]
 strand-dynamic-frame.workspace = true
+
+[lints]
+workspace = true

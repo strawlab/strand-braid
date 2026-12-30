@@ -23,3 +23,6 @@ json-lines.workspace = true
 
 strand-led-box-comms.workspace = true
 env-tracing-logger.workspace = true
+
+[lints]
+workspace = true

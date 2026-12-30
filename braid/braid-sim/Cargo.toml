@@ -60,3 +60,6 @@ required-features = ["inprocess"]
 [[bin]]
 name = "braid-sim-plot"
 path = "src/bin/braid-sim-plot.rs"
+
+[lints]
+workspace = true

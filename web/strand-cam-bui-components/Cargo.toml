@@ -38,3 +38,6 @@ features = [
   "Response",
   "Window",
 ]
+
+[lints]
+workspace = true

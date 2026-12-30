@@ -14,3 +14,6 @@ tracing-subscriber.workspace = true
 
 mcsc-native.workspace = true
 flydra-mvg.workspace = true
+
+[lints]
+workspace = true

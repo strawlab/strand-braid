@@ -8,3 +8,6 @@ description = "silently handle unexpected EOF when reading truncated CSV files"
 
 [dependencies]
 csv.workspace = true
+
+[lints]
+workspace = true

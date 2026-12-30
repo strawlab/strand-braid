@@ -34,3 +34,6 @@ zip-or-dir.workspace = true
 [dev-dependencies]
 download-verify.workspace = true
 env-tracing-logger.workspace = true
+
+[lints]
+workspace = true

@@ -44,3 +44,6 @@ mcsc-structs.workspace = true
 [features]
 with-rerun = ["dep:re_sdk", "dep:re_build_info", "bundle-adj/with-rerun"]
 with-octave = ["mcsc-structs/with-octave"]
+
+[lints]
+workspace = true

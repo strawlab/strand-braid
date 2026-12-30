@@ -36,3 +36,6 @@ features = [
     "DataTransfer",
     "DragEvent",
 ]
+
+[lints]
+workspace = true
