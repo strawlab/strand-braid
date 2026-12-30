@@ -1057,7 +1057,7 @@ mod tests {
     }
 
     #[test]
-    fn test_to_from_pmat() {
+    fn test_to_from_pmat() -> eyre::Result<()> {
         for (name, cam1) in crate::tests::get_test_cameras().iter() {
             println!("\n\n\ntesting camera {name}");
             let pmat = match cam1.as_pmat() {
@@ -1068,9 +1068,10 @@ mod tests {
                 }
             };
             assert!(is_pmat_same(cam1, pmat));
-            let cam2 = crate::Camera::from_pmat(cam1.width(), cam1.height(), pmat).unwrap();
+            let cam2 = crate::Camera::from_pmat(cam1.width(), cam1.height(), pmat)?;
             assert!(is_similar(cam1, &cam2));
         }
+        Ok(())
     }
 
     #[test]
@@ -1085,33 +1086,34 @@ mod tests {
     }
 
     #[test]
-    fn test_flipped_camera_with_distortion_and_skew() {
+    fn test_flipped_camera_with_distortion_and_skew() -> eyre::Result<()> {
         // `get_test_cameras()` returns only a linear camera without skew.
         let extrinsics = crate::extrinsics::make_default_extrinsics();
         for (name, intrinsics) in crate::tests::get_test_intrinsics() {
-            let cam1 = crate::Camera::new(640, 480, extrinsics.clone(), intrinsics).unwrap();
+            let cam1 = crate::Camera::new(640, 480, extrinsics.clone(), intrinsics)?;
             let cam2 = cam1.flip().expect("flip cam");
             assert!(is_similar(&cam1, &cam2), "results not similar for {name}");
         }
+        Ok(())
     }
 
     #[test]
-    fn test_pymvg_rejects_rational_polynomial() {
+    fn test_pymvg_rejects_rational_polynomial() -> eyre::Result<()> {
         use opencv_ros_camera::{Distortion, DistortionModel, RosOpenCvIntrinsics};
         let distortion = Distortion::new(
             DistortionModel::RationalPolynomial,
             &[0.1, 0.01, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0],
-        )
-        .unwrap();
+        )?;
         let intrinsics = RosOpenCvIntrinsics::from_params_with_distortion(
             100.0, 100.0, 320.0, 240.0, distortion,
         );
         let extrinsics = crate::extrinsics::make_default_extrinsics();
-        let cam = crate::Camera::new(640, 480, extrinsics, intrinsics).unwrap();
+        let cam = crate::Camera::new(640, 480, extrinsics, intrinsics)?;
         assert!(matches!(
             cam.to_pymvg("cam1"),
             Err(crate::MvgError::UnknownDistortionModel)
         ));
+        Ok(())
     }
 
     #[test]
@@ -1183,10 +1185,11 @@ mod tests {
     }
 
     #[test]
-    fn test_serde() {
+    fn test_serde() -> eyre::Result<()> {
         let expected = crate::Camera::<f64>::default();
-        let buf = serde_json::to_string(&expected).unwrap();
-        let actual: crate::Camera<f64> = serde_json::from_str(&buf).unwrap();
+        let buf = serde_json::to_string(&expected)?;
+        let actual: crate::Camera<f64> = serde_json::from_str(&buf)?;
         assert!(expected == actual);
+        Ok(())
     }
 }

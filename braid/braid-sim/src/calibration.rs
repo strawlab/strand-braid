@@ -106,18 +106,19 @@ mod tests {
     /// With the default (identity) perturbation, the tracking calibration is the
     /// perfect generation calibration: their flydra-XML serializations match.
     #[test]
-    fn identity_perturbation_matches_perfect() {
+    fn identity_perturbation_matches_perfect() -> eyre::Result<()> {
         let s = demo_scenario();
         assert!(s.calibration_perturbation.is_identity());
-        let perfect = to_flydra_xml_string(&build_calibration(&s).unwrap()).unwrap();
-        let tracking = to_flydra_xml_string(&build_tracking_calibration(&s).unwrap()).unwrap();
+        let perfect = to_flydra_xml_string(&build_calibration(&s)?)?;
+        let tracking = to_flydra_xml_string(&build_tracking_calibration(&s)?)?;
         assert_eq!(perfect, tracking);
+        Ok(())
     }
 
     /// A nonzero perturbation changes the tracking calibration (so reprojection
     /// error becomes nonzero) and is deterministic for a fixed `(scenario, seed)`.
     #[test]
-    fn nonzero_perturbation_differs_and_is_deterministic() {
+    fn nonzero_perturbation_differs_and_is_deterministic() -> eyre::Result<()> {
         let mut s = demo_scenario();
         s.calibration_perturbation = CalibrationPerturbation {
             camera_position_m: 0.005,
@@ -125,15 +126,16 @@ mod tests {
             focal_length_px: 3.0,
             principal_point_px: 2.0,
         };
-        let perfect = to_flydra_xml_string(&build_calibration(&s).unwrap()).unwrap();
-        let tracking = to_flydra_xml_string(&build_tracking_calibration(&s).unwrap()).unwrap();
+        let perfect = to_flydra_xml_string(&build_calibration(&s)?)?;
+        let tracking = to_flydra_xml_string(&build_tracking_calibration(&s)?)?;
         assert_ne!(
             perfect, tracking,
             "perturbation should change the calibration"
         );
 
         // Deterministic: rebuilding yields the identical perturbed calibration.
-        let again = to_flydra_xml_string(&build_tracking_calibration(&s).unwrap()).unwrap();
+        let again = to_flydra_xml_string(&build_tracking_calibration(&s)?)?;
         assert_eq!(tracking, again);
+        Ok(())
     }
 }

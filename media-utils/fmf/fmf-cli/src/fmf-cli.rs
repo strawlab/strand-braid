@@ -394,13 +394,12 @@ fn main() -> Result<()> {
 
 /// The names in `dir`, sorted.
 #[cfg(test)]
-fn names_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
+fn names_in(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+    let mut names = std::fs::read_dir(dir)?
+        .map(|entry| entry.map(|e| e.file_name()))
+        .collect::<std::io::Result<Vec<_>>>()?;
     names.sort();
-    names
+    Ok(names)
 }
 
 /// Write an FMF file of three small frames at `path`.
@@ -413,7 +412,7 @@ fn write_test_fmf(path: &Path) -> anyhow::Result<()> {
         let frame =
             machine_vision_formats::owned::OImage::<Mono8>::new(32, 16, 32, vec![i * 60; 32 * 16])
                 .unwrap();
-        let stamp = jiff::Timestamp::new(61 + i64::from(i), 0).unwrap();
+        let stamp = jiff::Timestamp::new(61 + i64::from(i), 0)?;
         writer.write(&frame, stamp)?;
     }
     writer.close()?;
@@ -429,7 +428,7 @@ fn exports_leave_only_their_output() -> anyhow::Result<()> {
     write_test_fmf(&input)?;
 
     export_fmf(input.clone(), None, Some(dir.path().join("out.fmf")), None)?;
-    assert_eq!(names_in(dir.path()), ["in.fmf", "out.fmf"]);
+    assert_eq!(names_in(dir.path())?, ["in.fmf", "out.fmf"]);
     assert_eq!(fmf::FMFReader::new(dir.path().join("out.fmf"))?.count(), 3);
 
     export_y4m(ExportY4m {
@@ -441,7 +440,7 @@ fn exports_leave_only_their_output() -> anyhow::Result<()> {
         aspect_numerator: 1,
         aspect_denominator: 1,
     })?;
-    assert_eq!(names_in(dir.path()), ["in.fmf", "out.fmf", "out.y4m"]);
+    assert_eq!(names_in(dir.path())?, ["in.fmf", "out.fmf", "out.y4m"]);
     Ok(())
 }
 
@@ -455,7 +454,7 @@ fn failed_export_leaves_no_output() -> anyhow::Result<()> {
     let truncated = dir.path().join("truncated.fmf");
     let bytes = std::fs::read(&complete)?;
     std::fs::write(&truncated, &bytes[..bytes.len() - 100])?;
-    let before = names_in(dir.path());
+    let before = names_in(dir.path())?;
 
     assert!(
         export_fmf(
@@ -466,7 +465,7 @@ fn failed_export_leaves_no_output() -> anyhow::Result<()> {
         )
         .is_err()
     );
-    assert_eq!(names_in(dir.path()), before);
+    assert_eq!(names_in(dir.path())?, before);
 
     let earlier = dir.path().join("earlier.fmf");
     std::fs::write(&earlier, "from an earlier run")?;
@@ -479,7 +478,7 @@ fn failed_export_leaves_no_output() -> anyhow::Result<()> {
 fn test_y4m() -> anyhow::Result<()> {
     use machine_vision_formats::pixel_format::{Mono8, RGB8};
 
-    let start = jiff::Timestamp::new(61, 0).unwrap();
+    let start = jiff::Timestamp::new(61, 0)?;
     for output_colorspace in [Colorspace::Cmono, Colorspace::C420paldv] {
         for input_colorspace in [PixFmt::Mono8, PixFmt::RGB8] {
             let tmpdir = tempfile::tempdir()?;
@@ -491,13 +490,13 @@ fn test_y4m() -> anyhow::Result<()> {
             const STEP: u8 = 32;
             assert_eq!(W * STEP as usize, 256);
 
-            let width: u32 = W.try_into().unwrap();
+            let width: u32 = W.try_into()?;
             let height = 4;
 
             let mut image_data = vec![0u8; W * height as usize];
             for row_data in image_data.as_chunks_mut::<W>().0.iter_mut() {
                 for (col, el) in row_data.iter_mut().enumerate() {
-                    let col: u8 = col.try_into().unwrap();
+                    let col: u8 = col.try_into()?;
                     *el = STEP * col;
                 }
             }
@@ -506,7 +505,7 @@ fn test_y4m() -> anyhow::Result<()> {
             let frame = machine_vision_formats::owned::OImage::<Mono8>::new(
                 width,
                 height,
-                width.try_into().unwrap(),
+                width.try_into()?,
                 image_data,
             )
             .unwrap();

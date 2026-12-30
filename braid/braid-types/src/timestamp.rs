@@ -136,11 +136,12 @@ fn test_nan_handling() {
 /// Ensure that conversion with particular floating point representation remains
 /// fixed. This is important for backwards compatibility of saved data.
 #[test]
-fn ensure_conversion() {
-    let t1 = jiff::Timestamp::new(60, 123_456_789).unwrap();
+fn ensure_conversion() -> eyre::Result<()> {
+    let t1 = jiff::Timestamp::new(60, 123_456_789)?;
     let t2 = FlydraFloatTimestampLocal::<HostClock>::from(t1);
     let t3 = t2.value_f64.into_inner();
     assert!((t3 - 60.123456789).abs() < 1e-10);
     let t4: jiff::Timestamp = (&t2).into();
     assert_eq!(t1, t4);
+    Ok(())
 }

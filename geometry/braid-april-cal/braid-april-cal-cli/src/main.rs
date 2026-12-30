@@ -838,25 +838,25 @@ mod test {
         mut archive: ZipArchive<R>,
         mcsc_dir_name: &Utf8Path,
     ) -> Result<()> {
-        fs::create_dir_all(mcsc_dir_name).unwrap();
+        fs::create_dir_all(mcsc_dir_name)?;
         for i in 0..archive.len() {
-            let mut file = archive.by_index(i).unwrap();
+            let mut file = archive.by_index(i)?;
             let outpath = match file.enclosed_name() {
-                Some(path) => Utf8PathBuf::from_path_buf(path.to_owned()).unwrap(),
+                Some(path) => Utf8PathBuf::try_from(path.to_owned())?,
                 None => continue,
             };
             let outpath = mcsc_dir_name.join(outpath);
 
             if file.name()?.ends_with('/') {
-                fs::create_dir_all(&outpath).unwrap();
+                fs::create_dir_all(&outpath)?;
             } else {
                 if let Some(p) = outpath.parent()
                     && !p.exists()
                 {
-                    fs::create_dir_all(p).unwrap();
+                    fs::create_dir_all(p)?;
                 }
-                let mut outfile = fs::File::create(&outpath).unwrap();
-                io::copy(&mut file, &mut outfile).unwrap();
+                let mut outfile = fs::File::create(&outpath)?;
+                io::copy(&mut file, &mut outfile)?;
             }
         }
         Ok(())
@@ -875,12 +875,10 @@ mod test {
             format!("{}/{}", URL_BASE, FNAME).as_str(),
             &local_fname,
             &download_verify::Hash::Sha256(SHA256SUM.into()),
-        )
-        .unwrap();
+        )?;
 
         let data_root_dir = tempfile::tempdir()?; // will cleanup on drop
-        let data_root_dir_name =
-            camino::Utf8PathBuf::from_path_buf(data_root_dir.path().to_path_buf()).unwrap();
+        let data_root_dir_name = camino::Utf8PathBuf::try_from(data_root_dir.path().to_path_buf())?;
         let output_xml = data_root_dir_name.join("output.xml");
 
         // let data_root_dir_name = Utf8PathBuf::from("scratch/braid-april-cal-test-data-root");

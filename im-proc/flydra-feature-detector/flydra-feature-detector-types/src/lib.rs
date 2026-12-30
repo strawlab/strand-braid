@@ -189,14 +189,17 @@ mod tests {
     use super::*;
     use strand_http_video_streaming_types::PolygonParams;
 
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
     #[test]
-    fn empty_config_is_the_default() {
-        let cfg: ImPtDetectCfg = strand_yaml::from_str("{}").unwrap();
+    fn empty_config_is_the_default() -> TestResult {
+        let cfg: ImPtDetectCfg = strand_yaml::from_str("{}")?;
         assert_eq!(cfg, ImPtDetectCfg::default());
+        Ok(())
     }
 
     #[test]
-    fn only_the_relevant_field_need_be_given() {
+    fn only_the_relevant_field_need_be_given() -> TestResult {
         // The whole point of the per-field defaults: a user restricting the
         // tracking region says only that.
         let cfg: ImPtDetectCfg = strand_yaml::from_str(
@@ -208,8 +211,7 @@ mod tests {
     - [600.0, 400.0]
     - [100.0, 400.0]
 ",
-        )
-        .unwrap();
+        )?;
         assert_eq!(
             cfg,
             ImPtDetectCfg {
@@ -219,13 +221,14 @@ mod tests {
                 ..Default::default()
             }
         );
+        Ok(())
     }
 
     /// The settings as Strand Camera 1.0.0-rc.6 wrote them, in the browser
     /// UI and in the header of a `flytrax*.csv` file. They are written the
     /// same way now, so that version reads what this one writes.
     #[test]
-    fn written_and_read_as_by_1_0_0_rc_6() {
+    fn written_and_read_as_by_1_0_0_rc_6() -> TestResult {
         let written_by_rc_6 = "\
 do_update_background_model: true
 polarity: DetectLight
@@ -266,19 +269,20 @@ valid_region:
                 radius: 50,
             }),
         };
-        assert_eq!(strand_yaml::to_string(&cfg).unwrap(), written_by_rc_6);
-        let read: ImPtDetectCfg = strand_yaml::from_str(written_by_rc_6).unwrap();
+        assert_eq!(strand_yaml::to_string(&cfg)?, written_by_rc_6);
+        let read: ImPtDetectCfg = strand_yaml::from_str(written_by_rc_6)?;
         assert_eq!(read, cfg);
+        Ok(())
     }
 
     #[test]
-    fn a_partial_config_keeps_other_defaults() {
-        let cfg: ImPtDetectCfg =
-            strand_yaml::from_str("diff_threshold: 15\nmax_num_points: 4\n").unwrap();
+    fn a_partial_config_keeps_other_defaults() -> TestResult {
+        let cfg: ImPtDetectCfg = strand_yaml::from_str("diff_threshold: 15\nmax_num_points: 4\n")?;
         assert_eq!(cfg.diff_threshold, 15);
         assert_eq!(cfg.max_num_points, 4);
         assert_eq!(cfg.n_sigma, ImPtDetectCfg::default().n_sigma);
         assert_eq!(cfg.valid_region, Shape::Everything);
+        Ok(())
     }
 
     #[test]
@@ -292,13 +296,14 @@ valid_region:
     }
 
     #[test]
-    fn full_config_still_round_trips() {
+    fn full_config_still_round_trips() -> TestResult {
         let orig = ImPtDetectCfg {
             polarity: ContrastPolarity::DetectDark,
             use_cmp: false,
             ..Default::default()
         };
-        let buf = strand_yaml::to_string(&orig).unwrap();
-        assert_eq!(orig, strand_yaml::from_str::<ImPtDetectCfg>(&buf).unwrap());
+        let buf = strand_yaml::to_string(&orig)?;
+        assert_eq!(orig, strand_yaml::from_str::<ImPtDetectCfg>(&buf)?);
+        Ok(())
     }
 }

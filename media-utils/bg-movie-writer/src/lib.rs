@@ -206,8 +206,10 @@ mod tests {
     use machine_vision_formats::PixFmt;
     use strand_dynamic_frame::DynamicFrameOwned;
 
+    type TestResult<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
+
     #[test]
-    fn ffmpeg_encoder_probe_checks_exit_status() {
+    fn ffmpeg_encoder_probe_checks_exit_status() -> TestResult {
         let frame =
             DynamicFrameOwned::from_buf(64, 32, 64, vec![0; 64 * 32], PixFmt::Mono8).unwrap();
         let probe = |codec: &str| {
@@ -219,8 +221,9 @@ mod tests {
                 &frame.borrow(),
             )
         };
-        probe("libx264").unwrap();
+        probe("libx264")?;
         assert!(probe("nonexistent_strand_cam_encoder").is_err());
+        Ok(())
     }
 
     /// Regression test: a writer error in the background thread must be
@@ -232,7 +235,7 @@ mod tests {
     /// thread by giving the ffmpeg writer a filename that does not end in
     /// `.mp4` (this fails before any external `ffmpeg` process is spawned).
     #[test]
-    fn writer_error_is_reported_without_panic() {
+    fn writer_error_is_reported_without_panic() -> TestResult {
         let cfg = strand_cam_remote_control::RecordingConfig::default();
         let bad_path = std::env::temp_dir().join("bg_movie_writer_test.not_mp4");
         let mut wtr = BgMovieWriter::new(cfg, 10, bad_path);
@@ -256,47 +259,47 @@ mod tests {
         // Further calls must still behave gracefully (the mutex must not be
         // poisoned) and must not panic.
         let _ = wtr.write(frame, ts);
-        wtr.finish().unwrap();
+        wtr.finish()?;
+        Ok(())
     }
 
     /// The names in `dir`, sorted.
-    fn names_in(dir: &std::path::Path) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(dir)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .collect();
+    fn names_in(dir: &std::path::Path) -> std::io::Result<Vec<std::ffi::OsString>> {
+        let mut names = std::fs::read_dir(dir)?
+            .map(|entry| entry.map(|e| e.file_name()))
+            .collect::<std::io::Result<Vec<_>>>()?;
         names.sort();
-        names
+        Ok(names)
     }
 
     /// Poll until `done()` holds. The writer works in its own thread.
-    fn wait_until(what: &str, done: impl Fn() -> bool) {
+    fn wait_until(what: &str, done: impl Fn() -> TestResult<bool>) -> TestResult {
         for _ in 0..1000 {
-            if done() {
-                return;
+            if done()? {
+                return Ok(());
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        panic!("timed out waiting until {what}");
+        Err(format!("timed out waiting until {what}").into())
     }
 
     #[test]
-    fn ffmpeg_libx264_recording() {
-        check_ffmpeg_recording("libx264");
+    fn ffmpeg_libx264_recording() -> TestResult {
+        check_ffmpeg_recording("libx264")
     }
 
     #[test]
     #[ignore = "requires an NVIDIA GPU and ffmpeg with h264_nvenc"]
-    fn ffmpeg_nvenc_recording() {
-        check_ffmpeg_recording("h264_nvenc");
+    fn ffmpeg_nvenc_recording() -> TestResult {
+        check_ffmpeg_recording("h264_nvenc")
     }
 
-    fn check_ffmpeg_recording(codec: &str) {
+    fn check_ffmpeg_recording(codec: &str) -> TestResult {
         use strand_cam_remote_control::{
             FfmpegRecordingConfig, RecordingConfig, RecordingFrameRate,
         };
 
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("recording.mp4");
         let mut cfg = FfmpegRecordingConfig {
             max_framerate: RecordingFrameRate::Unlimited,
@@ -307,24 +310,22 @@ mod tests {
             DynamicFrameOwned::from_buf(640, 480, 640, vec![128; 640 * 480], PixFmt::Mono8)
                 .unwrap(),
         );
-        test_ffmpeg_encoder(&cfg.codec_args, &frame.borrow()).unwrap();
+        test_ffmpeg_encoder(&cfg.codec_args, &frame.borrow())?;
         let mut writer = BgMovieWriter::new(RecordingConfig::Ffmpeg(cfg), 10, path.clone());
         let start = jiff::Timestamp::now();
         for i in 0..3 {
-            writer
-                .write(
-                    frame.clone(),
-                    start + jiff::SignedDuration::from_millis(40 * i),
-                )
-                .unwrap();
+            writer.write(
+                frame.clone(),
+                start + jiff::SignedDuration::from_millis(40 * i),
+            )?;
         }
-        writer.finish().unwrap();
+        writer.finish()?;
         wait_until("FFmpeg recording is complete", || {
-            if let Some(err) = writer.err_from_worker.lock().unwrap().as_ref() {
-                panic!("FFmpeg recording failed: {err}");
+            if let Some(err) = writer.err_from_worker.lock().unwrap().take() {
+                return Err(err.into());
             }
-            path.is_file()
-        });
+            Ok(path.is_file())
+        })?;
         let decoded = std::process::Command::new("ffmpeg")
             .args(["-v", "error", "-i"])
             .arg(path)
@@ -343,8 +344,7 @@ mod tests {
                 "rawvideo",
                 "-",
             ])
-            .output()
-            .unwrap();
+            .output()?;
         assert!(
             decoded.status.success(),
             "{}",
@@ -359,17 +359,18 @@ mod tests {
                 "non-neutral chroma"
             );
         }
+        Ok(())
     }
 
     /// A recording made by a built-in encoder is written as
     /// `<name>.mp4.partial`, and is at `<name>.mp4` only once it is finished.
     #[test]
-    fn recording_is_at_its_own_name_only_when_finished() {
+    fn recording_is_at_its_own_name_only_when_finished() -> TestResult {
         use strand_cam_remote_control::{
             Mp4Codec, Mp4RecordingConfig, RecordingConfig, RecordingFrameRate,
         };
 
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir()?;
         let mp4_path = dir.path().join("movie.mp4");
         let cfg = RecordingConfig::Mp4(Mp4RecordingConfig {
             codec: Mp4Codec::H264LessAvc,
@@ -386,18 +387,18 @@ mod tests {
             wtr.write(
                 frame.clone(),
                 start + jiff::SignedDuration::from_millis(40 * i),
-            )
-            .unwrap();
+            )?;
         }
 
         wait_until("the recording has started", || {
-            names_in(dir.path()) == ["movie.mp4.partial"]
-        });
+            Ok(names_in(dir.path())? == ["movie.mp4.partial"])
+        })?;
 
-        wtr.finish().unwrap();
+        wtr.finish()?;
         wait_until("the recording is in place", || {
-            names_in(dir.path()) == ["movie.mp4"]
-        });
-        assert!(std::fs::metadata(&mp4_path).unwrap().len() > 0);
+            Ok(names_in(dir.path())? == ["movie.mp4"])
+        })?;
+        assert!(std::fs::metadata(&mp4_path)?.len() > 0);
+        Ok(())
     }
 }

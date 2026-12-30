@@ -340,21 +340,24 @@ mod valid_region_tests {
         cam
     }
 
+    type TestResult = std::result::Result<(), Box<dyn std::error::Error>>;
+
     #[test]
-    fn show_polygon_valid_region_toml() {
+    fn show_polygon_valid_region_toml() -> TestResult {
         let cfg = BraidConfig {
             cameras: vec![polygon_camera_config()],
             ..Default::default()
         };
-        let buf = toml::to_string_pretty(&cfg).unwrap();
+        let buf = toml::to_string_pretty(&cfg)?;
         println!("--- full braid config .toml ---\n{buf}");
 
-        let cfg2: BraidConfig = toml::from_str(&buf).unwrap();
+        let cfg2: BraidConfig = toml::from_str(&buf)?;
         assert_eq!(cfg.cameras, cfg2.cameras);
+        Ok(())
     }
 
     #[test]
-    fn parse_polygon_valid_region_toml() {
+    fn parse_polygon_valid_region_toml() -> TestResult {
         // The minimal form: `ImPtDetectCfg` defaults every field, so a user
         // restricting the tracking region writes only the region.
         let buf = r#"
@@ -373,7 +376,7 @@ points = [
     [100.0, 400.0],
 ]
 "#;
-        let cfg: BraidConfig = toml::from_str(buf).unwrap();
+        let cfg: BraidConfig = toml::from_str(buf)?;
         let expected_region = Shape::Polygon(PolygonParams {
             points: vec![
                 (100.0, 50.0),
@@ -391,12 +394,13 @@ points = [
             },
             "only valid_region should differ from the defaults"
         );
+        Ok(())
     }
 
     /// The forms documented in the user's guide must parse. These are copied
     /// from `docs/user-docs/users-guide/src/parameters_for_object_detection_and_tracking.md`.
     #[test]
-    fn documented_valid_region_forms_parse() {
+    fn documented_valid_region_forms_parse() -> TestResult {
         use strand_http_video_streaming_types::CircleParams;
 
         let one_circle = r#"
@@ -408,7 +412,7 @@ center_x = 320
 center_y = 256
 radius = 200
 "#;
-        let cfg: BraidConfig = toml::from_str(one_circle).unwrap();
+        let cfg: BraidConfig = toml::from_str(one_circle)?;
         assert_eq!(
             cfg.cameras[0].point_detection_config.valid_region,
             Shape::Circle(CircleParams {
@@ -432,7 +436,7 @@ center_x = 480
 center_y = 256
 radius = 120
 "#;
-        let cfg: BraidConfig = toml::from_str(two_circles).unwrap();
+        let cfg: BraidConfig = toml::from_str(two_circles)?;
         assert_eq!(
             cfg.cameras[0].point_detection_config.valid_region,
             Shape::MultipleCircles(vec![
@@ -456,7 +460,7 @@ name = "Basler-40116750"
 [cameras.point_detection_config]
 valid_region = "Everything"
 "#;
-        let cfg: BraidConfig = toml::from_str(everything).unwrap();
+        let cfg: BraidConfig = toml::from_str(everything)?;
         assert_eq!(
             cfg.cameras[0].point_detection_config.valid_region,
             Shape::Everything
@@ -479,21 +483,24 @@ points = [
     [0.0, 512.0],
 ]
 "#;
-        let cfg: BraidConfig = toml::from_str(u_shape).unwrap();
+        let cfg: BraidConfig = toml::from_str(u_shape)?;
         match &cfg.cameras[0].point_detection_config.valid_region {
             Shape::Polygon(p) => assert_eq!(p.points.len(), 8),
             other => panic!("expected a polygon, got {other:?}"),
         }
+
+        Ok(())
     }
 
     #[test]
-    fn show_polygon_valid_region_yaml() {
+    fn show_polygon_valid_region_yaml() -> TestResult {
         // Strand Camera's browser UI and its saved-to-disk object detection
         // config use YAML rather than TOML.
         let cfg: ImPtDetectCfg = polygon_camera_config().point_detection_config;
-        let buf = strand_yaml::to_string(&cfg).unwrap();
+        let buf = strand_yaml::to_string(&cfg)?;
         println!("--- ImPtDetectCfg .yaml ---\n{buf}");
-        let cfg2: ImPtDetectCfg = strand_yaml::from_str(&buf).unwrap();
+        let cfg2: ImPtDetectCfg = strand_yaml::from_str(&buf)?;
         assert_eq!(cfg, cfg2);
+        Ok(())
     }
 }

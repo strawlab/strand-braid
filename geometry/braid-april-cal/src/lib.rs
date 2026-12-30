@@ -753,16 +753,16 @@ mod test {
     }
 
     #[test]
-    fn restricted_fit_recovers_zero_skew_camera() {
+    fn restricted_fit_recovers_zero_skew_camera() -> anyhow::Result<()> {
         let cfg = cfg();
         let points = synthetic_points(5, 0.6, 1.0);
         assert!(points.len() >= MIN_POINTS_FOR_DISTORTION);
 
         let dlt_points: Vec<_> = points.iter().map(|x| x.clone().into()).collect();
-        let linear_cam = dlt(&cfg, &dlt_points).unwrap();
+        let linear_cam = dlt(&cfg, &dlt_points)?;
         let dlt_dist = compute_mean_reproj_dist(&linear_cam, &points);
 
-        let sln = dlt_then_restricted_fit(&cfg, &points).unwrap();
+        let sln = dlt_then_restricted_fit(&cfg, &points)?;
         let cam = sln.final_cam;
         let dist = compute_mean_reproj_dist(&cam, &points);
         println!("mean reprojection distance: DLT {dlt_dist:.3}, restricted fit {dist:.3}");
@@ -792,6 +792,7 @@ mod test {
             true_cam().extrinsics().camcenter(),
             epsilon = 0.01
         );
+        Ok(())
     }
 
     #[test]
@@ -814,7 +815,7 @@ mod test {
     }
 
     #[test]
-    fn coplanar_points_are_refused() {
+    fn coplanar_points_are_refused() -> anyhow::Result<()> {
         let cfg = cfg();
         let thin = synthetic_points(5, 0.003, 1.0);
         let err = dlt_then_restricted_fit(&cfg, &thin).err().unwrap();
@@ -822,8 +823,9 @@ mod test {
         assert_eq!(err.cam_name.as_deref(), Some("synthetic"));
         // Slightly thicker than the threshold still calibrates well.
         let ok = synthetic_points(5, 0.03, 1.0);
-        let sln = dlt_then_restricted_fit(&cfg, &ok).unwrap();
+        let sln = dlt_then_restricted_fit(&cfg, &ok)?;
         assert!(compute_mean_reproj_dist(&sln.final_cam, &ok) < 0.5);
+        Ok(())
     }
 
     #[test]
@@ -836,13 +838,14 @@ mod test {
     }
 
     #[test]
-    fn few_points_fit_without_distortion() {
+    fn few_points_fit_without_distortion() -> anyhow::Result<()> {
         let cfg = cfg();
         let points: Vec<_> = synthetic_points(2, 0.6, 1.0).into_iter().take(10).collect();
         assert!(points.len() < MIN_POINTS_FOR_DISTORTION);
-        let sln = dlt_then_restricted_fit(&cfg, &points).unwrap();
+        let sln = dlt_then_restricted_fit(&cfg, &points)?;
         let i = sln.final_cam.intrinsics();
         assert_eq!(i.skew(), 0.0);
         assert!(i.distortion().is_linear());
+        Ok(())
     }
 }

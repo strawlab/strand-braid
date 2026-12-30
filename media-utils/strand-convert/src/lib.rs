@@ -266,9 +266,10 @@ impl std::str::FromStr for MinMax {
 }
 
 #[test]
-fn test_min_max_from_str() {
-    let x: MinMax = "1-2".parse().unwrap();
+fn test_min_max_from_str() -> eyre::Result<()> {
+    let x: MinMax = "1-2".parse()?;
     assert_eq!(x, MinMax { min: 1, max: 2 });
+    Ok(())
 }
 
 impl std::fmt::Display for Encoder {
@@ -280,12 +281,13 @@ impl std::fmt::Display for Encoder {
 }
 
 #[test]
-fn test_encoder_get_name() {
+fn test_encoder_get_name() -> eyre::Result<()> {
     for e in Encoder::value_variants() {
         let name = format!("{e}");
-        let e2 = Encoder::from_str(&name, false).unwrap();
+        let e2 = Encoder::from_str(&name, false).map_err(eyre::Report::msg)?;
         assert_eq!(e, &e2);
     }
+    Ok(())
 }
 
 enum TimingInfo {

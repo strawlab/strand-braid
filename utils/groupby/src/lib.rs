@@ -322,18 +322,19 @@ mod tests {
     }
 
     #[test]
-    fn buffered_sort_empty() {
+    fn buffered_sort_empty() -> Result<(), u8> {
         let foos = vec![];
         let foos_iter = foos.into_iter().map(|x| {
             let r: Result<Foo, u8> = Ok(x);
             r
         });
-        let mut sorted_iter = BufferedSortIter::new(foos_iter, 100).unwrap();
+        let mut sorted_iter = BufferedSortIter::new(foos_iter, 100)?;
         assert!(sorted_iter.next().is_none());
+        Ok(())
     }
 
     #[test]
-    fn buffered_sort_results() {
+    fn buffered_sort_results() -> Result<(), u8> {
         let foos = vec![
             Foo { x: 1 },
             Foo { x: 3 },
@@ -349,7 +350,7 @@ mod tests {
             let r: Result<Foo, u8> = Ok(x);
             r
         });
-        let mut sorted_iter = BufferedSortIter::new(foos_iter, 100).unwrap();
+        let mut sorted_iter = BufferedSortIter::new(foos_iter, 100)?;
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 1 })));
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 1 })));
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 1 })));
@@ -360,6 +361,7 @@ mod tests {
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 3 })));
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 4 })));
         assert!(sorted_iter.next().is_none());
+        Ok(())
     }
 
     #[test]
@@ -395,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn buffered_sort_results_partial() {
+    fn buffered_sort_results_partial() -> Result<(), u8> {
         // here bufsize is 4, which is enough
         let foos = vec![
             Foo { x: 1 },
@@ -411,7 +413,7 @@ mod tests {
             let r: Result<Foo, u8> = Ok(x);
             r
         });
-        let mut sorted_iter = BufferedSortIter::new(foos_iter, 4).unwrap();
+        let mut sorted_iter = BufferedSortIter::new(foos_iter, 4)?;
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 1 })));
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 1 })));
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 3 })));
@@ -421,5 +423,6 @@ mod tests {
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 3 })));
         assert!(sorted_iter.next() == Some(Ok(Foo { x: 4 })));
         assert!(sorted_iter.next().is_none());
+        Ok(())
     }
 }

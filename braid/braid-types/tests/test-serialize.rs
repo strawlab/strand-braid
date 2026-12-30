@@ -112,19 +112,20 @@ fn make_bare_test_packet() -> FlydraRawUdpPacket {
 /// The bytes on the wire are what they were with `serde_cbor`, so Strand
 /// Camera and Braid of this version and of 1.0.0-rc.6 understand each other.
 #[test]
-fn test_cbor_point() {
+fn test_cbor_point() -> eyre::Result<()> {
     let pt_orig = make_test_point();
     let from_rc_6 = unhex(POINT_FROM_1_0_0_RC_6);
 
     assert_eq!(self_described(&pt_orig), from_rc_6);
 
     // decode it.
-    let pt_new: FlydraRawUdpPoint = cbor2::from_slice(&from_rc_6).unwrap();
+    let pt_new: FlydraRawUdpPoint = cbor2::from_slice(&from_rc_6)?;
     assert_eq!(pt_new, pt_orig);
+    Ok(())
 }
 
 #[test]
-fn test_cbor_packet() {
+fn test_cbor_packet() -> eyre::Result<()> {
     let mut packet_orig = make_test_packet();
     packet_orig.points.push(make_test_point());
 
@@ -135,22 +136,23 @@ fn test_cbor_packet() {
         assert_eq!(self_described(&packet_orig), from_rc_6);
 
         // decode it.
-        let packet_new: FlydraRawUdpPacket = cbor2::from_slice(&from_rc_6).unwrap();
+        let packet_new: FlydraRawUdpPacket = cbor2::from_slice(&from_rc_6)?;
         assert_eq!(packet_new, packet_orig);
 
         // The tag is three bytes in front of the item, and not needed to decode it.
         assert_eq!(from_rc_6[..3], [0xd9, 0xd9, 0xf7]);
-        assert_eq!(cbor2::to_vec(&packet_orig).unwrap(), from_rc_6[3..]);
-        let packet_new: FlydraRawUdpPacket = cbor2::from_slice(&from_rc_6[3..]).unwrap();
+        assert_eq!(cbor2::to_vec(&packet_orig)?, from_rc_6[3..]);
+        let packet_new: FlydraRawUdpPacket = cbor2::from_slice(&from_rc_6[3..])?;
         assert_eq!(packet_new, packet_orig);
     }
+    Ok(())
 }
 
 #[test]
 fn test_serialize_timestamps_to_csv() -> eyre::Result<()> {
     let t1_orig = 123.123456789;
     let t2_orig = FlydraFloatTimestampLocal::<HostClock>::from(
-        "2100-01-01T00:01:01Z".parse::<jiff::Timestamp>().unwrap(),
+        "2100-01-01T00:01:01Z".parse::<jiff::Timestamp>()?,
     )
     .as_f64();
     let row_orig = TriggerClockInfoRow {
@@ -181,7 +183,7 @@ fn test_serialize_timestamps_to_csv() -> eyre::Result<()> {
 /// A camera built before `feature_detect_settings` existed does not send it.
 /// Braid must still accept its registration, reading the field as `None`.
 #[test]
-fn register_new_camera_without_feature_detect_settings() {
+fn register_new_camera_without_feature_detect_settings() -> eyre::Result<()> {
     use braid_types::{PngImageData, RawCamName, RegisterNewCamera};
 
     let older_camera = serde_json::json!({
@@ -192,7 +194,7 @@ fn register_new_camera_without_feature_detect_settings() {
         "camera_periodic_signal_period_usec": null,
     });
 
-    let msg: RegisterNewCamera = serde_json::from_value(older_camera).unwrap();
+    let msg: RegisterNewCamera = serde_json::from_value(older_camera)?;
     assert_eq!(msg.raw_cam_name, RawCamName::new("Basler-1234".to_string()));
     assert!(msg.feature_detect_settings.is_none());
 
@@ -207,6 +209,7 @@ fn register_new_camera_without_feature_detect_settings() {
         current_image_png: PngImageData::from(Vec::new()),
         camera_periodic_signal_period_usec: None,
     };
-    let buf = serde_json::to_string(&current).unwrap();
-    assert_eq!(current, serde_json::from_str(&buf).unwrap());
+    let buf = serde_json::to_string(&current)?;
+    assert_eq!(current, serde_json::from_str(&buf)?);
+    Ok(())
 }

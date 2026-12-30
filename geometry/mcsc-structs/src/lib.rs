@@ -99,7 +99,7 @@ impl From<DatMat<bool>> for DatMat<i8> {
 }
 
 #[test]
-fn test_transpose() {
+fn test_transpose() -> eyre::Result<()> {
     /*
     1, 2, 3
     4, 5, 6
@@ -110,11 +110,12 @@ fn test_transpose() {
     2, 5
     3, 6
      */
-    let a = DatMat::new(2, 3, vec![1, 2, 3, 4, 5, 6]).unwrap();
+    let a = DatMat::new(2, 3, vec![1, 2, 3, 4, 5, 6])?;
     let b = a.transpose();
     assert_eq!(b.rows, 3);
     assert_eq!(b.cols, 2);
     assert_eq!(b.vals, vec![1, 4, 2, 5, 3, 6]);
+    Ok(())
 }
 
 pub struct RadFile {

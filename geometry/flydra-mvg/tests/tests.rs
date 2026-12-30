@@ -35,12 +35,11 @@ fn generate_uv_raw(width: usize, height: usize) -> Vec<DistortedPixel<f64>> {
 }
 
 #[test]
-fn test_distortion_and_water_flydra_xml() {
+fn test_distortion_and_water_flydra_xml() -> flydra_mvg::Result<()> {
     // to fix: Camera.project_3d_to_pixel() for water must be called.
 
     let buf = include_str!("flydra/sample_calibration_water.xml");
-    let cams =
-        FlydraMultiCameraSystem::<f64>::from_flydra_xml(buf.as_bytes()).expect("from_flydra_xml");
+    let cams = FlydraMultiCameraSystem::<f64>::from_flydra_xml(buf.as_bytes())?;
 
     // check that basic camera 2d->3d->2d roundtrip works
     for cam in cams.cameras() {
@@ -69,7 +68,7 @@ fn test_distortion_and_water_flydra_xml() {
         assert_relative_eq!(actual.coords, expected.coords, max_relative = 1e-3);
     }
 
-    let pt_actual = cams.find3d_distorted(&points_orig).unwrap().point();
+    let pt_actual = cams.find3d_distorted(&points_orig)?.point();
 
     // In flydra, we get [ 0.0100904   0.02010991  0.04320179], which isn't
     // perfect, be we should at least get roughly that.
@@ -84,13 +83,13 @@ fn test_distortion_and_water_flydra_xml() {
         // distance along ray is height of camera above water surface.
         check_project_3d_roundtrip!(cam);
     }
+    Ok(())
 }
 
 #[test]
-fn test_distortion_above_water_flydra_xml() {
+fn test_distortion_above_water_flydra_xml() -> flydra_mvg::Result<()> {
     let buf = include_str!("flydra/sample_calibration_water.xml");
-    let cams =
-        FlydraMultiCameraSystem::<f64>::from_flydra_xml(buf.as_bytes()).expect("from_flydra_xml");
+    let cams = FlydraMultiCameraSystem::<f64>::from_flydra_xml(buf.as_bytes())?;
 
     // check that basic camera 2d->3d->2d roundtrip works
     for cam in cams.cameras() {
@@ -110,13 +109,14 @@ fn test_distortion_above_water_flydra_xml() {
         found_points.push((cam.name().to_string(), actual));
     }
 
-    let pt_actual = cams.find3d_distorted(&found_points).unwrap().point();
+    let pt_actual = cams.find3d_distorted(&found_points)?.point();
 
     assert_relative_eq!(pt.coords, pt_actual.coords, max_relative = 1e-5);
+    Ok(())
 }
 
 #[test]
-fn test_flydra_xml_writing() {
+fn test_flydra_xml_writing() -> flydra_mvg::Result<()> {
     for input_xml in [
         include_str!("flydra/sample_calibration.xml"),
         include_str!("flydra/sample_calibration_water.xml"),
@@ -124,16 +124,12 @@ fn test_flydra_xml_writing() {
     .iter()
     {
         let flydra_xml_orig = input_xml.as_bytes();
-        let cams_orig = FlydraMultiCameraSystem::<f64>::from_flydra_xml(flydra_xml_orig)
-            .expect("from_flydra_xml orig");
+        let cams_orig = FlydraMultiCameraSystem::<f64>::from_flydra_xml(flydra_xml_orig)?;
 
         let mut flydra_xml_new: Vec<u8> = Vec::new();
-        cams_orig
-            .to_flydra_xml(&mut flydra_xml_new)
-            .expect("to_flydra_xml");
+        cams_orig.to_flydra_xml(&mut flydra_xml_new)?;
 
-        let cams_new = FlydraMultiCameraSystem::<f64>::from_flydra_xml(flydra_xml_new.as_slice())
-            .expect("from_flydra_xml new");
+        let cams_new = FlydraMultiCameraSystem::<f64>::from_flydra_xml(flydra_xml_new.as_slice())?;
 
         for cam_orig in cams_orig.cameras() {
             let cam_new = cams_new.cam_by_name(cam_orig.name()).unwrap();
@@ -158,13 +154,13 @@ fn test_flydra_xml_writing() {
 
         assert_eq!(cams_orig.len(), cams_new.len());
     }
+    Ok(())
 }
 
 #[test]
-fn test_simple_flydra_xml() {
+fn test_simple_flydra_xml() -> flydra_mvg::Result<()> {
     let buf = include_str!("flydra/sample_calibration.xml");
-    let cams =
-        FlydraMultiCameraSystem::<f64>::from_flydra_xml(buf.as_bytes()).expect("from_flydra_xml");
+    let cams = FlydraMultiCameraSystem::<f64>::from_flydra_xml(buf.as_bytes())?;
 
     for cam in cams.cameras() {
         check_project_3d_roundtrip!(cam);
@@ -192,12 +188,13 @@ fn test_simple_flydra_xml() {
         assert_relative_eq!(actual.coords, expected.coords, max_relative = 1e-5);
     }
 
-    let pt_actual = cams.find3d_distorted(&points_orig).unwrap().point();
+    let pt_actual = cams.find3d_distorted(&points_orig)?.point();
     assert_relative_eq!(pt.coords, pt_actual.coords, max_relative = 1e-5);
+    Ok(())
 }
 
 #[test]
-fn test_jacobian() {
+fn test_jacobian() -> flydra_mvg::Result<()> {
     for input_xml in [
         include_str!("flydra/sample_calibration.xml"),
         include_str!("flydra/sample_calibration_water.xml"),
@@ -205,8 +202,7 @@ fn test_jacobian() {
     .iter()
     {
         let flydra_xml_orig = input_xml.as_bytes();
-        let cams = FlydraMultiCameraSystem::<f64>::from_flydra_xml(flydra_xml_orig)
-            .expect("from_flydra_xml orig");
+        let cams = FlydraMultiCameraSystem::<f64>::from_flydra_xml(flydra_xml_orig)?;
 
         let center = PointWorldFrame {
             coords: Point3::new(0.01, 0.02, -0.03),
@@ -218,7 +214,7 @@ fn test_jacobian() {
             let center_projected = cam.project_3d_to_pixel(&center).coords;
 
             // linearize camera model
-            let linearized_cam = cam.linearize_numerically_at(&center, 0.001).unwrap();
+            let linearized_cam = cam.linearize_numerically_at(&center, 0.001)?;
 
             // get the point with the (non-linear) camera model
             let nonlin = cam
@@ -237,21 +233,22 @@ fn test_jacobian() {
             }
         }
     }
+    Ok(())
 }
 
 #[test]
-fn test_flydra_xml_rejects_rational_polynomial() {
+fn test_flydra_xml_rejects_rational_polynomial() -> Result<(), Box<dyn std::error::Error>> {
     use flydra_mvg::FlydraCamera;
     use opencv_ros_camera::{Distortion, DistortionModel, RosOpenCvIntrinsics};
 
     let distortion = Distortion::new(
         DistortionModel::RationalPolynomial,
         &[0.1, 0.01, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0],
-    )
-    .unwrap();
+    )?;
     let intrinsics =
         RosOpenCvIntrinsics::from_params_with_distortion(100.0, 100.0, 320.0, 240.0, distortion);
     let extrinsics = braid_mvg::extrinsics::make_default_extrinsics();
-    let cam = braid_mvg::Camera::new(640, 480, extrinsics, intrinsics).unwrap();
+    let cam = braid_mvg::Camera::new(640, 480, extrinsics, intrinsics)?;
     assert!(cam.to_flydra("cam1").is_err());
+    Ok(())
 }

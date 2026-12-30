@@ -65,12 +65,7 @@ impl Dynlibs {
 
 #[ignore = "requires NVENC shared libraries to be present at runtime"]
 #[test]
-fn test_basics() {
-    check_basics().unwrap();
-}
-
-#[cfg(test)]
-fn check_basics() -> Result<(), NvEncError> {
+fn test_basics() -> Result<(), NvEncError> {
     let libs = Dynlibs::new()?;
     let _nvenc = NvEnc::new(&libs)?;
     Ok(())

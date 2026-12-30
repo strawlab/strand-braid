@@ -145,7 +145,7 @@ mod array_of_arrays {
 }
 
 #[test]
-fn matrix3x4_roundtrip() {
+fn matrix3x4_roundtrip() -> eyre::Result<()> {
     #[derive(Debug, Serialize, Deserialize)]
     pub struct Outer<R: RealField> {
         #[serde(with = "array_of_arrays")]
@@ -158,18 +158,19 @@ fn matrix3x4_roundtrip() {
         ]),
     };
 
-    let buf = serde_json::to_vec(&orig).unwrap();
-    println!("buf: {}", std::str::from_utf8(&buf).unwrap());
-    let loaded: Outer<f64> = serde_json::from_slice(&buf).unwrap();
+    let buf = serde_json::to_vec(&orig)?;
+    println!("buf: {}", std::str::from_utf8(&buf)?);
+    let loaded: Outer<f64> = serde_json::from_slice(&buf)?;
 
     approx::assert_abs_diff_eq!(orig.inner, loaded.inner, epsilon = 1e-32);
+    Ok(())
 }
 
 #[cfg(test)]
 use nalgebra::U1;
 
 #[test]
-fn matrix4x1_roundtrip() {
+fn matrix4x1_roundtrip() -> eyre::Result<()> {
     #[derive(Debug, Serialize, Deserialize)]
     pub struct Outer<R: RealField> {
         #[serde(with = "array_of_arrays")]
@@ -180,9 +181,10 @@ fn matrix4x1_roundtrip() {
         inner: OMatrix::<f64, U4, U1>::from_row_slice(&[1.0, 2.0, 3.0, 4.0]),
     };
 
-    let buf = serde_json::to_vec(&orig).unwrap();
-    println!("buf: {}", std::str::from_utf8(&buf).unwrap());
-    let loaded: Outer<f64> = serde_json::from_slice(&buf).unwrap();
+    let buf = serde_json::to_vec(&orig)?;
+    println!("buf: {}", std::str::from_utf8(&buf)?);
+    let loaded: Outer<f64> = serde_json::from_slice(&buf)?;
 
     approx::assert_abs_diff_eq!(orig.inner, loaded.inner, epsilon = 1e-32);
+    Ok(())
 }

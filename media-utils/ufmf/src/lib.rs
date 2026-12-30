@@ -480,24 +480,25 @@ mod tests {
     }
 
     #[test]
-    fn test_pack_header() {
-        let buf = pack_header(1, 2, 3, 4, 5).unwrap();
+    fn test_pack_header() -> Result<(), UFMFError> {
+        let buf = pack_header(1, 2, 3, 4, 5)?;
         assert_eq!(
             buf,
             &[
                 b'u', b'f', b'm', b'f', 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 4, 0, 5,
             ]
         );
+        Ok(())
     }
 
     #[test]
-    fn test_empty_file() {
+    fn test_empty_file() -> Result<(), UFMFError> {
         let w = 320;
         let h = 240;
         let pixel_format = formats::pixel_format::PixFmt::Mono8;
         let f = std::io::Cursor::new(Vec::new());
-        let mut writer = UFMFWriter::new(f, w, h, pixel_format, None).unwrap();
-        let f = writer.close().unwrap();
+        let mut writer = UFMFWriter::new(f, w, h, pixel_format, None)?;
+        let f = writer.close()?;
 
         // check that we cannot close again
         match writer.close() {
@@ -527,10 +528,11 @@ mod tests {
             0x6d, 0x65, 0x64, 0x0,
         ];
         assert_eq!(&buf[0..], expected);
+        Ok(())
     }
 
     #[test]
-    fn test_saving_regions() {
+    fn test_saving_regions() -> Result<(), UFMFError> {
         let (arr, dt) = arange(0, 123.456);
         let frame0_owned = arr.borrow();
         let frame0 = Some((&frame0_owned, dt));
@@ -538,7 +540,7 @@ mod tests {
         let h = 10;
         let pixel_format = formats::pixel_format::PixFmt::Mono8;
         let f = std::io::Cursor::new(Vec::new());
-        let mut writer = UFMFWriter::new(f, w, h, pixel_format, frame0).unwrap();
+        let mut writer = UFMFWriter::new(f, w, h, pixel_format, frame0)?;
 
         let (arr2, dt2) = arange(100, 42.42);
         let point_data = vec![
@@ -547,9 +549,9 @@ mod tests {
             RectFromCenter::from_xy_wh(9, 9, 4, 4),
         ];
 
-        writer.add_frame(&arr2.borrow(), dt2, &point_data).unwrap();
+        writer.add_frame(&arr2.borrow(), dt2, &point_data)?;
 
-        let f = writer.close().unwrap();
+        let f = writer.close()?;
 
         // check that we cannot close again
         match writer.close() {
@@ -629,23 +631,24 @@ mod tests {
             0x1a, 0x2f, 0xdd, 0x5e, 0x40,
         ];
         assert_eq!(&buf[0..], expected);
+        Ok(())
     }
 
     #[test]
-    fn test_float_keyframe() {
+    fn test_float_keyframe() -> Result<(), UFMFError> {
         use formats::pixel_format::Mono32f;
         let w = 10;
         let h = 10;
         let pixel_format = formats::pixel_format::PixFmt::Mono8;
         let f = std::io::Cursor::new(Vec::new());
-        let mut writer = UFMFWriter::new(f, w, h, pixel_format, None).unwrap();
+        let mut writer = UFMFWriter::new(f, w, h, pixel_format, None)?;
         let (running_mean, ts) = arange_float(0.1, 123.456);
 
         let running_mean_owned = running_mean.borrow();
         let running_mean = running_mean_owned.as_static::<Mono32f>().unwrap();
 
-        writer.add_keyframe(b"mean", &running_mean, ts).unwrap();
-        let f = writer.close().unwrap();
+        writer.add_keyframe(b"mean", &running_mean, ts)?;
+        let f = writer.close()?;
 
         // check that we cannot close again
         match writer.close() {
@@ -720,5 +723,6 @@ mod tests {
             0x9f, 0x1a, 0x2f, 0xdd, 0x5e, 0x40,
         ];
         assert_eq!(&buf[0..], expected);
+        Ok(())
     }
 }

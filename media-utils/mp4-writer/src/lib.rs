@@ -1819,7 +1819,7 @@ mod tests {
     }
 
     #[test]
-    fn finish_recovers_after_h264_sample_write_error() {
+    fn finish_recovers_after_h264_sample_write_error() -> eyre::Result<()> {
         let output = FailOnceWriter::default();
         let fail_next_write = output.fail_next_write.clone();
         let output_cursor = output.cursor.clone();
@@ -1833,24 +1833,21 @@ mod tests {
             config,
             #[cfg(feature = "nv-encode")]
             None,
-        )
-        .unwrap();
+        )?;
         writer.set_first_sps_pps(
             Some(vec![0x67, 0x42, 0xc0, 0x0a]),
             Some(vec![0x68, 0xce, 0x0f, 0xc8]),
         );
 
         let start = jiff::Timestamp::UNIX_EPOCH;
-        writer
-            .write_h264_buf(
-                &H264EncodingVariant::RawEbsp(vec![vec![0x65, 0x88]]),
-                16,
-                16,
-                start,
-                start,
-                false,
-            )
-            .unwrap();
+        writer.write_h264_buf(
+            &H264EncodingVariant::RawEbsp(vec![vec![0x65, 0x88]]),
+            16,
+            16,
+            start,
+            start,
+            false,
+        )?;
 
         fail_next_write.set(true);
         let write_error = writer
@@ -1867,12 +1864,12 @@ mod tests {
 
         // The point of the test: the failed sample write must not stop the file
         // from being closed out and read back.
-        writer.finish().unwrap();
+        writer.finish()?;
         drop(writer);
 
         let output = output_cursor.borrow().get_ref().clone();
         let output_len = output.len() as u64;
-        let reader = mp4::Mp4Reader::read_header(Cursor::new(output), output_len).unwrap();
+        let reader = mp4::Mp4Reader::read_header(Cursor::new(output), output_len)?;
 
         // One sample, not two, and both frames are accounted for.
         //
@@ -1885,6 +1882,7 @@ mod tests {
         // one has failed (see `H264Parser::write_failed`). Losing the last frame
         // of a recording that already hit a write error is the right trade for
         // still producing a readable file.
-        assert_eq!(reader.sample_count(super::TRACK_ID).unwrap(), 1);
+        assert_eq!(reader.sample_count(super::TRACK_ID)?, 1);
+        Ok(())
     }
 }

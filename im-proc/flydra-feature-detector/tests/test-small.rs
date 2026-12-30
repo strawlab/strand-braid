@@ -15,7 +15,7 @@ async fn track_small() -> eyre::Result<()> {
 
     const W: u32 = 32;
     const H: u32 = 16;
-    let stride = usize::try_from(W).unwrap();
+    let stride = usize::try_from(W)?;
 
     init();
 
@@ -36,7 +36,7 @@ async fn track_small() -> eyre::Result<()> {
     let frame = DynamicFrame::from_buf(W, H, stride, buf, pixel_format).unwrap();
     let ufmf_state = UfmfState::Stopped;
     let fno = 0;
-    let timestamp = jiff::Timestamp::new(1431648000, 0).unwrap();
+    let timestamp = jiff::Timestamp::new(1431648000, 0)?;
     let maybe_found =
         ft.process_new_frame(&frame, ufmf_state, TimingInfo::minimal(fno, timestamp))?;
     println!("maybe_found: {:?}", maybe_found);
@@ -77,7 +77,7 @@ async fn track_moving_stride() -> eyre::Result<()> {
         let pixel_format = machine_vision_formats::PixFmt::Mono8;
         let frame = DynamicFrame::from_buf(W, H, STRIDE, buf, pixel_format).unwrap();
         let ufmf_state = UfmfState::Stopped;
-        let timing_info = TimingInfo::minimal(fno, jiff::Timestamp::new(1431648000, 0).unwrap());
+        let timing_info = TimingInfo::minimal(fno, jiff::Timestamp::new(1431648000, 0)?);
         let found_points = ft
             .process_new_frame(&frame, ufmf_state, timing_info)?
             .0
@@ -144,7 +144,7 @@ async fn background_keyframes_hold_every_pixel() -> eyre::Result<()> {
         let buf = vec![VALUE; STRIDE * usize::from(H)];
         let pixel_format = machine_vision_formats::PixFmt::Mono8;
         let frame = DynamicFrame::from_buf(W.into(), H.into(), STRIDE, buf, pixel_format).unwrap();
-        let timing_info = TimingInfo::minimal(fno, jiff::Timestamp::new(1431648000, 0).unwrap());
+        let timing_info = TimingInfo::minimal(fno, jiff::Timestamp::new(1431648000, 0)?);
         (_, ufmf_state) = ft.process_new_frame(&frame, ufmf_state, timing_info)?;
     }
     // Close the file.

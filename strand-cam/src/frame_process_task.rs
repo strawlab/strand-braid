@@ -1927,10 +1927,10 @@ mod tests {
     }
 
     #[test]
-    fn recording_source_identifies_the_selected_timestamp() {
+    fn recording_source_identifies_the_selected_timestamp() -> eyre::Result<()> {
         use strand_cam_remote_control::H264MetadataTimestampSource as Source;
 
-        let receive = jiff::Timestamp::new(100, 0).unwrap();
+        let receive = jiff::Timestamp::new(100, 0)?;
         let braid = FlydraFloatTimestampLocal::from_f64(99.5);
         let stamp = recording_timestamp(Some(&braid), receive);
         assert_eq!(Source::from(stamp.source), Source::BraidTime);
@@ -1938,17 +1938,18 @@ mod tests {
         let stamp = recording_timestamp(None, receive);
         assert_eq!(Source::from(stamp.source), Source::CameraHostReceiveTime);
         assert_eq!(stamp.time, receive);
+        Ok(())
     }
 
     /// A device listening for image moments gets the bytes it got from
     /// 1.0.0-rc.6, where `serde_cbor` 0.11 encoded them.
     #[test]
-    fn centroid_is_encoded_as_by_1_0_0_rc_6() {
+    fn centroid_is_encoded_as_by_1_0_0_rc_6() -> eyre::Result<()> {
         let mc = CentroidToDevice::Centroid(MomentCentroid {
             schema_version: 2,
             framenumber: 123456,
             timestamp_source: crate::TimestampSource::BraidTrigger,
-            timestamp: "2026-06-25T15:16:03.339709124Z".parse().unwrap(),
+            timestamp: "2026-06-25T15:16:03.339709124Z".parse()?,
             mu00: 1234.0,
             mu01: 0.1,
             mu10: 3.5e10,
@@ -1965,13 +1966,14 @@ mod tests {
              7465725f791902006863616d5f6e616d656f4261736c65722d34303435343339
              35",
         );
-        assert_eq!(cbor2::to_vec(&mc).unwrap(), from_rc_6);
+        assert_eq!(cbor2::to_vec(&mc)?, from_rc_6);
+        Ok(())
     }
 
     /// The host frame sink is lossless by contract: a full channel must make the
     /// producer wait, not silently discard the frame a host's detector needs.
     #[tokio::test]
-    async fn full_host_frame_sink_blocks_instead_of_dropping() {
+    async fn full_host_frame_sink_blocks_instead_of_dropping() -> eyre::Result<()> {
         let (tx, mut rx) = tokio::sync::mpsc::channel::<HostFrame>(1);
         let frame = |frame_number| HostFrame {
             image: std::sync::Arc::new(strand_dynamic_frame::DynamicFrameOwned::from_static(
@@ -1982,7 +1984,7 @@ mod tests {
             timestamp_source: TimestampSource::HostAcquiredTimestamp,
         };
 
-        tx.send(frame(1)).await.unwrap();
+        tx.send(frame(1)).await?;
 
         // The second send cannot complete until the host drains the first.
         let mut blocked = Box::pin(tx.send(frame(2)));
@@ -1991,8 +1993,9 @@ mod tests {
             "a full sink must not accept a frame"
         );
         assert_eq!(rx.recv().await.unwrap().frame_number, 1);
-        blocked.await.unwrap();
+        blocked.await?;
         assert_eq!(rx.recv().await.unwrap().frame_number, 2);
+        Ok(())
     }
 
     fn host_point(x: f32) -> strand_http_video_streaming_types::Point {

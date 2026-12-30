@@ -365,16 +365,20 @@ impl PtpStampDuration {
 }
 
 #[test]
-fn test_ptp_stamp_utc_round_trip() {
-    let utc = jiff::Timestamp::new(1_790_228_793, 616_451_455).unwrap();
+fn test_ptp_stamp_utc_round_trip() -> eyre::Result<()> {
+    let utc = jiff::Timestamp::new(1_790_228_793, 616_451_455)?;
     for utc_offset_secs in [0, 37] {
-        let stamp = PtpStamp::from_utc(&utc, utc_offset_secs).unwrap();
+        let stamp = PtpStamp::from_utc(&utc, utc_offset_secs).map_err(eyre::Report::msg)?;
         assert_eq!(
             stamp.get(),
             (1_790_228_793 + utc_offset_secs as u64) * 1_000_000_000 + 616_451_455
         );
-        assert_eq!(stamp.to_utc(utc_offset_secs).unwrap(), utc);
+        assert_eq!(
+            stamp.to_utc(utc_offset_secs).map_err(eyre::Report::msg)?,
+            utc
+        );
     }
+    Ok(())
 }
 
 /// Default allowed imprecision for frame acquisition duration in milliseconds.
@@ -1574,19 +1578,19 @@ pub struct PtpSyncConfig {
 }
 
 #[test]
-fn test_ptp_sync_config_utc_offset_defaults_to_zero() {
-    let old: TriggerType =
-        serde_json::from_str(r#"{"trigger_type":"PtpSync","periodic_signal_period_usec":10000.0}"#)
-            .unwrap();
+fn test_ptp_sync_config_utc_offset_defaults_to_zero() -> eyre::Result<()> {
+    let old: TriggerType = serde_json::from_str(
+        r#"{"trigger_type":"PtpSync","periodic_signal_period_usec":10000.0}"#,
+    )?;
     let TriggerType::PtpSync(old) = old else {
         panic!("expected PtpSync");
     };
     assert_eq!(old.utc_offset_secs, 0);
 
     let tai: PtpSyncConfig =
-        serde_json::from_str(r#"{"periodic_signal_period_usec":null,"utc_offset_secs":37}"#)
-            .unwrap();
+        serde_json::from_str(r#"{"periodic_signal_period_usec":null,"utc_offset_secs":37}"#)?;
     assert_eq!(tai.utc_offset_secs, 37);
+    Ok(())
 }
 
 /// Configuration for fake synchronization (no real synchronization).
@@ -1939,7 +1943,7 @@ mod tests_token_expiry {
     }
 
     #[test]
-    fn a_real_token_reports_its_own_ttl() {
+    fn a_real_token_reports_its_own_ttl() -> eyre::Result<()> {
         // The fabricated tokens above pin the decoding; this pins the whole
         // round trip, so a change to how tokens are minted cannot silently
         // leave the log line without its expiry.
@@ -1950,20 +1954,19 @@ mod tests_token_expiry {
         let expiry =
             extract_token_expiry(&url).expect("freshly minted token has a readable expiry");
         let ttl = expiry.duration_since(&jiff::ZonedDateTime::now());
-        let expected = jiff::SignedDuration::try_from(ACCESS_TOKEN_TTL).unwrap();
+        let expected = jiff::SignedDuration::try_from(ACCESS_TOKEN_TTL)?;
         assert!(
             (expected - ttl).as_secs().abs() < 60,
             "expected ~{expected} from now, got {ttl}"
         );
         assert!(token_expiry_note(&url).starts_with(" (link valid until 20"));
+        Ok(())
     }
 
     #[test]
-    fn only_trusted_hosts_lose_their_token() {
-        let trusted: Vec<axum_token_auth::CidrBlock> = vec![
-            "100.64.0.0/10".parse().unwrap(),
-            "fd7a:115c::/32".parse().unwrap(),
-        ];
+    fn only_trusted_hosts_lose_their_token() -> eyre::Result<()> {
+        let trusted: Vec<axum_token_auth::CidrBlock> =
+            vec!["100.64.0.0/10".parse()?, "fd7a:115c::/32".parse()?];
         let urls: Vec<http::Uri> = [
             "http://127.0.0.1:3440/?token=abc",
             "http://192.168.1.5:3440/?token=abc",
@@ -1990,11 +1993,12 @@ mod tests_token_expiry {
                 "http://[fd7a:115c::1]:3440/",
             ]
         );
+        Ok(())
     }
 
     #[test]
-    fn loopback_is_trusted_even_when_not_configured() {
-        let trusted = parse_trusted_networks(&[]).unwrap();
+    fn loopback_is_trusted_even_when_not_configured() -> eyre::Result<()> {
+        let trusted = parse_trusted_networks(&[])?;
         for url in [
             "http://127.0.0.1:3440/?token=abc",
             "http://127.4.5.6:3440/?token=abc",
@@ -2002,7 +2006,7 @@ mod tests_token_expiry {
             // A dual-stack socket reports an IPv4 client this way.
             "http://[::ffff:127.0.0.1]:3440/?token=abc",
         ] {
-            let url: http::Uri = url.parse().unwrap();
+            let url: http::Uri = url.parse()?;
             assert!(is_trusted_url(&url, &trusted), "{url} should be trusted");
         }
 
@@ -2011,44 +2015,46 @@ mod tests_token_expiry {
             "http://192.168.1.5:3440/?token=abc",
             "http://[fd00::1]:3440/?token=abc",
         ] {
-            let url: http::Uri = url.parse().unwrap();
+            let url: http::Uri = url.parse()?;
             assert!(!is_trusted_url(&url, &trusted), "{url} should need a token");
         }
+        Ok(())
     }
 
     #[test]
-    fn configured_networks_are_trusted_alongside_loopback() {
-        let trusted = parse_trusted_networks(&["100.64.0.0/10".to_string()]).unwrap();
-        let overlay: http::Uri = "http://100.101.102.103:3440/?token=abc".parse().unwrap();
-        let loopback: http::Uri = "http://127.0.0.1:3440/?token=abc".parse().unwrap();
+    fn configured_networks_are_trusted_alongside_loopback() -> eyre::Result<()> {
+        let trusted = parse_trusted_networks(&["100.64.0.0/10".to_string()])?;
+        let overlay: http::Uri = "http://100.101.102.103:3440/?token=abc".parse()?;
+        let loopback: http::Uri = "http://127.0.0.1:3440/?token=abc".parse()?;
         assert!(is_trusted_url(&overlay, &trusted));
         assert!(is_trusted_url(&loopback, &trusted));
 
         // A bad CIDR is still reported rather than silently dropped.
         let err = parse_trusted_networks(&["nonsense".to_string()]).unwrap_err();
         assert!(err.to_string().contains("nonsense"), "{err}");
+        Ok(())
     }
 
     #[test]
-    fn with_no_trusted_networks_every_url_keeps_its_token() {
-        let url: http::Uri = "http://100.101.102.103:3440/?token=abc".parse().unwrap();
+    fn with_no_trusted_networks_every_url_keeps_its_token() -> eyre::Result<()> {
+        let url: http::Uri = "http://100.101.102.103:3440/?token=abc".parse()?;
         assert!(!is_trusted_url(&url, &[]));
         assert_eq!(
             strip_tokens_from_trusted_urls(vec![url.clone()], &[]),
             vec![url]
         );
+        Ok(())
     }
 
     #[test]
-    fn stripping_leaves_other_query_parameters_alone() {
-        let trusted: Vec<axum_token_auth::CidrBlock> = vec!["100.64.0.0/10".parse().unwrap()];
-        let url: http::Uri = "http://100.64.0.1:3440/sub?a=1&token=abc&b=2"
-            .parse()
-            .unwrap();
+    fn stripping_leaves_other_query_parameters_alone() -> eyre::Result<()> {
+        let trusted: Vec<axum_token_auth::CidrBlock> = vec!["100.64.0.0/10".parse()?];
+        let url: http::Uri = "http://100.64.0.1:3440/sub?a=1&token=abc&b=2".parse()?;
         let stripped = strip_tokens_from_trusted_urls(vec![url], &trusted);
         assert_eq!(
             stripped[0].to_string(),
             "http://100.64.0.1:3440/sub?a=1&b=2"
         );
+        Ok(())
     }
 }

@@ -217,14 +217,14 @@ mod tests {
 ";
 
     #[test]
-    fn time_zone_name_is_stored_beside_created_at() {
+    fn time_zone_name_is_stored_beside_created_at() -> eyre::Result<()> {
         let header = HEADER.replace("TIME_ZONE_LINE", "created_at_time_zone: Europe/Berlin");
-        let cfg = read_csv_commented_header(&mut header.as_bytes()).unwrap();
+        let cfg = read_csv_commented_header(&mut header.as_bytes())?;
         assert_eq!(cfg.created_at_time_zone.as_deref(), Some("Europe/Berlin"));
         assert_eq!(cfg.created_at.offset().seconds(), 7200);
 
         // The datetime is written as plain RFC 3339.
-        let yaml = strand_yaml::to_string(&cfg).unwrap();
+        let yaml = strand_yaml::to_string(&cfg)?;
         assert!(
             yaml.contains(
                 "created_at: 2026-06-25T17:16:03.339709124+02:00\n\
@@ -232,17 +232,19 @@ mod tests {
             ),
             "{yaml}"
         );
+        Ok(())
     }
 
     #[test]
-    fn header_without_time_zone_name_is_read() {
+    fn header_without_time_zone_name_is_read() -> eyre::Result<()> {
         // As saved before the time zone name was stored.
         let header = HEADER.replace("# TIME_ZONE_LINE\n", "");
-        let cfg = read_csv_commented_header(&mut header.as_bytes()).unwrap();
+        let cfg = read_csv_commented_header(&mut header.as_bytes())?;
         assert_eq!(cfg.created_at_time_zone, None);
         assert_eq!(cfg.created_at.offset().seconds(), 7200);
 
-        let yaml = strand_yaml::to_string(&cfg).unwrap();
+        let yaml = strand_yaml::to_string(&cfg)?;
         assert!(!yaml.contains("created_at_time_zone"), "{yaml}");
+        Ok(())
     }
 }

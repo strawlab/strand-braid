@@ -99,15 +99,16 @@ mod tests {
     }
 
     #[test]
-    fn stopping_before_the_first_frame_creates_no_file() {
-        let dir = tempfile::tempdir().unwrap();
+    fn stopping_before_the_first_frame_creates_no_file() -> eyre::Result<()> {
+        let dir = tempfile::tempdir()?;
         let recording = Mp4Recording::Pending {
             config: Box::new(built_in_config()),
             queue_size: 10,
             path: dir.path().join("test.mp4"),
         };
-        recording.finish().unwrap();
-        assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+        recording.finish()?;
+        assert_eq!(dir.path().read_dir()?.count(), 0);
+        Ok(())
     }
 
     #[test]

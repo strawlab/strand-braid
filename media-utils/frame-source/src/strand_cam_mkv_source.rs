@@ -407,7 +407,7 @@ mod test {
     }
 
     #[test]
-    fn misp_is_found_in_any_frame() {
+    fn misp_is_found_in_any_frame() -> eyre::Result<()> {
         let frames: [&[u8]; 3] = [
             b"\0\0\0\x01\x65first",
             b"\0\0\0\x01\x61second",
@@ -425,7 +425,8 @@ mod test {
             bd
         });
         let mut rdr = std::io::Cursor::new(frames.concat());
-        assert!(!contains_misp(&mut rdr, &block_data[..2]).unwrap());
-        assert!(contains_misp(&mut rdr, &block_data).unwrap());
+        assert!(!contains_misp(&mut rdr, &block_data[..2])?);
+        assert!(contains_misp(&mut rdr, &block_data)?);
+        Ok(())
     }
 }

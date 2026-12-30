@@ -277,7 +277,7 @@ fn tiff_12bit_mono() -> Result<()> {
         &download_verify::Hash::Sha256(SHA256SUM.into()),
     )?;
 
-    let outdir = tempfile::tempdir().unwrap(); // will cleanup on drop
+    let outdir = tempfile::tempdir()?; // will cleanup on drop
     let one_default = outdir.path().join("_1").join("Default");
     std::fs::create_dir_all(&one_default)?;
     let mut zip_archive = zip::ZipArchive::new(std::fs::File::open(&dest)?)?;
@@ -328,7 +328,7 @@ fn creation_time_keeps_its_utc_offset() -> Result<()> {
     // on a CI runner.
     const CREATION_TIME: &str = "2021-11-09T04:07:01.5-03:00";
 
-    let outdir = tempfile::tempdir().unwrap(); // will cleanup on drop
+    let outdir = tempfile::tempdir()?; // will cleanup on drop
     let outfile = outdir.path().join("output.mp4");
     let cli = clap::Parser::try_parse_from([
         "strand-convert",

@@ -1137,7 +1137,7 @@ mod test {
     /// lives, and the same check applied as for a file recording: the chroma
     /// that comes back out must be neutral.
     #[test]
-    fn a_piped_sink_frames_mono_the_same_way_a_file_sink_does() {
+    fn a_piped_sink_frames_mono_the_same_way_a_file_sink_does() -> eyre::Result<()> {
         // A size of its own, so this test's cache entry cannot be confused
         // with another's.
         let (width, height) = (192u32, 144u32);
@@ -1148,8 +1148,7 @@ mod test {
         let frame = mono_ramp(width, height);
 
         let mut sink =
-            FfmpegFrameSink::new(&frame.borrow(), &codec_args, (25, 1), FfmpegOutput::Stdout)
-                .unwrap();
+            FfmpegFrameSink::new(&frame.borrow(), &codec_args, (25, 1), FfmpegOutput::Stdout)?;
         assert_eq!(sink.geometry(), (PixFmt::Mono8, width, height));
 
         // Read stdout on a thread: an elementary stream that nobody drains
@@ -1161,9 +1160,9 @@ mod test {
             encoded
         });
         for _ in 0..3 {
-            sink.send(&frame.borrow()).unwrap();
+            sink.send(&frame.borrow())?;
         }
-        sink.close().unwrap();
+        sink.close()?;
         let encoded = reader.join().unwrap();
 
         assert!(
@@ -1174,20 +1173,21 @@ mod test {
 
         // Decoding wants a path, and this is an elementary stream rather than a
         // container, so name it for what it is.
-        let tmp = tempfile::tempdir().unwrap();
+        let tmp = tempfile::tempdir()?;
         let stream_path = tmp.path().join("piped.h264");
-        std::fs::write(&stream_path, &encoded).unwrap();
+        std::fs::write(&stream_path, &encoded)?;
         assert!(
-            decoded_chroma_is_neutral(&stream_path, width, height).unwrap(),
+            decoded_chroma_is_neutral(&stream_path, width, height)?,
             "a piped mono recording came out green"
         );
+        Ok(())
     }
 
     /// A sink whose ffmpeg died must say why. Before the shared sink existed,
     /// the streaming caller got a bare `BrokenPipe` with ffmpeg's actual
     /// complaint discarded.
     #[test]
-    fn a_dead_ffmpeg_reports_its_own_complaint() {
+    fn a_dead_ffmpeg_reports_its_own_complaint() -> eyre::Result<()> {
         let (width, height) = (64u32, 48u32);
         let frame = mono_ramp(width, height);
         let codec_args = FfmpegCodecArgs {
@@ -1199,16 +1199,14 @@ mod test {
             &codec_args,
             (25, 1),
             FfmpegOutput::File(
-                tempfile::tempdir()
-                    .unwrap()
+                tempfile::tempdir()?
                     .path()
                     .join("never-written.mp4")
                     .to_str()
                     .unwrap()
                     .to_string(),
             ),
-        )
-        .unwrap();
+        )?;
 
         // ffmpeg rejects the codec and exits at startup, but the first frames
         // may still land in the pipe buffer before the write fails, so keep
@@ -1230,6 +1228,7 @@ mod test {
             stderr.contains("no-such-codec"),
             "the error must carry ffmpeg's own complaint, got: {stderr:?}"
         );
+        Ok(())
     }
 
     /// One pixel format's lossless round-trip case.

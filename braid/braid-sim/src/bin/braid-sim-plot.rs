@@ -404,19 +404,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_csv_resolves_metric_by_name() {
+    fn parse_csv_resolves_metric_by_name() -> eyre::Result<()> {
         let csv = "cameras,insects,frames,fps,track_s,realtime_x\n\
                    2,1,2000,100,0.007,2790.8\n\
                    3,4,2000,100,0.023,852.5\n";
-        let rows = parse_csv(csv, Metric::RealtimeX).unwrap();
+        let rows = parse_csv(csv, Metric::RealtimeX)?;
         assert_eq!(rows.len(), 2);
         assert_eq!((rows[0].cameras, rows[0].insects), (2, 1));
         assert!((rows[0].metric - 2790.8).abs() < 1e-6);
         assert_eq!((rows[1].cameras, rows[1].insects), (3, 4));
 
         // A different metric column resolves independently.
-        let rows = parse_csv(csv, Metric::TrackS).unwrap();
+        let rows = parse_csv(csv, Metric::TrackS)?;
         assert!((rows[0].metric - 0.007).abs() < 1e-9);
+        Ok(())
     }
 
     #[test]
@@ -451,17 +452,18 @@ mod tests {
     }
 
     #[test]
-    fn svg_line_chart_writes_a_file() {
+    fn svg_line_chart_writes_a_file() -> eyre::Result<()> {
         let tmp = std::env::temp_dir().join("braid-sim-plot-test-vs.svg");
         let mut pts = BTreeMap::new();
         pts.insert(1i64, 10.0);
         pts.insert(2i64, 20.0);
         let series = vec![("2 cams".to_string(), &pts)];
-        svg_line_chart(&tmp, "t", "x", "y", &series, &[1, 2]).unwrap();
-        let body = std::fs::read_to_string(&tmp).unwrap();
+        svg_line_chart(&tmp, "t", "x", "y", &series, &[1, 2])?;
+        let body = std::fs::read_to_string(&tmp)?;
         assert!(body.starts_with("<svg"));
         assert!(body.contains("</svg>"));
         assert!(body.contains("polyline"));
         let _ = std::fs::remove_file(&tmp);
+        Ok(())
     }
 }

@@ -41,16 +41,17 @@ pub(crate) fn fit_time_model(
 }
 
 #[test]
-fn test_fit_time_model() {
+fn test_fit_time_model() -> eyre::Result<()> {
     let epsilon = 1e-12;
 
     let data = vec![(0.0, 0.0), (1.0, 1.0), (2.0, 2.0), (3.0, 3.0)];
-    let (gain, offset, _residuals) = fit_time_model(&data).unwrap();
+    let (gain, offset, _residuals) = fit_time_model(&data)?;
     assert!((gain - 1.0).abs() < epsilon);
     assert!((offset - 0.0).abs() < epsilon);
 
     let data = vec![(0.0, 12.0), (1.0, 22.0), (2.0, 32.0), (3.0, 42.0)];
-    let (gain, offset, _residuals) = fit_time_model(&data).unwrap();
+    let (gain, offset, _residuals) = fit_time_model(&data)?;
     assert!((gain - 10.0).abs() < epsilon);
     assert!((offset - 12.0).abs() < epsilon);
+    Ok(())
 }

@@ -290,7 +290,7 @@ mod test_duration {
         }
     }
     #[test]
-    fn test_duration_roundtrip() {
+    fn test_duration_roundtrip() -> eyre::Result<()> {
         for (h, m, s, ms) in [(1, 2, 3, 4), (3, 2, 1, 0), (10, 9, 8, 999)] {
             let m = h * 60 + m;
             let s = m * 60 + s;
@@ -298,9 +298,11 @@ mod test_duration {
             let dur = Duration::from_millis(ms);
             let dur_str = dur.srt();
             let dur_bytes: &BStr = dur_str.as_str().into();
-            let parsed = trace("parse_duration", parse_duration).parse(dur_bytes);
-            let parsed = parsed.unwrap();
+            let parsed = trace("parse_duration", parse_duration)
+                .parse(dur_bytes)
+                .map_err(|err| eyre::eyre!("{err}"))?;
             assert_eq!(dur, parsed);
         }
+        Ok(())
     }
 }

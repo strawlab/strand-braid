@@ -6,20 +6,19 @@ use test_log::test;
 use flytrax_csv_to_braidz::{RowFilter, parse_configs_and_run};
 
 #[test(tokio::test)]
-async fn test_run_end_to_end() {
+async fn test_run_end_to_end() -> eyre::Result<()> {
     const INPUT_CSV: &str = include_str!("data/flytrax20191122_103500.csv");
     const CALIBRATION_PARAMS_FILENAME: &str = "tests/data/cal1.toml";
     let point_detection_csv_reader = INPUT_CSV.as_bytes();
 
-    let braid_csv_temp_dir = tempfile::Builder::new().tempdir().unwrap();
-    let dest_dir = camino::Utf8Path::from_path(braid_csv_temp_dir.path()).unwrap();
+    let braid_csv_temp_dir = tempfile::Builder::new().tempdir()?;
+    let dest_dir = <&camino::Utf8Path>::try_from(braid_csv_temp_dir.path())?;
 
     // Create unique dir for this test so we do not conflict with other
     // concurrent tests.
-    let output_dir = tempfile::Builder::new().tempdir().unwrap();
+    let output_dir = tempfile::Builder::new().tempdir()?;
     // The output .braidz filename:
-    let output_braidz =
-        camino::Utf8PathBuf::from_path_buf(output_dir.as_ref().join("out.braidz")).unwrap();
+    let output_braidz = camino::Utf8PathBuf::try_from(output_dir.as_ref().join("out.braidz"))?;
 
     let tracking_params_buf = Some(include_str!("data/tracking.toml"));
 
@@ -37,24 +36,26 @@ async fn test_run_end_to_end() {
         braid_offline::KalmanizeOptions::default(),
         None,
     )
-    .await
-    .unwrap();
+    .await?;
 
-    let reader = zip_or_dir::ZipDirArchive::auto_from_path(output_braidz).unwrap();
-    let parsed = braidz_parser::braidz_parse(reader).unwrap();
+    let reader = zip_or_dir::ZipDirArchive::auto_from_path(output_braidz)?;
+    let parsed = braidz_parser::braidz_parse(reader)?;
 
     let kalman_estimates_info = parsed.kalman_estimates_info.as_ref().unwrap();
 
     assert!(kalman_estimates_info.trajectories.len() >= 7);
     assert!(kalman_estimates_info.trajectories.len() < 1000);
 
-    braid_csv_temp_dir.close().unwrap();
-    output_dir.close().unwrap();
+    braid_csv_temp_dir.close()?;
+    output_dir.close()?;
+    Ok(())
 }
 
 /// Convert the test data, with `created_at_time_zone` in its header if given,
 /// and return the metadata of the resulting .braidz file.
-async fn convert_with_time_zone(time_zone: Option<&str>) -> braidz_types::BraidMetadata {
+async fn convert_with_time_zone(
+    time_zone: Option<&str>,
+) -> eyre::Result<braidz_types::BraidMetadata> {
     const INPUT_CSV: &str = include_str!("data/flytrax20191122_103500.csv");
     const CREATED_AT: &str = "# created_at: \"2019-11-22T10:35:00.878344154+01:00\"\n";
     assert!(INPUT_CSV.contains(CREATED_AT));
@@ -66,11 +67,10 @@ async fn convert_with_time_zone(time_zone: Option<&str>) -> braidz_types::BraidM
         None => INPUT_CSV.to_string(),
     };
 
-    let braid_csv_temp_dir = tempfile::Builder::new().tempdir().unwrap();
-    let dest_dir = camino::Utf8Path::from_path(braid_csv_temp_dir.path()).unwrap();
-    let output_dir = tempfile::Builder::new().tempdir().unwrap();
-    let output_braidz =
-        camino::Utf8PathBuf::from_path_buf(output_dir.as_ref().join("out.braidz")).unwrap();
+    let braid_csv_temp_dir = tempfile::Builder::new().tempdir()?;
+    let dest_dir = <&camino::Utf8Path>::try_from(braid_csv_temp_dir.path())?;
+    let output_dir = tempfile::Builder::new().tempdir()?;
+    let output_braidz = camino::Utf8PathBuf::try_from(output_dir.as_ref().join("out.braidz"))?;
 
     parse_configs_and_run(
         input_csv.as_bytes(),
@@ -85,23 +85,22 @@ async fn convert_with_time_zone(time_zone: Option<&str>) -> braidz_types::BraidM
         braid_offline::KalmanizeOptions::default(),
         None,
     )
-    .await
-    .unwrap();
+    .await?;
 
-    let reader = zip_or_dir::ZipDirArchive::auto_from_path(output_braidz).unwrap();
-    let parsed = braidz_parser::braidz_parse(reader).unwrap();
+    let reader = zip_or_dir::ZipDirArchive::auto_from_path(output_braidz)?;
+    let parsed = braidz_parser::braidz_parse(reader)?;
     let metadata = parsed.metadata.clone();
 
-    braid_csv_temp_dir.close().unwrap();
-    output_dir.close().unwrap();
-    metadata
+    braid_csv_temp_dir.close()?;
+    output_dir.close()?;
+    Ok(metadata)
 }
 
 /// The time zone name in the header of a flytrax CSV file is carried to the
 /// .braidz file, along with the UTC offset which was always carried.
 #[test(tokio::test)]
-async fn test_time_zone_is_carried_to_braidz() {
-    let metadata = convert_with_time_zone(Some("Europe/Berlin")).await;
+async fn test_time_zone_is_carried_to_braidz() -> eyre::Result<()> {
+    let metadata = convert_with_time_zone(Some("Europe/Berlin")).await?;
     let recording_time = metadata.original_recording_time.unwrap();
     assert_eq!(
         strand_datetime_conversion::to_rfc3339(&recording_time),
@@ -111,34 +110,35 @@ async fn test_time_zone_is_carried_to_braidz() {
         metadata.original_recording_time_zone.as_deref(),
         Some("Europe/Berlin")
     );
+    Ok(())
 }
 
 /// A flytrax CSV file from before the time zone name was saved gives a .braidz
 /// file without one.
 #[test(tokio::test)]
-async fn test_no_time_zone_without_header_entry() {
-    let metadata = convert_with_time_zone(None).await;
+async fn test_no_time_zone_without_header_entry() -> eyre::Result<()> {
+    let metadata = convert_with_time_zone(None).await?;
     let recording_time = metadata.original_recording_time.unwrap();
     assert_eq!(recording_time.offset().seconds(), 3600);
     assert_eq!(metadata.original_recording_time_zone, None);
+    Ok(())
 }
 
 #[test(tokio::test)]
-async fn test_z_values_zero() {
+async fn test_z_values_zero() -> eyre::Result<()> {
     const INPUT_CSV: &str = include_str!("data/flytrax20191122_103500.csv");
     const CALIBRATION_PARAMS_FILENAME: &str = "tests/data/cal1.toml";
 
     let point_detection_csv_reader = INPUT_CSV.as_bytes();
 
-    let braid_csv_temp_dir = tempfile::Builder::new().tempdir().unwrap();
-    let dest_dir = camino::Utf8Path::from_path(braid_csv_temp_dir.path()).unwrap();
+    let braid_csv_temp_dir = tempfile::Builder::new().tempdir()?;
+    let dest_dir = <&camino::Utf8Path>::try_from(braid_csv_temp_dir.path())?;
 
     // Create unique dir for this test so we do not conflict with other
     // concurrent tests.
-    let output_dir = tempfile::Builder::new().tempdir().unwrap();
+    let output_dir = tempfile::Builder::new().tempdir()?;
     // The output .braidz filename:
-    let output_braidz =
-        camino::Utf8PathBuf::from_path_buf(output_dir.as_ref().join("out.braidz")).unwrap();
+    let output_braidz = camino::Utf8PathBuf::try_from(output_dir.as_ref().join("out.braidz"))?;
 
     let row_filters = vec![RowFilter::InPseudoCalRegion];
     parse_configs_and_run(
@@ -154,11 +154,10 @@ async fn test_z_values_zero() {
         braid_offline::KalmanizeOptions::default(),
         None,
     )
-    .await
-    .unwrap();
+    .await?;
 
-    let reader = zip_or_dir::ZipDirArchive::auto_from_path(output_braidz).unwrap();
-    let parsed = braidz_parser::braidz_parse(reader).unwrap();
+    let reader = zip_or_dir::ZipDirArchive::auto_from_path(output_braidz)?;
+    let parsed = braidz_parser::braidz_parse(reader)?;
 
     let kalman_estimates_info = parsed.kalman_estimates_info.as_ref().unwrap();
     let trajs = &kalman_estimates_info.trajectories;
@@ -173,10 +172,11 @@ async fn test_z_values_zero() {
 
     assert!(count >= 1);
 
-    braid_csv_temp_dir.close().unwrap();
+    braid_csv_temp_dir.close()?;
 
     // Delete the temporary directory.
-    output_dir.close().unwrap();
+    output_dir.close()?;
+    Ok(())
 }
 
 #[test(tokio::test)]
@@ -267,7 +267,7 @@ async fn mini_arenas_with_apriltags() -> eyre::Result<()> {
     let tracking_params_buf = Some(std::fs::read_to_string(TRACKING_PARAMS_FNAME)?);
 
     let braid_csv_temp_dir = tempfile::Builder::new().tempdir().unwrap();
-    let dest_dir = camino::Utf8Path::from_path(braid_csv_temp_dir.path()).unwrap();
+    let dest_dir = <&camino::Utf8Path>::try_from(braid_csv_temp_dir.path())?;
 
     parse_configs_and_run(
         point_detection_csv_reader,

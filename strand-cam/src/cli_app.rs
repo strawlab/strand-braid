@@ -530,8 +530,8 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_standalone() {
-        let args = parse(&[]).unwrap();
+    fn defaults_are_standalone() -> eyre::Result<()> {
+        let args = parse(&[])?;
         std::assert_matches!(args.standalone_or_braid, StandaloneOrBraid::Standalone(_));
         // Standalone mode auto-opens the browser by default.
         assert!(!args.no_browser);
@@ -555,62 +555,61 @@ mod tests {
         // The built-in ImOps detector is available unless asked otherwise, so
         // the standalone deployment is unchanged by the flag existing.
         assert!(!args.disable_imops);
+        Ok(())
     }
 
     /// The flag has to survive into [StrandCamArgs]: that is what leaves
     /// `StoreType::im_ops_state` `None`, which is in turn what keeps the
     /// detector out of the frame path and its panel out of the browser UI.
     #[test]
-    fn disable_imops_reaches_the_application_arguments() {
-        assert!(parse(&["--disable-imops"]).unwrap().disable_imops);
+    fn disable_imops_reaches_the_application_arguments() -> eyre::Result<()> {
+        assert!(parse(&["--disable-imops"])?.disable_imops);
+        Ok(())
     }
 
     /// Detection is not a Braid-mode concern, but the flag is not one of the
     /// arguments Braid forbids either, so it must work in both modes.
     #[test]
-    fn disable_imops_is_allowed_under_braid() {
+    fn disable_imops_is_allowed_under_braid() -> eyre::Result<()> {
         let args = parse(&[
             "--braid-url",
             "http://127.0.0.1:1234/",
             "--camera-name",
             "cam",
             "--disable-imops",
-        ])
-        .unwrap();
+        ])?;
         assert!(args.disable_imops);
+        Ok(())
     }
 
     #[test]
-    fn camera_backend_defaults_to_pylon() {
-        assert_eq!(
-            parse_cli_args(&[]).unwrap().camera_backend,
-            CameraBackend::Pylon
-        );
+    fn camera_backend_defaults_to_pylon() -> eyre::Result<()> {
+        assert_eq!(parse_cli_args(&[])?.camera_backend, CameraBackend::Pylon);
+        Ok(())
     }
 
     #[test]
-    fn camera_backend_parses_known_values() {
+    fn camera_backend_parses_known_values() -> eyre::Result<()> {
         for (text, expected) in [
             ("pylon", CameraBackend::Pylon),
             ("vimba", CameraBackend::Vimba),
             ("webcam", CameraBackend::Webcam),
         ] {
             assert_eq!(
-                parse_cli_args(&["--camera-backend", text])
-                    .unwrap()
-                    .camera_backend,
+                parse_cli_args(&["--camera-backend", text])?.camera_backend,
                 expected
             );
         }
+        Ok(())
     }
 
     #[test]
-    fn sim_backend_requires_scenario() {
+    fn sim_backend_requires_scenario() -> eyre::Result<()> {
         assert!(parse_cli_args(&["--camera-backend", "sim"]).is_err());
-        let args =
-            parse_cli_args(&["--camera-backend", "sim", "--sim-scenario", "sim.toml"]).unwrap();
+        let args = parse_cli_args(&["--camera-backend", "sim", "--sim-scenario", "sim.toml"])?;
         assert_eq!(args.camera_backend, CameraBackend::Sim);
         assert_eq!(args.sim_scenario, Some(PathBuf::from("sim.toml")));
+        Ok(())
     }
 
     #[test]
@@ -619,44 +618,44 @@ mod tests {
     }
 
     #[test]
-    fn list_cameras_flag() {
-        assert!(parse_cli_args(&["--list-cameras"]).unwrap().list_cameras);
-        assert!(!parse_cli_args(&[]).unwrap().list_cameras);
+    fn list_cameras_flag() -> eyre::Result<()> {
+        assert!(parse_cli_args(&["--list-cameras"])?.list_cameras);
+        assert!(!parse_cli_args(&[])?.list_cameras);
+        Ok(())
     }
 
     #[test]
-    fn show_pylon_shim_flag() {
-        assert!(
-            parse_cli_args(&["--show-pylon-shim"])
-                .unwrap()
-                .show_pylon_shim
-        );
-        assert!(!parse_cli_args(&[]).unwrap().show_pylon_shim);
+    fn show_pylon_shim_flag() -> eyre::Result<()> {
+        assert!(parse_cli_args(&["--show-pylon-shim"])?.show_pylon_shim);
+        assert!(!parse_cli_args(&[])?.show_pylon_shim);
+        Ok(())
     }
 
     #[test]
-    fn json_flag_requires_list_cameras() {
-        let args = parse_cli_args(&["--list-cameras", "--json"]).unwrap();
+    fn json_flag_requires_list_cameras() -> eyre::Result<()> {
+        let args = parse_cli_args(&["--list-cameras", "--json"])?;
         assert!(args.list_cameras);
         assert!(args.json);
         assert!(parse_cli_args(&["--json"]).is_err());
+        Ok(())
     }
 
     #[test]
-    fn listed_camera_serializes_to_expected_json() {
+    fn listed_camera_serializes_to_expected_json() -> eyre::Result<()> {
         let camera = ListedCamera {
             name: "Basler-1234",
             model: "Example Model",
             serial: "1234",
         };
         assert_eq!(
-            serde_json::to_value(camera).unwrap(),
+            serde_json::to_value(camera)?,
             serde_json::json!({
                 "name": "Basler-1234",
                 "model": "Example Model",
                 "serial": "1234",
             })
         );
+        Ok(())
     }
 
     #[test]
@@ -666,15 +665,17 @@ mod tests {
     }
 
     #[test]
-    fn browser_flag_forces_browser() {
-        let args = parse(&["--browser"]).unwrap();
+    fn browser_flag_forces_browser() -> eyre::Result<()> {
+        let args = parse(&["--browser"])?;
         assert!(!args.no_browser);
+        Ok(())
     }
 
     #[test]
-    fn no_browser_flag_prevents_browser() {
-        let args = parse(&["--no-browser"]).unwrap();
+    fn no_browser_flag_prevents_browser() -> eyre::Result<()> {
+        let args = parse(&["--no-browser"])?;
         assert!(args.no_browser);
+        Ok(())
     }
 
     #[test]
@@ -683,7 +684,7 @@ mod tests {
     }
 
     #[test]
-    fn filename_templates_override() {
+    fn filename_templates_override() -> eyre::Result<()> {
         let args = parse(&[
             "--mp4-filename-template",
             "a_{CAMNAME}.mp4",
@@ -691,11 +692,11 @@ mod tests {
             "b_{CAMNAME}.fmf",
             "--ufmf-filename-template",
             "c_{CAMNAME}.ufmf",
-        ])
-        .unwrap();
+        ])?;
         assert_eq!(args.mp4_filename_template, "a_{CAMNAME}.mp4");
         assert_eq!(args.fmf_filename_template, "b_{CAMNAME}.fmf");
         assert_eq!(args.ufmf_filename_template, "c_{CAMNAME}.ufmf");
+        Ok(())
     }
 
     #[test]
@@ -729,33 +730,35 @@ mod tests {
     }
 
     #[test]
-    fn csv_save_dir_override() {
-        let args = parse(&["--csv-save-dir", "/tmp/strand-data"]).unwrap();
+    fn csv_save_dir_override() -> eyre::Result<()> {
+        let args = parse(&["--csv-save-dir", "/tmp/strand-data"])?;
         assert_eq!(args.csv_save_dir, "/tmp/strand-data");
+        Ok(())
     }
 
     #[test]
-    fn led_box_device() {
-        let args = parse(&["--led-box", "/dev/ttyUSB0"]).unwrap();
+    fn led_box_device() -> eyre::Result<()> {
+        let args = parse(&["--led-box", "/dev/ttyUSB0"])?;
         assert_eq!(args.led_box_device_path.as_deref(), Some("/dev/ttyUSB0"));
+        Ok(())
     }
 
     #[test]
-    fn cookie_secret_from_cli() {
-        let args = parse(&["--strand-cam-cookie-secret", "abc123"]).unwrap();
+    fn cookie_secret_from_cli() -> eyre::Result<()> {
+        let args = parse(&["--strand-cam-cookie-secret", "abc123"])?;
         assert_eq!(args.secret.as_deref(), Some("abc123"));
+        Ok(())
     }
 
     #[test]
-    fn trusted_networks_split_and_appended() {
+    fn trusted_networks_split_and_appended() -> eyre::Result<()> {
         // Comma-delimited within one occurrence, plus repeated occurrences.
         let args = parse(&[
             "--trusted-network",
             "100.64.0.0/10,10.0.0.0/8",
             "--trusted-network",
             "192.168.0.0/16",
-        ])
-        .unwrap();
+        ])?;
         assert_eq!(
             args.trusted_networks,
             vec![
@@ -764,20 +767,21 @@ mod tests {
                 "192.168.0.0/16".to_string(),
             ]
         );
+        Ok(())
     }
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn data_dir_and_v4l2loopback() {
+    fn data_dir_and_v4l2loopback() -> eyre::Result<()> {
         let args = parse(&[
             "--data-dir",
             "/var/strand",
             "--v4l2loopback",
             "/dev/video10",
-        ])
-        .unwrap();
+        ])?;
         assert_eq!(args.data_dir, Some(PathBuf::from("/var/strand")));
         assert_eq!(args.v4l2loopback, Some(PathBuf::from("/dev/video10")));
+        Ok(())
     }
 
     #[test]
@@ -793,15 +797,15 @@ mod tests {
     }
 
     #[test]
-    fn braid_defaults_to_no_browser() {
+    fn braid_defaults_to_no_browser() -> eyre::Result<()> {
         let args = parse(&[
             "--braid-url",
             "http://127.0.0.1:1234/",
             "--camera-name",
             "Basler-1",
-        ])
-        .unwrap();
+        ])?;
         assert!(args.no_browser);
+        Ok(())
     }
 
     #[test]

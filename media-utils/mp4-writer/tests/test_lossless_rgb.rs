@@ -163,7 +163,7 @@ fn lossless_rgb_roundtrip_with_ffmpeg() -> Result<()> {
             .build_source()?;
         assert_eq!(
             src.frame0_time().unwrap().timestamp(),
-            jiff::Timestamp::new(61, 0).unwrap()
+            jiff::Timestamp::new(61, 0)?
         );
     }
     Ok(())

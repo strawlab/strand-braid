@@ -305,11 +305,11 @@ mod test {
     }
 
     /// `<dir>/in.mp4`, `<dir>/in.srt`, `<dir>/in.out.mp4` for a test.
-    fn test_paths(dir: &std::path::Path) -> (Utf8PathBuf, Utf8PathBuf, Utf8PathBuf) {
-        let mp4_path = Utf8PathBuf::from_path_buf(dir.join("in.mp4")).unwrap();
+    fn test_paths(dir: &std::path::Path) -> Result<(Utf8PathBuf, Utf8PathBuf, Utf8PathBuf)> {
+        let mp4_path = Utf8PathBuf::try_from(dir.join("in.mp4"))?;
         let srt_path = mp4_path.with_extension("srt");
         let out_path = mp4_path.with_extension("out.mp4");
-        (mp4_path, srt_path, out_path)
+        Ok((mp4_path, srt_path, out_path))
     }
 
     /// Encode `timestamps.len()` frames of varying content (so an encoder
@@ -342,8 +342,7 @@ mod test {
             let pts = ffmpeg_wtr.write_dynamic_frame(&frame.borrow())?;
             let msg = serde_json::to_string(&SrtMsg {
                 timestamp: strand_datetime_conversion::to_local(ts),
-            })
-            .unwrap();
+            })?;
             srt_wtr.add_frame(pts, msg)?;
             srt_wtr.flush()?;
         }
@@ -352,7 +351,7 @@ mod test {
         Ok(())
     }
 
-    fn test_timestamps(n: usize) -> Vec<jiff::Timestamp> {
+    fn test_timestamps(n: usize) -> std::result::Result<Vec<jiff::Timestamp>, jiff::Error> {
         let timestamp_micros: i64 = 1_662_921_288_000_000; // Sun, 11 Sep 2022 18:34:48 UTC
         let frame_interval_micros = 40_000i64; // 25 fps
         (0..n)
@@ -360,7 +359,6 @@ mod test {
                 jiff::Timestamp::from_microsecond(
                     timestamp_micros + i as i64 * frame_interval_micros,
                 )
-                .unwrap()
             })
             .collect()
     }
@@ -376,8 +374,8 @@ mod test {
     #[test]
     fn test_insert_misp_from_srt() -> Result<()> {
         let tempdir = tempfile::tempdir()?;
-        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path());
-        let timestamps = test_timestamps(5);
+        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path())?;
+        let timestamps = test_timestamps(5)?;
 
         let ffmpeg_codec_args = FfmpegCodecArgs {
             max_bframes: Some(0),
@@ -429,9 +427,9 @@ mod test {
     #[test]
     fn test_insert_misp_from_srt_with_bframes() -> Result<()> {
         let tempdir = tempfile::tempdir()?;
-        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path());
+        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path())?;
         let n_frames = 24;
-        let timestamps = test_timestamps(n_frames);
+        let timestamps = test_timestamps(n_frames)?;
 
         // Force libx264 to insert a fixed pattern of B-frames (b_adapt=0
         // takes the content out of the decision) so the remux definitely
@@ -507,11 +505,11 @@ mod test {
         let mut presentation = Vec::with_capacity(n_frames);
         for (i, timing) in sample_timing.iter().enumerate() {
             let pts = decode_time
-                + jiff::SignedDuration::try_from(timing.decode_duration).unwrap()
+                + jiff::SignedDuration::try_from(timing.decode_duration)?
                 + timing.composition_offset;
             let sei = sei_times[i].expect("every sample must carry a SEI timestamp");
             presentation.push((pts, sei));
-            decode_time += jiff::SignedDuration::try_from(timing.decode_duration).unwrap();
+            decode_time += jiff::SignedDuration::try_from(timing.decode_duration)?;
         }
 
         // Walk samples in presentation order and assert the SEI capture times
@@ -533,9 +531,9 @@ mod test {
     #[test]
     fn test_insert_misp_truncates_on_malformed_srt() -> Result<()> {
         let tempdir = tempfile::tempdir()?;
-        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path());
+        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path())?;
         let n_frames = 24;
-        let timestamps = test_timestamps(n_frames);
+        let timestamps = test_timestamps(n_frames)?;
 
         // Force short (5-frame) GOPs with B-frames, so the video has several
         // GOP boundaries to round down to rather than just one.
@@ -677,8 +675,8 @@ mod test {
     #[test]
     fn test_container_timing_preserved_verbatim() -> Result<()> {
         let tempdir = tempfile::tempdir()?;
-        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path());
-        let timestamps = test_timestamps(20);
+        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path())?;
+        let timestamps = test_timestamps(20)?;
 
         let ffmpeg_codec_args = FfmpegCodecArgs {
             max_bframes: Some(0),
@@ -705,8 +703,8 @@ mod test {
     #[test]
     fn test_container_timing_preserved_verbatim_with_bframes() -> Result<()> {
         let tempdir = tempfile::tempdir()?;
-        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path());
-        let timestamps = test_timestamps(24);
+        let (mp4_path, srt_path, out_path) = test_paths(tempdir.path())?;
+        let timestamps = test_timestamps(24)?;
 
         let ffmpeg_codec_args = FfmpegCodecArgs {
             device_args: None,
