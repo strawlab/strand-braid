@@ -345,7 +345,7 @@ mod tests {
 pub const VIDEO_STREAM_EVENT_NAME: &str = "http-video-streaming";
 
 #[test]
-fn test_polygon_from_yaml() {
+fn test_polygon_from_yaml() -> Result<(), Box<dyn std::error::Error>> {
     let mystr = "!Polygon
     points:
       - [510.0, 520.0]
@@ -356,12 +356,13 @@ fn test_polygon_from_yaml() {
         points: vec![(510.0, 520.0), (520.0, 530.0), (510.0, 540.0)],
     });
 
-    let polygon2: Shape = strand_yaml::from_str(mystr).unwrap();
+    let polygon2: Shape = strand_yaml::from_str(mystr)?;
     assert_eq!(polygon, polygon2);
+    Ok(())
 }
 
 #[test]
-fn test_multiple_circles_yaml_roundtrip() {
+fn test_multiple_circles_yaml_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let circles = Shape::MultipleCircles(vec![
         CircleParams {
             center_x: 1,
@@ -380,8 +381,9 @@ fn test_multiple_circles_yaml_roundtrip() {
         },
     ]);
 
-    let mystr = strand_yaml::to_string(&circles).unwrap();
+    let mystr = strand_yaml::to_string(&circles)?;
     dbg!(&mystr);
-    let circles2: Shape = strand_yaml::from_str(&mystr).unwrap();
+    let circles2: Shape = strand_yaml::from_str(&mystr)?;
     assert_eq!(circles, circles2);
+    Ok(())
 }

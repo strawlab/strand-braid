@@ -441,7 +441,7 @@ fn handle_response(
 }
 
 #[test]
-fn test_serialized_cookie_store() {
+fn test_serialized_cookie_store() -> std::result::Result<(), Box<dyn std::error::Error>> {
     // Test that we can upgrade `cookie_store` crate without invalidating on-disk stored cookies.
 
     // Load CookieStore from json like we have previously saved to disk.
@@ -458,25 +458,26 @@ fn test_serialized_cookie_store() {
         "{}{}{}{}{}",
         serialized_json1, expires_str1, serialized_json2, expires_str2, serialized_json3
     );
-    let loaded: cookie_store::CookieStore = serde_json::from_str(&serialized_json).unwrap();
+    let loaded: cookie_store::CookieStore = serde_json::from_str(&serialized_json)?;
 
     // What do we expect?
     let expected = {
         let mut expected = cookie_store::CookieStore::new();
         let cookie_str1 = "abc=def; Expires=";
         let cookie_str = format!("{}{}", cookie_str1, expires_str1);
-        let request_url = "http://127.0.0.1/".try_into().unwrap();
+        let request_url = "http://127.0.0.1/".try_into()?;
 
-        let cookie = cookie_store::Cookie::parse(cookie_str, &request_url).unwrap();
-        expected.insert(cookie, &request_url).unwrap();
+        let cookie = cookie_store::Cookie::parse(cookie_str, &request_url)?;
+        expected.insert(cookie, &request_url)?;
         expected
     };
 
     // Since CookieStore does not implement PartialEq, we convert to json values
     // and compare those.
-    let loaded_json: serde_json::Value = serde_json::to_value(&loaded).unwrap();
-    let expected_json: serde_json::Value = serde_json::to_value(&expected).unwrap();
+    let loaded_json: serde_json::Value = serde_json::to_value(&loaded)?;
+    let expected_json: serde_json::Value = serde_json::to_value(&expected)?;
     assert_eq!(&loaded_json, &expected_json);
+    Ok(())
 }
 
 /// Builds a list of HTTP URIs for the server address.
@@ -576,23 +577,24 @@ fn expand_unspecified_ip(ip: std::net::IpAddr) -> std::io::Result<Vec<std::net::
 }
 
 #[test]
-fn ipv6_urls_bracket_the_host() {
+fn ipv6_urls_bracket_the_host() -> std::result::Result<(), Box<dyn std::error::Error>> {
     use strand_bui_backend_session_types::{AccessToken, BuiServerAddrInfo};
 
     let info = BuiServerAddrInfo::new(
-        "[::1]:3440".parse().unwrap(),
+        "[::1]:3440".parse()?,
         AccessToken::PreSharedToken("abc".to_string()),
     );
-    let urls = build_urls(&info).unwrap();
+    let urls = build_urls(&info)?;
     assert_eq!(
         urls.iter().map(|u| u.to_string()).collect::<Vec<_>>(),
         vec!["http://[::1]:3440/?token=abc"]
     );
 
-    let info = BuiServerAddrInfo::new("127.0.0.1:3440".parse().unwrap(), AccessToken::NoToken);
-    let urls = build_urls(&info).unwrap();
+    let info = BuiServerAddrInfo::new("127.0.0.1:3440".parse()?, AccessToken::NoToken);
+    let urls = build_urls(&info)?;
     assert_eq!(
         urls.iter().map(|u| u.to_string()).collect::<Vec<_>>(),
         vec!["http://127.0.0.1:3440/"]
     );
+    Ok(())
 }
