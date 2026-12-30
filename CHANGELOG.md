@@ -1,5 +1,10 @@
 ## unreleased
 
+* `ads-apriltag` now accepts `machine-vision-formats` images such as
+  `OImage<Mono8>` and `ImageRef<Mono8>` directly in `Detector::detect`.
+  It validates the layout and borrows the pixels read-only. Detections
+  borrow the detector to keep their tag families alive. The raw detector
+  configuration is no longer exposed.
 * Reading a CUDA device name no longer risks freeing a buffer with the wrong
   size or leaking it when the driver returns an error.
 * **Basler cameras need Pylon 26.11.2 instead of 7.3.** The packages contain a
