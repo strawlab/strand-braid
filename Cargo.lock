@@ -8339,9 +8339,9 @@ dependencies = [
 
 [[package]]
 name = "machine-vision-formats"
-version = "0.1.7"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c515d075686ab3ef42c45dd530216762c09b7fdcbf44c1333bb1c04d894f7ff6"
+checksum = "cac21a885d30fb5d66fd3f44185e45263842c5ebc4738c8b6b8c3da301373849"
 
 [[package]]
 name = "malloc_buf"
