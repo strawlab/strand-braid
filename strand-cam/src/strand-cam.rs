@@ -1276,7 +1276,7 @@ where
                 info!("done");
                 Ok(mymod)
             })
-            .map_err(|e| eyre::anyhow!("runtime failed with error {e}"))?;
+            .map_err(|e| eyre::eyre!("runtime failed with error {e}"))?;
 
         let native_options = Default::default();
 
@@ -1293,7 +1293,7 @@ where
                 )))
             }),
         )
-        .map_err(|e| eyre::anyhow!("running failed with error {e}"))?;
+        .map_err(|e| eyre::eyre!("running failed with error {e}"))?;
 
         // Block until tokio done.
         tokio_thread_jh.join().unwrap()
@@ -2030,7 +2030,6 @@ where
         })
         .await
         .unwrap();
-    // .map_err(|e| anhow::anyhow!("failed to send frame"))?;
 
     let image_width = frame.width();
     let image_height = frame.height();

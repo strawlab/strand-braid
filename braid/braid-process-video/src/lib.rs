@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, io::Write};
 
-use eyre::{self as anyhow, Result, WrapErr};
+use eyre::{Result, WrapErr};
 use flydra_mvg::FlydraMultiCameraSystem;
 use frame_source::{FrameData, FrameDataSource};
 use futures::future::join_all;
@@ -824,7 +824,7 @@ pub async fn run_config(
                 frame0_times,
             )?)
         } else {
-            anyhow::bail!(
+            eyre::bail!(
                 "Neither braidz archive nor input videos could be used as source of frame data."
             );
         }

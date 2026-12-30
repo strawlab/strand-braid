@@ -3,7 +3,7 @@
 
 use std::io::Cursor;
 
-use eyre::{self as anyhow, Result};
+use eyre::Result;
 
 use frame_source::pv_tiff_stack::TiffImage;
 use strand_dynamic_frame::DynamicFrameOwned;
@@ -95,7 +95,7 @@ pub fn read_tiff_image(
     let (width, height) = decoder.dimensions()?;
 
     if hdr_lum_range.is_some() && hdr_cfg != &HdrConfig::Rescale_Linear_To_8Bits {
-        anyhow::bail!("hdr_lum_range is set, but not rescaling to linear 8 bits");
+        eyre::bail!("hdr_lum_range is set, but not rescaling to linear 8 bits");
     }
 
     let image_data = match (color, buf) {
@@ -103,7 +103,7 @@ pub fn read_tiff_image(
             histogram.update(&vals);
             match &hdr_cfg {
                 HdrConfig::Preserve => {
-                    anyhow::bail!(
+                    eyre::bail!(
                         "HDR configuration '{}': export to HDR mp4 not yet implemented. (Hint: use --hdr-config {})",
                         HdrConfig::Preserve,
                         HdrConfig::Downscale_To_8Bit
@@ -120,7 +120,7 @@ pub fn read_tiff_image(
                         15 => |x: &u16| ((*x >> 7) & 0x00FF) as u8,
                         16 => |x: &u16| ((*x >> 8) & 0x00FF) as u8,
                         _ => {
-                            anyhow::bail!("unsupported bit depth {}", metadata.bit_depth);
+                            eyre::bail!("unsupported bit depth {}", metadata.bit_depth);
                         }
                     };
                     vals.iter().map(hdr_fn).collect()
@@ -142,19 +142,19 @@ pub fn read_tiff_image(
                             .map(|x: &u16| clip((*x as f64 - min as f64) * scale))
                             .collect()
                     } else {
-                        anyhow::bail!("luminance range needed for autoscaling");
+                        eyre::bail!("luminance range needed for autoscaling");
                     }
                 }
             }
         }
         (tiff::ColorType::Gray(8), DecodingResult::U8(image_data)) => image_data,
         _ => {
-            anyhow::bail!("unsupported tiff type");
+            eyre::bail!("unsupported tiff type");
         }
     };
     let expected_size = width * height;
     if image_data.len() != expected_size as usize {
-        anyhow::bail!("actual image size different than expected");
+        eyre::bail!("actual image size different than expected");
     }
     let stride = width.try_into().unwrap();
 

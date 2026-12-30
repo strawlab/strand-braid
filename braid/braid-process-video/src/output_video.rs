@@ -1,7 +1,7 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow, Result};
+use eyre::Result;
 use std::io::Write;
 
 use strand_cam_remote_control::{Mp4Codec, Mp4RecordingConfig};
@@ -108,7 +108,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             .map(|x| x.to_ascii_lowercase())
             != Some("mp4".to_string())
         {
-            anyhow::bail!("expected extension mp4");
+            eyre::bail!("expected extension mp4");
         }
         let (fd, pending) = pending_file::PendingFile::create(output_filename)?;
 
@@ -153,7 +153,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
                 let cam = &source.per_cam_render;
                 let (w, h) = if let Some([left, top, w, h]) = options.crop {
                     let (w, h) = (w as usize, h as usize);
-                    anyhow::ensure!(
+                    eyre::ensure!(
                         w > 0
                             && h > 0
                             && left as usize + w <= cam.width
@@ -246,7 +246,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             let frame = synced_data
                 .braidz_info
                 .as_ref()
-                .ok_or_else(|| anyhow::eyre!("Arena view needs input_braidz"))?;
+                .ok_or_else(|| eyre::eyre!("Arena view needs input_braidz"))?;
             Some(arena.render(frame, options, self.camera_width, self.height))
         } else {
             None

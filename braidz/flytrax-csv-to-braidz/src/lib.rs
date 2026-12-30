@@ -7,7 +7,6 @@ use std::{
     io::{BufRead, Write},
 };
 
-use eyre as anyhow;
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
@@ -17,7 +16,7 @@ use flydra_mvg::FlydraMultiCameraSystem;
 use strand_cam_csv_config_types::FullCfgFview2_0_26;
 use strand_cam_pseudo_cal::PseudoCameraCalibrationData;
 
-use anyhow::{Context, Result};
+use eyre::{Context, Result};
 
 enum CalibrationType {
     SimpleCal(PseudoCalParams),
@@ -30,7 +29,7 @@ fn load_yaml_calibration(
     _calibration_params_buf: &str,
     _output_braidz: &camino::Utf8Path,
 ) -> Result<(CalibrationType, Vec<braid_apriltag_types::AprilTagCoords2D>)> {
-    anyhow::bail!("Cannot use YAML calibration without apriltags support.");
+    eyre::bail!("Cannot use YAML calibration without apriltags support.");
 }
 
 #[cfg(feature = "with_apriltags")]
@@ -43,7 +42,7 @@ fn load_yaml_calibration(
     tracing::info!("loaded YAML intrinsics calibration");
 
     let eargs = eargs.ok_or_else(|| {
-        anyhow::anyhow!("when loading YAML calibration, need apriltags_3d_fiducial_coords")
+        eyre::eyre!("when loading YAML calibration, need apriltags_3d_fiducial_coords")
     })?;
 
     let args: flytrax_apriltags_calibration::ComputeExtrinsicsArgs =
@@ -123,7 +122,7 @@ where
         CalibrationType::FullCal(Box::new(full_cal))
     } else if cal_file_name.ends_with(".toml") {
         let pseudo: PseudoCalParams =
-            toml::from_str(&calibration_params_buf).map_err(anyhow::Error::from)?;
+            toml::from_str(&calibration_params_buf).map_err(eyre::Report::from)?;
         pseudo_cal_params = Some(pseudo.clone());
 
         CalibrationType::SimpleCal(pseudo)
@@ -132,7 +131,7 @@ where
         april_detections = Some(det);
         cal_type
     } else {
-        anyhow::bail!("unrecognized file extension for calibration: \"{cal_file_name}\"");
+        eyre::bail!("unrecognized file extension for calibration: \"{cal_file_name}\"");
     };
     let recon = to_recon_func(&cfg, &cal_type)?;
 
@@ -528,7 +527,7 @@ where
     let tracking_params = match tracking_params_buf {
         Some(buf) => {
             let tracking_params: braid_types::TrackingParams =
-                toml::from_str(buf).map_err(anyhow::Error::from)?;
+                toml::from_str(buf).map_err(eyre::Report::from)?;
             tracking_params
         }
         None => braid_types::default_tracking_params_flat_3d(),

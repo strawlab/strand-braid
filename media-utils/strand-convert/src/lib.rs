@@ -11,7 +11,7 @@ use std::{
 };
 
 use clap::{Parser, ValueEnum};
-use eyre::{self as anyhow, Result, WrapErr};
+use eyre::{Result, WrapErr};
 
 use indicatif::{HumanBytes, HumanDuration, ProgressBar, ProgressStyle};
 use ordered_float::NotNan;
@@ -203,7 +203,7 @@ impl<'a, T: std::io::Write + std::io::Seek> FrameWriter<'a, T> {
             Self::Mp4(x) => x.write_dynamic(frame, timestamp)?,
             Self::Ffmpeg(x) => x
                 .as_mut()
-                .ok_or_else(|| anyhow::anyhow!("the movie is already finished"))?
+                .ok_or_else(|| eyre::eyre!("the movie is already finished"))?
                 .write_dynamic_frame(frame, timestamp)?,
             Self::Image(x) => x.write_dynamic(frame)?,
         }
@@ -228,10 +228,10 @@ impl<'a, T: std::io::Write + std::io::Seek> FrameWriter<'a, T> {
                 insert_precision_timestamp,
             )?,
             Self::Ffmpeg(_) => {
-                anyhow::bail!("cannot pass an existing h264 frame through ffmpeg");
+                eyre::bail!("cannot pass an existing h264 frame through ffmpeg");
             }
             Self::Image(_) => {
-                anyhow::bail!("cannot decode individual h264 frame to image");
+                eyre::bail!("cannot decode individual h264 frame to image");
             }
         }
         Ok(())
@@ -251,11 +251,11 @@ impl<'a, T: std::io::Write + std::io::Seek> FrameWriter<'a, T> {
 }
 
 impl std::str::FromStr for MinMax {
-    type Err = anyhow::Error;
+    type Err = eyre::Report;
     fn from_str(s: &str) -> Result<Self> {
         let x: Vec<&str> = s.split('-').collect();
         if x.len() != 2 {
-            anyhow::bail!("Could not parse MinMax: expected exactly one '-' character.");
+            eyre::bail!("Could not parse MinMax: expected exactly one '-' character.");
         }
         let mins = x[0].trim();
         let maxs = x[1].trim();
@@ -366,7 +366,7 @@ fn is_needed_now(
 
         let last_expected = prev_dest_pts + (*desired_interval * 100);
         if next_dest_pts > last_expected {
-            anyhow::bail!(
+            eyre::bail!(
                 "gap in source data of more than 100 frames (next_src_pts: {}, \
                 next_dest_pts: {}, prev_dest_pts: {}, desired_interval: {}, last_expected: {})",
                 next_dest_pts.to_display(),
@@ -391,7 +391,7 @@ pub fn main() -> Result<()> {
 
 pub fn run_cli(cli: Cli) -> Result<()> {
     if cli.encoder.is_some() && cli.export_pngs {
-        anyhow::bail!("Cannot specify both mp4 encoder and export image sequence.");
+        eyre::bail!("Cannot specify both mp4 encoder and export image sequence.");
     }
 
     #[expect(unused_assignments)]
@@ -483,7 +483,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
                 default_encoder = Encoder::LessAvc;
             }
             _ => {
-                anyhow::bail!(
+                eyre::bail!(
                     "input {} is a file, but not a supported extension.",
                     input_path.display()
                 );
@@ -495,7 +495,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
         output_basename = dirname.clone();
 
         if !std::fs::metadata(&input_path)?.is_dir() {
-            anyhow::bail!(
+            eyre::bail!(
                 "Attempting to open \"{}\" as directory with TIFF stack failed \
                 because it is not a directory.",
                 dirname.display()
@@ -527,7 +527,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
         None => {
             // Get frame0_time from source after skipping first frames.
             src.frame0_time().ok_or_else(|| {
-                anyhow::anyhow!(
+                eyre::eyre!(
                     "No timestamp could be found for first frame, but this is \
                     required (hint: use --creation-time CLI arg)"
                 )
@@ -571,7 +571,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
                 let deltas: Vec<NotNan<f64>> = deltas
                     .into_iter()
                     .map(NotNan::new)
-                    .map(|r| r.map_err(|_e| anyhow::anyhow!("is nan")))
+                    .map(|r| r.map_err(|_e| eyre::eyre!("is nan")))
                     .collect::<Result<Vec<NotNan<f64>>>>()?;
                 if deltas.len() == 1 {
                     Duration::from_secs_f64(deltas[0].into_inner())
@@ -589,7 +589,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
                     let min_delta = deltas.iter().min().unwrap().into_inner();
                     let max_delta = deltas.iter().max().unwrap().into_inner();
                     if max_delta / min_delta > 1.05 {
-                        anyhow::bail!(
+                        eyre::bail!(
                             "Cannot estimate frame interval reliably. Frame interval varies by more than 5%. \
                         Specify with `frame_interval_msec` or set `ignore_timing`."
                         )
@@ -628,11 +628,11 @@ pub fn run_cli(cli: Cli) -> Result<()> {
     };
 
     if !cli.export_pngs && output_fname.as_path().extension() != Some(std::ffi::OsStr::new("mp4")) {
-        anyhow::bail!("Will not continue. Output extension not .mp4");
+        eyre::bail!("Will not continue. Output extension not .mp4");
     }
 
     if !cli.overwrite && output_fname.exists() {
-        anyhow::bail!(
+        eyre::bail!(
             "Will not continue, output exists: {}",
             output_fname.display()
         );
@@ -752,10 +752,10 @@ pub fn run_cli(cli: Cli) -> Result<()> {
         .peek()
         .unwrap()
         .as_ref()
-        .map_err(|e| anyhow::anyhow!("Error peeking at first frame: {e}"))?;
+        .map_err(|e| eyre::eyre!("Error peeking at first frame: {e}"))?;
 
     if image0.timestamp().unwrap_duration().as_secs_f64() != 0.0 {
-        anyhow::bail!("Failed expectation that timestamp of first frame is 0");
+        eyre::bail!("Failed expectation that timestamp of first frame is 0");
     }
     // let black_frame =
     //     OwnedImage::new(width, height, width, vec![0; (width * height) as usize]).unwrap();

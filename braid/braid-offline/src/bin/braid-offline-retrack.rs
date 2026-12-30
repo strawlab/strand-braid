@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use clap::Parser;
-use eyre::{self as anyhow};
 use tracing_futures::Instrument;
 
-fn main() -> anyhow::Result<()> {
+fn main() -> eyre::Result<()> {
     // console_subscriber::init();
     let _tracing_guard =
         env_tracing_logger::init_with_default("braid_offline=info,flydra2=info,warn");

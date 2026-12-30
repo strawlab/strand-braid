@@ -1,7 +1,7 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow, Result};
+use eyre::Result;
 
 use crate::config::{
     BraidRetrackVideoConfig, DebugOutputConfig, OutputConfig, Valid, Validate, VideoOutputConfig,
@@ -27,7 +27,7 @@ pub fn auto_config<P: AsRef<std::path::Path>>(
 
         if filename.to_lowercase().ends_with(".braidz") {
             if input_braidz.is_some() {
-                anyhow::bail!("More than on input .braidz file is not supported");
+                eyre::bail!("More than on input .braidz file is not supported");
             }
             input_braidz = Some(filename);
         } else {

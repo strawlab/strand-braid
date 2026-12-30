@@ -7,14 +7,14 @@ use std::{
     process::Command,
 };
 
-use eyre::{self as anyhow, WrapErr};
+use eyre::WrapErr;
 
 use braid_offline::pick_csvgz_or_csv;
 
 /// unzip the zip archive `src` into the destination `dest`.
 ///
 /// The destination is created if it does not already exist.
-fn unzip_into<P, Q>(src: P, dest: Q) -> Result<(), anyhow::Error>
+fn unzip_into<P, Q>(src: P, dest: Q) -> Result<(), eyre::Report>
 where
     P: AsRef<Path>,
     Q: AsRef<Path>,
@@ -43,20 +43,20 @@ where
     Ok(())
 }
 
-fn move_path<P, Q>(src: P, dest: Q) -> Result<(), anyhow::Error>
+fn move_path<P, Q>(src: P, dest: Q) -> Result<(), eyre::Report>
 where
     P: AsRef<Path>,
     Q: AsRef<Path>,
 {
     if !src.as_ref().exists() {
-        return Err(anyhow::anyhow!("source does not exist"));
+        return Err(eyre::eyre!("source does not exist"));
     }
     if src.as_ref().is_dir() {
         let mut options = fs_extra::dir::CopyOptions::new();
         options.overwrite = true;
         options.copy_inside = true;
         fs_extra::dir::move_dir(src, dest, &options)
-            .map_err(|e| anyhow::anyhow!("move dir failed: {} {:?}", e, e))?;
+            .map_err(|e| eyre::eyre!("move dir failed: {} {:?}", e, e))?;
         Ok(())
     } else {
         match std::fs::rename(&src, &dest) {
@@ -65,12 +65,12 @@ where
                 if e.raw_os_error() == Some(18) {
                     // "Invalid cross-device link"
                     std::fs::copy(&src, &dest)
-                        .map_err(|e| anyhow::anyhow!("copy file failed: {} {:?}", e, e))?;
+                        .map_err(|e| eyre::eyre!("copy file failed: {} {:?}", e, e))?;
                     std::fs::remove_file(&src)
-                        .map_err(|e| anyhow::anyhow!("remove file failed: {} {:?}", e, e))?;
+                        .map_err(|e| eyre::eyre!("remove file failed: {} {:?}", e, e))?;
                     Ok(())
                 } else {
-                    Err(anyhow::anyhow!("rename file failed: {} {:?}", e, e))
+                    Err(eyre::eyre!("rename file failed: {} {:?}", e, e))
                 }
             }
         }
@@ -82,7 +82,7 @@ fn sanity_checks_csvdir<P>(
     src: P,
     expected_num_obj_ids: usize,
     expected_num_rows: usize,
-) -> Result<(), anyhow::Error>
+) -> Result<(), eyre::Report>
 where
     P: AsRef<Path>,
 {
@@ -129,7 +129,7 @@ where
                             inter-frame interval is {}, not 1.",
                             kest_row.obj_id, kest_row.frame, diff
                         );
-                        return Err(anyhow::anyhow!(e));
+                        return Err(eyre::eyre!(e));
                     }
                     *cur_frame = kest_row.frame;
                 }
@@ -175,7 +175,7 @@ fn run_command(arg: &str) -> std::process::Output {
 }
 
 /// Convert `src` to `dest`. This will delete `src`.
-fn convert_csvdir_to_flydra1_mainbrain_h5<P, Q>(src: P, dest: Q) -> Result<(), anyhow::Error>
+fn convert_csvdir_to_flydra1_mainbrain_h5<P, Q>(src: P, dest: Q) -> Result<(), eyre::Report>
 where
     P: AsRef<Path>,
     Q: AsRef<Path>,
@@ -225,18 +225,18 @@ where
     if !output.status.success() {
         println!("{}", String::from_utf8_lossy(&output.stdout));
         eprintln!("{}", String::from_utf8_lossy(&output.stderr));
-        return Err(anyhow::anyhow!("python script failed"));
+        return Err(eyre::eyre!("python script failed"));
     }
 
     if src.as_ref().exists() {
-        anyhow::bail!("src still exists after successful conversion.")
+        eyre::bail!("src still exists after successful conversion.")
     }
 
     Ok(())
 }
 
 // The python script doesn't save this but we want it, so add it here.
-fn add_metadata_to_csvdir<P>(dest_dir: P) -> Result<(), anyhow::Error>
+fn add_metadata_to_csvdir<P>(dest_dir: P) -> Result<(), eyre::Report>
 where
     P: AsRef<Path>,
 {
@@ -263,7 +263,7 @@ where
     Ok(())
 }
 
-fn convert_flydra1_mainbrain_h5_to_braidz_dir<P, Q>(src: P, dest: Q) -> Result<(), anyhow::Error>
+fn convert_flydra1_mainbrain_h5_to_braidz_dir<P, Q>(src: P, dest: Q) -> Result<(), eyre::Report>
 where
     P: AsRef<Path>,
     Q: AsRef<Path>,
@@ -272,11 +272,11 @@ where
     let stem = src
         .as_ref()
         .file_stem()
-        .ok_or_else(|| anyhow::anyhow!("no file stem"))?;
+        .ok_or_else(|| eyre::eyre!("no file stem"))?;
     let parent = src
         .as_ref()
         .parent()
-        .ok_or_else(|| anyhow::anyhow!("no file parent"))?;
+        .ok_or_else(|| eyre::eyre!("no file parent"))?;
 
     let mut out_loc = PathBuf::from(parent);
     out_loc.push(stem);
@@ -317,7 +317,7 @@ where
     if !output.status.success() {
         println!("{}", String::from_utf8_lossy(&output.stdout));
         eprintln!("{}", String::from_utf8_lossy(&output.stderr));
-        return Err(anyhow::anyhow!("python script failed"));
+        return Err(eyre::eyre!("python script failed"));
     }
 
     // Add metadata file
@@ -327,7 +327,7 @@ where
 }
 
 #[cfg(test)]
-async fn run_test(src: &str, untracked_dir: PathBuf) -> anyhow::Result<()> {
+async fn run_test(src: &str, untracked_dir: PathBuf) -> eyre::Result<()> {
     convert_flydra1_mainbrain_h5_to_braidz_dir(src, &untracked_dir).context(format!(
         "reading {} and saving to {}",
         src,
@@ -392,7 +392,7 @@ async fn run_test(src: &str, untracked_dir: PathBuf) -> anyhow::Result<()> {
 
 #[ignore] // Ignore this test because it requires python and flydra.
 #[tokio::test]
-async fn test_braid_vs_old_flydra() -> anyhow::Result<()> {
+async fn test_braid_vs_old_flydra() -> eyre::Result<()> {
     const FNAME: &str = "sample_datafile-v0.4.28.h5";
     const URL_BASE: &str = "https://strawlab-cdn.com/assets";
     const SHA256SUM: &str = "badef11e30d2fd24b6727a4dab384741cdef317e3dd038debf0f1f8eb6f2e2b0";
@@ -419,7 +419,7 @@ async fn test_braid_vs_old_flydra() -> anyhow::Result<()> {
 
 #[ignore] // Ignore this test because it requires python and flydra.
 #[tokio::test]
-async fn test_braid_vs_old_flydra_with_water() -> anyhow::Result<()> {
+async fn test_braid_vs_old_flydra_with_water() -> eyre::Result<()> {
     const FNAME: &str = "20160527_163937.mainbrain-short.h5";
     const URL_BASE: &str = "https://strawlab-cdn.com/assets";
     const SHA256SUM: &str = "7a63749cea63853ad1b9b2f6c32c087459a7be52aaef8730b0a41f00c5807d1b";

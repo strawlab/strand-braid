@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use clap::{Parser, Subcommand};
-use eyre::{self as anyhow, Result, WrapErr};
+use eyre::{Result, WrapErr};
 
 use braid_process_video::{BraidRetrackVideoConfig, Validate, auto_config, run_config};
 
@@ -69,14 +69,14 @@ async fn main() -> Result<()> {
                 .with_context(|| format!("Reading config file '{}'", config_toml.display()))?;
 
             let cfg: BraidRetrackVideoConfig = toml::from_str(&cfg_str).with_context(|| {
-                anyhow::anyhow!(
+                eyre::eyre!(
                     "Parse error reading config toml file at \"{}\"",
                     config_toml.display()
                 )
             })?;
 
             cfg.validate(cfg_dir).with_context(|| {
-                anyhow::anyhow!(
+                eyre::eyre!(
                     "Validation error with config toml file at \"{}\"",
                     config_toml.display()
                 )

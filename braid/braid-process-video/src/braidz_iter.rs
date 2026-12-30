@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, iter::Peekable};
 
 use braidz_types::CalibrationInfo;
-use eyre::{self as anyhow, Result};
+use eyre::Result;
 
 use braid_types::{CamNum, Data2dDistortedRow, KalmanEstimatesRow, SyncFno};
 use flydra_mvg::FlydraMultiCameraSystem;
@@ -215,12 +215,12 @@ pub(crate) fn camera_number(cameras: &BTreeMap<String, CamNum>, name: &str) -> R
         .get(name)
         .or_else(|| cameras.get(&as_ros_camid(name)))
         .copied()
-        .ok_or_else(|| anyhow::eyre!("No camera {name} in BRAIDZ archive"))
+        .ok_or_else(|| eyre::eyre!("No camera {name} in BRAIDZ archive"))
 }
 
 fn sync_time(row: &Data2dDistortedRow, clock: Clock) -> Result<jiff::Timestamp> {
     crate::timestamp_clock::row_time(row, clock)
-        .ok_or_else(|| anyhow::eyre!("Missing Braid timestamp at frame {}", row.frame))
+        .ok_or_else(|| eyre::eyre!("Missing Braid timestamp at frame {}", row.frame))
 }
 
 /// The frame number of the row whose time is closest to `time`, if it is within
@@ -275,16 +275,14 @@ impl<'a> BraidArchiveSyncVideoData<'a> {
         {
             let cam_num = camera_number(camid2camn, cam_name)?;
             let cam_rows = data2d.get(&cam_num).ok_or_else(|| {
-                anyhow::anyhow!(
+                eyre::eyre!(
                     "No data2d in braidz file '{}' for camera '{cam_name}'.",
                     archive.display(),
                 )
             })?;
             let first_frame = matching_frame(cam_rows, f0_time.timestamp(), sync_threshold, clock)
                 .ok_or_else(|| {
-                    anyhow::eyre!(
-                        "No BRAIDZ frame matches {f0_time} for {cam_name} using {clock:?}"
-                    )
+                    eyre::eyre!("No BRAIDZ frame matches {f0_time} for {cam_name} using {clock:?}")
                 })?;
             first_frames.push(first_frame);
             per_cam.push(BraidArchivePerCam {
@@ -300,7 +298,7 @@ impl<'a> BraidArchiveSyncVideoData<'a> {
         let found_frame = first_frames
             .into_iter()
             .min()
-            .ok_or_else(|| anyhow::eyre!("No videos"))?;
+            .ok_or_else(|| eyre::eyre!("No videos"))?;
 
         let recon = archive.calibration_info.as_ref().map(|x| {
             let CalibrationInfo { water, cameras } = x;
@@ -367,7 +365,7 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
                     }
 
                     let row0 = this_cam_this_frame.first().ok_or_else(|| {
-                        anyhow::eyre!("Missing 2D data for {cam_name} frame {this_frame_num}")
+                        eyre::eyre!("Missing 2D data for {cam_name} frame {this_frame_num}")
                     })?;
                     let need_dt = sync_time(row0, self.clock)?;
                     movie_time.get_or_insert(need_dt);
@@ -396,7 +394,7 @@ impl Iterator for BraidArchiveSyncVideoData<'_> {
                             // before first frame in MP4? Or is a frame
                             // skipped?)
                         } else {
-                            anyhow::bail!("Cam {cam_name}: frame {idx} ({p1_pts_dt}) in video is missing from BRAIDZ.");
+                            eyre::bail!("Cam {cam_name}: frame {idx} ({p1_pts_dt}) in video is missing from BRAIDZ.");
                         }
                     } else {
                         n_cams_done += 1;

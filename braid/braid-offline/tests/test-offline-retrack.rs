@@ -1,8 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow};
-
 const URL_BASE: &str = "https://strawlab-cdn.com/assets/";
 
 #[tokio::test]
@@ -88,7 +86,7 @@ async fn test_min_two_rays_needed() {
 }
 
 #[tokio::test]
-async fn test_retrack() -> anyhow::Result<()> {
+async fn test_retrack() -> eyre::Result<()> {
     const FNAME: &str = "20210608_164911_mainbrain_2d_only_short.braidz";
     const SHA256SUM: &str = "6e453bc4c4e0ef8327ce47b3e30c8c0993ad77ff96c2ba79ca6c14eb76834835";
 
@@ -118,7 +116,7 @@ async fn test_retrack() -> anyhow::Result<()> {
 /// Make, in `dir`, a copy of the short test recording as a `.braid` directory
 /// whose 2D data ends in a row which cannot be parsed. Tracking it gets most of
 /// the way through and then fails.
-fn broken_input(dir: &std::path::Path) -> anyhow::Result<std::path::PathBuf> {
+fn broken_input(dir: &std::path::Path) -> eyre::Result<std::path::PathBuf> {
     use std::io::Read;
 
     const FNAME: &str = "20210608_164911_mainbrain_2d_only_short.braidz";
@@ -144,7 +142,7 @@ fn broken_input(dir: &std::path::Path) -> anyhow::Result<std::path::PathBuf> {
 }
 
 /// Retrack the broken input and return the names left in the output directory.
-async fn names_left_by_failed_retrack(keep_braid_dir_on_fail: bool) -> anyhow::Result<Vec<String>> {
+async fn names_left_by_failed_retrack(keep_braid_dir_on_fail: bool) -> eyre::Result<Vec<String>> {
     let input_dir = tempfile::tempdir()?;
     let data_src = broken_input(input_dir.path())?;
 
@@ -169,7 +167,7 @@ async fn names_left_by_failed_retrack(keep_braid_dir_on_fail: bool) -> anyhow::R
 /// A retrack which fails partway must leave no `.braidz` file: it would be
 /// indistinguishable from a complete one. By default it leaves nothing at all.
 #[tokio::test]
-async fn test_failed_retrack_leaves_nothing() -> anyhow::Result<()> {
+async fn test_failed_retrack_leaves_nothing() -> eyre::Result<()> {
     let names = names_left_by_failed_retrack(false).await?;
     assert!(names.is_empty(), "left behind: {names:?}");
     Ok(())
@@ -178,7 +176,7 @@ async fn test_failed_retrack_leaves_nothing() -> anyhow::Result<()> {
 /// With `--keep-braid-dir-on-fail`, the directory the output was being
 /// assembled in stays for inspection, and still no `.braidz` file is written.
 #[tokio::test]
-async fn test_failed_retrack_can_keep_braid_dir() -> anyhow::Result<()> {
+async fn test_failed_retrack_can_keep_braid_dir() -> eyre::Result<()> {
     let names = names_left_by_failed_retrack(true).await?;
     assert_eq!(names, ["retracked.braid"]);
     Ok(())
@@ -187,7 +185,7 @@ async fn test_failed_retrack_can_keep_braid_dir() -> anyhow::Result<()> {
 /// The `.braid` directory is deleted when tracking fails, so tracking must
 /// refuse to start in one which already exists, and must leave it alone.
 #[tokio::test]
-async fn test_retrack_refuses_an_existing_braid_dir() -> anyhow::Result<()> {
+async fn test_retrack_refuses_an_existing_braid_dir() -> eyre::Result<()> {
     const FNAME: &str = "20210608_164911_mainbrain_2d_only_short.braidz";
     const SHA256SUM: &str = "6e453bc4c4e0ef8327ce47b3e30c8c0993ad77ff96c2ba79ca6c14eb76834835";
 

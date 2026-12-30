@@ -1,7 +1,7 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow, Context};
+use eyre::Context;
 use tracing::info;
 
 use braid_types::{MiniArenaConfig, XYGridConfig};
@@ -103,11 +103,11 @@ struct Cli {
 }
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() -> eyre::Result<()> {
     open_files_and_run().await
 }
 
-async fn open_files_and_run() -> anyhow::Result<()> {
+async fn open_files_and_run() -> eyre::Result<()> {
     let _tracing_guard = env_tracing_logger::init_with_default("info");
 
     let cli = Cli::parse();
@@ -119,7 +119,7 @@ async fn open_files_and_run() -> anyhow::Result<()> {
             info!("reading tracking parameters from file {fname}");
             // read the tracking parameters
             let buf = std::fs::read_to_string(fname)
-                .map_err(anyhow::Error::from)
+                .map_err(eyre::Report::from)
                 .context(format!("loading tracking parameters {fname}"))?;
             Some(buf)
         }
@@ -127,7 +127,7 @@ async fn open_files_and_run() -> anyhow::Result<()> {
     };
 
     if cli.apriltags_3d_fiducial_coords.is_some() && tracking_params_buf.is_none() {
-        anyhow::bail!(
+        eyre::bail!(
             "AprilTag coordinates were given without tracking parameters specified. This \
                 is almost certainly a mistake because the tracking parameters include a \
                 specification of mini-arena coordinates which are needed for tracking. \
@@ -175,7 +175,7 @@ async fn open_files_and_run() -> anyhow::Result<()> {
     };
 
     let data_file = std::fs::File::open(&cli.flytrax_csv)
-        .map_err(anyhow::Error::from)
+        .map_err(eyre::Report::from)
         .context(format!(
             "Could not open point detection csv file: {}",
             cli.flytrax_csv

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use braid_april_cal::*;
-use eyre::{self as anyhow, Context};
+use eyre::Context;
 use machine_vision_formats::{ImageData, pixel_format::Mono8};
 use opencv_ros_camera::NamedIntrinsicParameters;
 use strand_cam_csv_config_types::read_csv_commented_header;
@@ -19,7 +19,7 @@ mod img_write;
 
 fn read_apriltags<P: AsRef<std::path::Path>>(
     fname: P,
-) -> anyhow::Result<(Vec<AprilTagCoords2D>, Vec<u8>)> {
+) -> eyre::Result<(Vec<AprilTagCoords2D>, Vec<u8>)> {
     let mut td = apriltag::Detector::new()?;
     let tf = apriltag::Family::new_tag_36h11()?;
     td.add_family(tf);
@@ -146,7 +146,7 @@ pub struct ComputeExtrinsicsArgs {
     pub flytrax_csv: camino::Utf8PathBuf,
 }
 
-pub fn compute_extrinsics(cli: &ComputeExtrinsicsArgs) -> anyhow::Result<SingleCamCalResults> {
+pub fn compute_extrinsics(cli: &ComputeExtrinsicsArgs) -> eyre::Result<SingleCamCalResults> {
     // read all files for calibration -----
     // AprilTag 3D coordinates file
     let fiducial_coords_buf =
@@ -163,13 +163,13 @@ pub fn compute_extrinsics(cli: &ComputeExtrinsicsArgs) -> anyhow::Result<SingleC
     let fiducial_3d_coords = match fiducial_coords {
         MaybeCsvData::Valid(data) => data.rows().to_vec(),
         MaybeCsvData::ParseFail(e) => {
-            anyhow::bail!(
+            eyre::bail!(
                 "failed parsing file {}: {e}",
                 cli.apriltags_3d_fiducial_coords
             );
         }
         MaybeCsvData::Empty => {
-            anyhow::bail!("empty file {}", cli.apriltags_3d_fiducial_coords);
+            eyre::bail!("empty file {}", cli.apriltags_3d_fiducial_coords);
         }
     };
 
@@ -204,7 +204,7 @@ pub fn compute_extrinsics(cli: &ComputeExtrinsicsArgs) -> anyhow::Result<SingleC
             // Ensure calibration is really for this camera.
             let sub_name = camera_name.replace('-', "_");
             if sub_name != orig_name {
-                anyhow::bail!(
+                eyre::bail!(
                     "Camera name unknown? In intrinsics YAML file, it is {orig_name}. \
                 In flytrax CSV file, it is {camera_name} (which might get changed to {sub_name})."
                 );
@@ -302,7 +302,7 @@ pub fn compute_extrinsics(cli: &ComputeExtrinsicsArgs) -> anyhow::Result<SingleC
 pub fn save_cal_result_to_xml<P: AsRef<Path>>(
     output_xml: P,
     res: &SingleCamCalResults,
-) -> anyhow::Result<()> {
+) -> eyre::Result<()> {
     let SingleCamCalResults {
         cal_result,
         reproj: _,
@@ -320,7 +320,7 @@ pub fn save_cal_result_to_xml<P: AsRef<Path>>(
 pub fn save_cal_png_image<P: AsRef<Path>>(
     out_png_fname: P,
     res: &SingleCamCalResults,
-) -> anyhow::Result<()> {
+) -> eyre::Result<()> {
     let SingleCamCalResults {
         cal_result: _,
         src_data: _,

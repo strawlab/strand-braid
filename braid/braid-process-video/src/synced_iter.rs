@@ -1,7 +1,7 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow, Result};
+use eyre::Result;
 
 use crate::SyncedPictures;
 
@@ -27,7 +27,7 @@ impl SyncedIter {
         frame0_times: Vec<jiff::ZonedDateTime>,
     ) -> Result<Self> {
         if sync_threshold * 2 > frame_duration {
-            anyhow::bail!(
+            eyre::bail!(
                 "Sync threshold must be at most half of frame duration. \
             However, the sync_threshold is {} and the frame_duration is {}",
                 sync_threshold,
@@ -37,7 +37,7 @@ impl SyncedIter {
         let mut previous_min = frame0_times.iter().min().unwrap().clone();
         let mut previous_max = frame0_times.iter().max().unwrap().clone();
         if previous_max.duration_since(&previous_min) > sync_threshold {
-            anyhow::bail!("range of timestamps in initial frame exceeds sync_threshold");
+            eyre::bail!("range of timestamps in initial frame exceeds sync_threshold");
         }
 
         // Prepare for first frame.

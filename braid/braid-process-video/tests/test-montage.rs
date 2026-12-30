@@ -1,8 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow};
-
 use braid_process_video::{
     BraidRetrackVideoConfig, BraidzOutputConfig, OutputConfig, Valid, Validate, VideoOutputConfig,
     VideoSourceConfig,
@@ -11,7 +9,7 @@ use braid_process_video::{
 const BASE_URL: &str = "https://strawlab-cdn.com/assets/flycube6-videos";
 const SOURCE_JSON: &str = include_str!("source.json");
 
-async fn do_config(cfg: &Valid<BraidRetrackVideoConfig>) -> anyhow::Result<()> {
+async fn do_config(cfg: &Valid<BraidRetrackVideoConfig>) -> eyre::Result<()> {
     // The outputs have fixed names. Remove what an earlier run left, so that
     // the checks below cannot pass on a stale file.
     for output in cfg.valid().output.iter() {
@@ -63,7 +61,7 @@ async fn do_config(cfg: &Valid<BraidRetrackVideoConfig>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn parse_file_list(dirname: &str) -> anyhow::Result<Vec<(String, String)>> {
+fn parse_file_list(dirname: &str) -> eyre::Result<Vec<(String, String)>> {
     let source_json: serde_json::Value = serde_json::from_str(SOURCE_JSON)?;
     let source_json = source_json.as_object().unwrap();
     let files = source_json.get(dirname).unwrap().as_array().unwrap();
@@ -81,7 +79,7 @@ fn parse_file_list(dirname: &str) -> anyhow::Result<Vec<(String, String)>> {
 fn get_files(
     dirname: &str,
     max_num_frames: Option<usize>,
-) -> anyhow::Result<Valid<BraidRetrackVideoConfig>> {
+) -> eyre::Result<Valid<BraidRetrackVideoConfig>> {
     // Each test writes to a directory of its own: `do_config` checks that no
     // temporary file is left beside the outputs, and the tests run in
     // parallel.
@@ -102,7 +100,7 @@ fn get_files_with_output(
     dirname: &str,
     max_num_frames: Option<usize>,
     output: Vec<OutputConfig>,
-) -> anyhow::Result<Valid<BraidRetrackVideoConfig>> {
+) -> eyre::Result<Valid<BraidRetrackVideoConfig>> {
     let file_list = parse_file_list(dirname)?;
 
     let outdir = format!("scratch/downloaded-data/{}", dirname);
@@ -151,7 +149,7 @@ fn init_logging() {
 
 #[ignore]
 #[tokio::test]
-async fn test_fc6_led_100fps_2_cams_dark() -> anyhow::Result<()> {
+async fn test_fc6_led_100fps_2_cams_dark() -> eyre::Result<()> {
     init_logging();
     let dirname = "fc6-led-100fps-2-cams-dark";
 
@@ -161,7 +159,7 @@ async fn test_fc6_led_100fps_2_cams_dark() -> anyhow::Result<()> {
 
 #[ignore]
 #[tokio::test]
-async fn test_fc6_led_4fps_5_cams_bright() -> anyhow::Result<()> {
+async fn test_fc6_led_4fps_5_cams_bright() -> eyre::Result<()> {
     init_logging();
     let dirname = "fc6-led-4fps-5-cams-bright";
 
@@ -171,7 +169,7 @@ async fn test_fc6_led_4fps_5_cams_bright() -> anyhow::Result<()> {
 
 #[ignore]
 #[tokio::test]
-async fn test_fc6_led_4fps_5_cams_dark() -> anyhow::Result<()> {
+async fn test_fc6_led_4fps_5_cams_dark() -> eyre::Result<()> {
     init_logging();
     let dirname = "fc6-led-4fps-5-cams-dark";
 
@@ -181,7 +179,7 @@ async fn test_fc6_led_4fps_5_cams_dark() -> anyhow::Result<()> {
 
 #[ignore]
 #[tokio::test]
-async fn test_fc6_flies_100fps_2_cams_mkv() -> anyhow::Result<()> {
+async fn test_fc6_flies_100fps_2_cams_mkv() -> eyre::Result<()> {
     init_logging();
     let dirname = "fc6-flies-100fps-2-cams";
 
@@ -191,7 +189,7 @@ async fn test_fc6_flies_100fps_2_cams_mkv() -> anyhow::Result<()> {
 
 #[ignore]
 #[tokio::test]
-async fn test_fc6_flies_100fps_2_cams_mp4() -> anyhow::Result<()> {
+async fn test_fc6_flies_100fps_2_cams_mp4() -> eyre::Result<()> {
     init_logging();
     let dirname = "fc6-flies-100fps-2-cams-mp4";
 
@@ -214,7 +212,7 @@ fn names_in(dir: &std::path::Path) -> Vec<String> {
 /// deleted.
 #[ignore]
 #[tokio::test]
-async fn test_failed_run_writes_no_braidz() -> anyhow::Result<()> {
+async fn test_failed_run_writes_no_braidz() -> eyre::Result<()> {
     init_logging();
     let outdir = tempfile::tempdir()?;
     let path_str = |name: &str| outdir.path().join(name).to_str().unwrap().to_string();
@@ -257,7 +255,7 @@ async fn test_failed_run_writes_no_braidz() -> anyhow::Result<()> {
 /// refuse to start in one which already exists, and must leave it alone.
 #[ignore]
 #[tokio::test]
-async fn test_refuses_an_existing_braid_dir() -> anyhow::Result<()> {
+async fn test_refuses_an_existing_braid_dir() -> eyre::Result<()> {
     init_logging();
     let outdir = tempfile::tempdir()?;
     let existing = outdir.path().join("out.braid");

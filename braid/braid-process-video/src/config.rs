@@ -1,7 +1,7 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow, Result};
+use eyre::Result;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -329,14 +329,14 @@ impl VideoOutputOptions {
     }
 
     fn validate(self) -> Result<Valid<Self>> {
-        anyhow::ensure!(self.columns != Some(0), "columns must be positive");
-        anyhow::ensure!(
+        eyre::ensure!(self.columns != Some(0), "columns must be positive");
+        eyre::ensure!(
             self.output_width
                 .is_none_or(|w| w >= 2 && w.is_multiple_of(2)),
             "output_width must be positive and even"
         );
         for color in &self.object_colors {
-            anyhow::ensure!(
+            eyre::ensure!(
                 color.len() == 7
                     && color.starts_with('#')
                     && color[1..].bytes().all(|b| b.is_ascii_hexdigit()),
@@ -344,25 +344,25 @@ impl VideoOutputOptions {
             );
         }
         if let Some(panel) = &self.arena {
-            anyhow::ensure!(
+            eyre::ensure!(
                 panel.scale.is_none_or(|s| s.is_finite() && s > 0.)
                     && panel.offset.iter().all(|v| v.is_finite()),
                 "invalid arena scale or offset"
             );
-            anyhow::ensure!(
+            eyre::ensure!(
                 panel.view_azimuth_degrees.is_finite() && panel.view_elevation_degrees.is_finite(),
                 "arena view angles must be finite"
             );
-            anyhow::ensure!(
+            eyre::ensure!(
                 panel.scale_bar_length.is_finite() && panel.scale_bar_length > 0.,
                 "arena scale_bar_length must be finite and positive"
             );
-            anyhow::ensure!(
+            eyre::ensure!(
                 panel.camera_frustum_depth.is_finite() && panel.camera_frustum_depth > 0.,
                 "arena camera_frustum_depth must be finite and positive"
             );
         }
-        anyhow::ensure!(
+        eyre::ensure!(
             self.time_dilation_factor
                 .is_none_or(|v| v.is_finite() && v > 0.),
             "time_dilation_factor must be finite and positive"
@@ -453,7 +453,7 @@ impl Validate for BraidRetrackVideoConfig {
     /// filenames are searched.
     fn validate<P: AsRef<Path>>(self, basedir: Option<P>) -> Result<Valid<Self>> {
         if self.input_video.is_empty() && self.input_braidz.is_none() {
-            anyhow::bail!("No input videos or braidz file. At least one source is required.")
+            eyre::bail!("No input videos or braidz file. At least one source is required.")
         }
 
         // Validate `input_braidz`.
@@ -535,7 +535,7 @@ impl Validate for VideoSourceConfig {
         }
 
         if !found {
-            anyhow::bail!(
+            eyre::bail!(
                 "Video source filename \"{}\" is not one of {:?}.",
                 self.filename,
                 VALID_VIDEO_SOURCES,
@@ -552,7 +552,7 @@ pub(crate) fn path_to_string<P: AsRef<Path>>(p: P) -> Result<String> {
         .as_os_str()
         .to_os_string()
         .into_string()
-        .map_err(|os_str| anyhow::anyhow!("path \"{}\" is not UTF8", os_str.to_string_lossy()))
+        .map_err(|os_str| eyre::eyre!("path \"{}\" is not UTF8", os_str.to_string_lossy()))
 }
 
 /// If `filename` is relative, join it to `basedir` if possible.

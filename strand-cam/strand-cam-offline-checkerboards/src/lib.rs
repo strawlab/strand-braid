@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use camino::{Utf8Path, Utf8PathBuf};
 use clap::Parser;
-use eyre::{self as anyhow, Context, Result};
+use eyre::{Context, Result};
 use image::GenericImageView;
 use tracing::info;
 
@@ -31,7 +31,7 @@ fn get_image_files(dirname: &Utf8Path) -> Result<Vec<PathBuf>> {
         .with_context(|| format!("While reading filesystem metadata from \"{dirname}\"."))?
         .is_dir()
     {
-        anyhow::bail!("Attempting to open \"{dirname}\" because it is not a directory.");
+        eyre::bail!("Attempting to open \"{dirname}\" because it is not a directory.");
     }
     let png_joined = dirname.join("*.png");
     let png_pattern = png_joined.to_string();
@@ -62,7 +62,7 @@ fn get_image_files(dirname: &Utf8Path) -> Result<Vec<PathBuf>> {
     }
 
     if paths.is_empty() {
-        anyhow::bail!("no image files in \"{}\"", dirname);
+        eyre::bail!("no image files in \"{}\"", dirname);
     }
 
     paths.sort();

@@ -3,7 +3,6 @@
 
 use approx::assert_relative_eq;
 
-use eyre as anyhow;
 use opencv_ros_camera::{Distortion, NamedIntrinsicParameters, RosOpenCvIntrinsics, from_ros_yaml};
 
 use nalgebra::{
@@ -43,7 +42,7 @@ fn test_distortion_roundtrip() {
 }
 
 // #[test]
-// fn test_linearized_camera() -> anyhow::Result<()> {
+// fn test_linearized_camera() -> eyre::Result<()> {
 //     let (width, height) = (640, 480);
 //     let distortion = Distortion::plumb_bob(na::Vector5::new(-0.1, 0.05, 0.1, -0.05, 0.01));
 //     let intrinsics = RosOpenCvIntrinsics::from_params_with_distortion(
@@ -85,7 +84,7 @@ fn test_distortion_roundtrip() {
 // }
 
 #[test]
-fn test_linearized_cam_geom_camera() -> anyhow::Result<()> {
+fn test_linearized_cam_geom_camera() -> eyre::Result<()> {
     let (width, height) = (640, 480);
     let distortion = Distortion::plumb_bob(na::Vector5::new(-0.1, 0.05, 0.1, -0.05, 0.01));
     let intrinsics = RosOpenCvIntrinsics::from_params_with_skew_and_distortion(
@@ -113,7 +112,7 @@ fn test_linearized_cam_geom_camera() -> anyhow::Result<()> {
 }
 
 #[test]
-fn test_cam_system_pymvg_roundtrip() -> anyhow::Result<()> {
+fn test_cam_system_pymvg_roundtrip() -> eyre::Result<()> {
     let buf = include_str!("pymvg-example.json");
     let system1 = braid_mvg::MultiCameraSystem::<f64>::from_pymvg_json(buf.as_bytes())?;
     let mut buf2 = Vec::new();
@@ -147,7 +146,7 @@ fn test_cam_system_pymvg_roundtrip() -> anyhow::Result<()> {
 }
 
 #[test]
-fn test_load_pymvg() -> anyhow::Result<()> {
+fn test_load_pymvg() -> eyre::Result<()> {
     let buf = include_str!("pymvg-example.json");
     let system = braid_mvg::MultiCameraSystem::<f64>::from_pymvg_json(buf.as_bytes())?;
     assert_eq!(system.cams_by_name().len(), 1);

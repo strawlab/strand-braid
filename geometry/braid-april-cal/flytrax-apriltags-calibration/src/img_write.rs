@@ -1,8 +1,6 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre as anyhow;
-
 // This is lightly modified from the version in braid-process-video.
 
 pub(crate) struct PerCamRender {
@@ -21,7 +19,7 @@ pub(crate) struct PerCamRenderFrame<'a> {
 pub(crate) fn draw_cam_render_data<P: AsRef<std::path::Path>>(
     out_fname: P,
     cam_render_data: &PerCamRenderFrame<'_>,
-) -> anyhow::Result<()> {
+) -> eyre::Result<()> {
     let svg_width = cam_render_data.p.width;
     let svg_height = cam_render_data.p.height;
     let curx = 0;

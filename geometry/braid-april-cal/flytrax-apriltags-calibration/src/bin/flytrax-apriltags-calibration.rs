@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use clap::Parser;
-use eyre::{self as anyhow, Context};
+use eyre::Context;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -29,7 +29,7 @@ pub struct Cli {
 impl Cli {
     fn into_args(
         self,
-    ) -> anyhow::Result<(
+    ) -> eyre::Result<(
         flytrax_apriltags_calibration::ComputeExtrinsicsArgs,
         camino::Utf8PathBuf,
     )> {
@@ -59,7 +59,7 @@ impl Cli {
     }
 }
 
-fn main() -> anyhow::Result<()> {
+fn main() -> eyre::Result<()> {
     env_tracing_logger::init();
     let cli = Cli::parse();
     let (args, output_xml) = cli.into_args()?;

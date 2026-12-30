@@ -1,7 +1,7 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::{self as anyhow, Result};
+use eyre::Result;
 use std::collections::{BTreeMap, BTreeSet};
 
 use braid_types::{PerCamSaveData, RawCamName};
@@ -35,12 +35,12 @@ impl BraidStorage {
                 output_dirname.set_extension("braid"); // replace .braidz -> .braid
                 output_dirname
             } else {
-                anyhow::bail!("extension of braidz output file must be '.braidz'.");
+                eyre::bail!("extension of braidz output file must be '.braidz'.");
             };
         // The directory is deleted again if processing fails, so it must be
         // ours alone: never one that was already there.
         if output_dirname.exists() {
-            anyhow::bail!(
+            eyre::bail!(
                 "Path {} exists. The braidz output is assembled there, so it must not \
                  exist beforehand. If it is left over from an earlier run, remove it.",
                 output_dirname.display()
@@ -69,7 +69,7 @@ impl BraidStorage {
                 if let Some(tracking_parameters) = tracking_parameters.as_ref() {
                     tracking_parameters.clone()
                 } else {
-                    anyhow::bail!(
+                    eyre::bail!(
                         "No tracking parameter source needed because braidz output is 'CopyExisting'."
                     );
                 }
@@ -110,7 +110,7 @@ impl BraidStorage {
             let no_server = braid_types::BuiServerInfo::NoServer;
             cam_manager
                 .register_new_camera(raw_cam_name, &no_server, None)
-                .map_err(|msg| anyhow::anyhow!("Error registering new camera: {msg}"))?;
+                .map_err(|msg| eyre::eyre!("Error registering new camera: {msg}"))?;
         }
 
         let (frame_data_tx, frame_data_rx) = tokio::sync::mpsc::channel(10);
