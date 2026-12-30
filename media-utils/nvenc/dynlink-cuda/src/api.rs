@@ -1,6 +1,8 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+use std::ffi::CStr;
+
 use crate::error::CudaError;
 use crate::ffi::*;
 use crate::load::SharedLibrary;
@@ -80,14 +82,14 @@ impl CudaContext<'_> {
 
 impl<'a> CudaDevice<'a> {
     pub fn name(&self) -> Result<String, CudaError> {
-        const MAX_LEN: i32 = 255;
-        let value = std::ffi::CString::new(vec![b' '; MAX_LEN.try_into().unwrap()]).unwrap();
-        let raw = value.into_raw();
-        api_call!((*self.parent.cuDeviceGetName)(raw, MAX_LEN, self.inner));
-        // Note: on error we will leak the memory allocated in CString::new().
-        let cs = unsafe { std::ffi::CString::from_raw(raw) };
-        let r = cs.into_string().unwrap();
-        Ok(r)
+        let mut buf = [0u8; 256];
+        // SAFETY: CUDA receives exactly the writable capacity of this local buffer.
+        api_call!((*self.parent.cuDeviceGetName)(
+            buf.as_mut_ptr().cast(),
+            buf.len() as i32,
+            self.inner
+        ));
+        device_name(&buf)
     }
     pub fn into_context(self) -> Result<CudaContext<'a>, CudaError> {
         let mut context: CUcontext = std::ptr::null_mut();
@@ -97,6 +99,10 @@ impl<'a> CudaDevice<'a> {
             inner: context,
         })
     }
+}
+
+fn device_name(buf: &[u8]) -> Result<String, CudaError> {
+    Ok(CStr::from_bytes_until_nul(buf)?.to_str()?.to_owned())
 }
 
 macro_rules! get_func {
@@ -119,4 +125,23 @@ pub fn init(library: &SharedLibrary) -> Result<LibCuda<'_>, CudaError> {
     };
 
     Ok(lib_cuda)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_device_name() {
+        assert_eq!(device_name(b"GPU\0unused").unwrap(), "GPU");
+        assert_eq!(device_name(b"GPU\0").unwrap(), "GPU");
+        assert!(matches!(
+            device_name(b"GPU"),
+            Err(CudaError::UnterminatedName(_))
+        ));
+        assert!(matches!(
+            device_name(b"\xff\0"),
+            Err(CudaError::InvalidName(_))
+        ));
+    }
 }
