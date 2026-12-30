@@ -29,10 +29,12 @@ sleep with your own experimental logic between the start and stop commands.
 
 [`record-mp4-video-ffmpeg.py`](https://github.com/strawlab/strand-braid/blob/main/docs/user-docs/scripts/record-mp4-video-ffmpeg.py)
 records an MP4 using the **Ffmpeg** codec, which pipes frames to the system
-[`ffmpeg`](https://ffmpeg.org/) binary. Unlike the built-in H.264 encoders, the
-ffmpeg codec accepts color input, so this is the path to use for color
-recordings — for example on GPUs where the built-in NVENC encoder is
-unavailable. Start Strand Camera with a color pixel format:
+[`ffmpeg`](https://ffmpeg.org/) binary. For NVIDIA hardware encoding use
+`--codec h264_nvenc`. This replaces the deprecated direct `H264Nvenc` selection.
+The equivalent remote command is
+`{"SetMp4Codec":{"Ffmpeg":{"codec":"h264_nvenc"}}}`.
+
+Start Strand Camera with a color pixel format:
 
 ```sh
 strand-cam --camera-name my-camera --pixel-format RGB8
