@@ -280,6 +280,87 @@ mod tests {
         panic!("timed out waiting until {what}");
     }
 
+    #[test]
+    fn ffmpeg_libx264_recording() {
+        check_ffmpeg_recording("libx264");
+    }
+
+    #[test]
+    #[ignore = "requires an NVIDIA GPU and ffmpeg with h264_nvenc"]
+    fn ffmpeg_nvenc_recording() {
+        check_ffmpeg_recording("h264_nvenc");
+    }
+
+    fn check_ffmpeg_recording(codec: &str) {
+        use strand_cam_remote_control::{
+            FfmpegRecordingConfig, RecordingConfig, RecordingFrameRate,
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("recording.mp4");
+        let mut cfg = FfmpegRecordingConfig {
+            max_framerate: RecordingFrameRate::Unlimited,
+            ..Default::default()
+        };
+        cfg.codec_args.codec = Some(codec.into());
+        let frame = Arc::new(
+            DynamicFrameOwned::from_buf(640, 480, 640, vec![128; 640 * 480], PixFmt::Mono8)
+                .unwrap(),
+        );
+        test_ffmpeg_encoder(&cfg.codec_args, &frame.borrow()).unwrap();
+        let mut writer = BgMovieWriter::new(RecordingConfig::Ffmpeg(cfg), 10, path.clone());
+        let start = jiff::Timestamp::now();
+        for i in 0..3 {
+            writer
+                .write(
+                    frame.clone(),
+                    start + jiff::SignedDuration::from_millis(40 * i),
+                )
+                .unwrap();
+        }
+        writer.finish().unwrap();
+        wait_until("FFmpeg recording is complete", || {
+            if let Some(err) = writer.err_from_worker.lock().unwrap().as_ref() {
+                panic!("FFmpeg recording failed: {err}");
+            }
+            path.is_file()
+        });
+        let decoded = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-i"])
+            .arg(path)
+            // Number the frames one second apart and write one frame per
+            // second, so that each comes out exactly once whatever its
+            // timestamp. No option says so directly in every FFmpeg we run
+            // on: `-fps_mode` is new in 5.1, and `-vsync` is gone after 8.0.
+            .args([
+                "-vf",
+                "setpts=N/TB",
+                "-r",
+                "1",
+                "-pix_fmt",
+                "yuv420p",
+                "-f",
+                "rawvideo",
+                "-",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            decoded.status.success(),
+            "{}",
+            String::from_utf8_lossy(&decoded.stderr)
+        );
+        let pixels = 640 * 480;
+        let frame_len = pixels * 3 / 2;
+        assert_eq!(decoded.stdout.len(), 3 * frame_len);
+        for frame in decoded.stdout.chunks_exact(frame_len) {
+            assert!(
+                frame[pixels..].iter().all(|c| c.abs_diff(128) <= 4),
+                "non-neutral chroma"
+            );
+        }
+    }
+
     /// A recording made by a built-in encoder is written as
     /// `<name>.mp4.partial`, and is at `<name>.mp4` only once it is finished.
     #[test]
