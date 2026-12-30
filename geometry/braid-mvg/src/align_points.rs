@@ -192,7 +192,7 @@ where
 {
     let mut scales = scales.data.as_slice().to_vec(); // clone data to vec
 
-    scales.as_mut_slice().sort_by(|a, b| a.total_cmp(b));
+    scales.sort_by(|a, b| a.total_cmp(b));
 
     let n = scales.len();
     if n == 0 {
