@@ -843,14 +843,12 @@ pub(crate) async fn frame_process_task<'a>(
 
                 #[cfg(not(feature = "checkercal"))]
                 let checkercal_tmp: Option<()> = None;
-                let (found_points, valid_display) = if let Some(inner) = checkercal_tmp {
+                let (found_points, valid_display) = if let Some(_inner) = checkercal_tmp {
                     #[cfg_attr(not(feature = "checkercal"), expect(unused_mut))]
                     let mut results = Vec::new();
-                    #[cfg_attr(not(feature = "checkercal"), expect(clippy::let_unit_value))]
-                    let _ = inner;
                     #[cfg(feature = "checkercal")]
                     {
-                        let (checkerboard_data, checkerboard_save_debug) = inner;
+                        let (checkerboard_data, checkerboard_save_debug) = _inner;
 
                         // do not do this too often
                         if last_checkerboard_detection.elapsed() > checkerboard_loop_dur {
