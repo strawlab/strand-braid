@@ -722,7 +722,8 @@ pub fn default_feature_persist_settings() -> VmbFeaturePersistSettings_t {
     }
 }
 
-// TODO: should we use `std::pin::Pin` to ensure that `buffer` is not moved?
+// Moving the Vec preserves its allocation. Never resize it while the SDK
+// descriptor points into it.
 pub struct Frame {
     buffer: Vec<u8>,
     // the address of `frame` is used as a key by Vimba to remember locations, so it must remain fixed.
@@ -983,4 +984,15 @@ fn path_to_bytes<P: AsRef<std::path::Path>>(path: P) -> Vec<u8> {
     // but the Vimba docs don't specify what encoding is used, so it is hard to
     // know the right thing to do.
     path.as_ref().to_string_lossy().to_string().into_bytes()
+}
+
+#[test]
+fn moving_frame_preserves_sdk_addresses() {
+    let frame = Frame::new(vec![1, 2, 3, 4]);
+    let descriptor = std::ptr::from_ref(&*frame.frame);
+    let pixels = frame.buffer().as_ptr();
+    let moved = Box::new(frame);
+    assert_eq!(descriptor, std::ptr::from_ref(&*moved.frame));
+    assert_eq!(pixels, moved.frame.buffer.cast_const().cast());
+    assert_eq!(moved.buffer(), &[1, 2, 3, 4]);
 }
