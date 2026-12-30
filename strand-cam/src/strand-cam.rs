@@ -2989,6 +2989,9 @@ impl FinalMp4RecordingConfig {
     fn new(shared: &StoreType, creation_time: jiff::ZonedDateTime) -> Self {
         let mp4_codec = match shared.mp4_codec {
             CodecSelection::H264Nvenc => {
+                warn!(
+                    "Direct NVENC recording is deprecated. Select ffmpeg -c:v h264_nvenc for NVIDIA hardware encoding."
+                );
                 let cuda_device = shared
                     .cuda_devices
                     .iter()
