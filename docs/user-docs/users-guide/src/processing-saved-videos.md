@@ -19,6 +19,9 @@ timestamp with every frame.
 
 ![Camera recordings, an optional TOML configuration and an optional BRAIDZ archive produce a composite MP4.](images/braid-process-video.png)
 
+By default, rendering an MP4 requires `ffmpeg` on your `PATH` with an H.264
+encoder. You can also [choose a built-in encoder](#choosing-an-encoder).
+
 ## Automatic configuration
 
 For a directory containing camera movies recorded by Braid and at most
@@ -161,6 +164,35 @@ table, count from the start of the synchronized input. For example, 2080 and
 2841 render the frames with indices 2080 through 2840.
 
 ## Video output options
+
+### Choosing an encoder
+
+When you omit `codec`, including in `auto-config`, `braid-process-video`
+runs FFmpeg. By default it passes no `-c:v` option, so FFmpeg chooses its
+default encoder for MP4. The timestamp rewrite requires H.264. If your
+FFmpeg build chooses another format, select an H.264 encoder explicitly.
+
+FFmpeg output uses 4:2:0 chroma subsampling. If the composite has an odd
+width or height, the renderer adds one white column on the right or one
+white row at the bottom to make both dimensions even.
+
+For example, to use NVIDIA hardware encoding, add the following table to
+the video output in your TOML file.
+
+```toml
+[output.video_options]
+codec = "ffmpeg"
+ffmpeg_codec = "h264_nvenc"
+```
+
+For CPU encoding with x264, use `ffmpeg_codec = "libx264"`. Check
+`ffmpeg -encoders` for the encoders included in your build. If the selected
+encoder fails, rendering stops with an error.
+
+To render without FFmpeg, set `codec = "openh264"` or `codec = "lessavc"`
+and omit `ffmpeg_codec`.
+
+### Layout and timing
 
 The following fields can be set under `[output.video_options]`.
 
