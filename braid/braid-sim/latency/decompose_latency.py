@@ -5,6 +5,7 @@
 """Decompose the reconstruction-latency tail using per-camera 2D timestamps.
 
 Usage: uv run --no-project decompose_latency.py <file.braidz>
+           [--cameras N --min-complete FRACTION]
 
 For each synced frame:
   spread = max - min of cam_received_timestamp over cameras
@@ -16,7 +17,12 @@ stamped at frame *production*, before feature detection and UDP send.
 
 Also reports per-camera frame-to-frame cadence jitter and the timing pattern
 of the worst spikes.
+
+With `--cameras` and `--min-complete`, exits non-zero unless at least that
+fraction of the recorded frames has data from all N cameras. A camera that
+stopped sending, or never sent, fails this.
 """
+import argparse
 import sys
 import zipfile
 
@@ -30,7 +36,15 @@ def pct_ms(x):
     return " ".join(f"P{p:g}={np.percentile(x, p)*1e3:7.2f}" for p in PCTS)
 
 
-braidz = sys.argv[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("braidz")
+parser.add_argument("--cameras", type=int, default=None)
+parser.add_argument("--min-complete", type=float, default=None)
+args = parser.parse_args()
+if (args.cameras is None) != (args.min_complete is None):
+    parser.error("--cameras and --min-complete go together")
+
+braidz = args.braidz
 with zipfile.ZipFile(braidz) as zf:
     with zf.open("data2d_distorted.csv.gz") as f:
         d2 = pd.read_csv(f, compression="gzip",
@@ -51,6 +65,12 @@ per_frame = cf.groupby("frame")["cam_received_timestamp"].agg(["min", "max", "co
 full = per_frame[per_frame["count"] == ncam]
 spread = (full["max"] - full["min"]).to_numpy()
 print(f"\nframes with all {ncam} cams: {len(full)} / {len(per_frame)}")
+if args.cameras is not None:
+    n_frames = int(d2.frame.max() - d2.frame.min() + 1)
+    n_complete = int((per_frame["count"] == args.cameras).sum())
+    if n_complete < args.min_complete * n_frames:
+        sys.exit(f"FAILED: only {n_complete} of {n_frames} frames have data from "
+                 f"all {args.cameras} cameras (limit {args.min_complete:.0%})")
 print(f"cross-camera spread (ms):   {pct_ms(spread)}")
 
 # Per-camera cadence jitter: frame-to-frame delta (nominal = frame period).

@@ -16,6 +16,24 @@ and a 125 s recording (`RECORD_SECONDS`). Requires
 [`uv`](https://docs.astral.sh/uv/) for the Python helpers. Always measure on
 release builds.
 
+While it records, the run also changes the exposure time of every camera
+(`SETTINGS_RATE_HZ` times per second and camera, default 5; `0` leaves the
+cameras alone), the way a person does with the slider in the browser. Nothing
+else in a simulated run reaches for a camera while it acquires, so without
+this a camera whose settings cannot be reached during acquisition goes
+unnoticed.
+
+The run fails, with a non-zero exit status, if
+
+- a setting change is not reported back by the camera within 5 s,
+- fewer than 99% of the recorded frames have data from all cameras, or
+- the recording has no reconstruction latency data.
+
+Two more limits depend on the machine and so apply only when set:
+`SETTINGS_MAX_MS` (longest time one setting change may take) and
+`RECONSTRUCT_MAX_P99_MS` (99th percentile of the reconstruction latency
+histogram).
+
 One run captures **two latency measurement points** and prints percentile
 tables for both:
 
@@ -36,6 +54,10 @@ tables for both:
 `decompose_latency.py` additionally separates camera-side timing (frame
 production spread and cadence jitter, from `data2d_distorted` timestamps) from
 downstream delay.
+
+`camera_settings_load.py` changes the settings and reports, per camera, how
+long a change took from the HTTP request until the camera's own event stream
+showed the new value.
 
 Trigger timestamps under FakeSync require the fix in commit "fix(braid):
 populate trigger timestamps under FakeSync"; before it, simulated runs record
@@ -69,6 +91,30 @@ timestamps, which pairs the frames nearest in time. Residual cross-camera
 spread reported by `decompose_latency.py` now reflects genuine phase offsets
 between free-running cameras (bounded by half a frame period), not a sync
 artifact.
+
+## Camera settings changed during acquisition (2026-12-31)
+
+5 sim cameras, 2 insects, 100 fps, release, 60 s, 5 exposure time changes
+per second and camera, 16-core Linux machine. One run each.
+
+Strand Camera reaches the camera between two frames, so a change takes up to
+one frame period (10 ms here) plus the way there and back.
+
+| how Strand Camera reaches the camera            | setting change P50 / P99 / max | reconstruction latency P50 / P99 / P99.9 / max |
+|-------------------------------------------------|-------------------------------:|-----------------------------------------------:|
+| no changes (30 s)                               | —                              | 0.32 / 0.68 / 1.68 / 2.02 ms                   |
+| mutex, handed over after each frame             | 7.1 / 17.0 / 21.0 ms           | 0.34 / 0.91 / 10.31 / 10.38 ms                 |
+| camera thread owns the camera, blocking calls   | 17.1 / 22.0 / 23.1 ms          | 0.44 / 10.31 / 10.57 / 10.82 ms                |
+| camera thread owns the camera, one awaited call | 7.0 / 12.0 / 19.0 ms           | 0.33 / 0.78 / 1.36 / 1.58 ms                   |
+
+The first two rows are the code as it is. In it, a setting change blocks the
+thread that also processes the frames until the camera is free, which delays
+a frame by one frame period now and then: the 10 ms in the P99.9 column. The
+last two rows are a prototype that is not in this repository: a redesign to
+consider after the 1.0.0 release, together with moving frame processing to a
+thread of its own. Without the explicit fair unlock that the
+mutex of parking_lot 0.13 needs (the regression this load was added for),
+every camera stops at its first setting change and the run fails.
 
 To hunt for a real tail, increase load: more insects/cameras in the scenario,
 higher fps, or run with the machine's cores contended (e.g. `stress-ng`).

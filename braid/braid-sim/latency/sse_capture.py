@@ -38,7 +38,8 @@ try:
             msg = d.get("msg")
             msg_type = next(iter(msg)) if isinstance(msg, dict) else str(msg)
             rows.append((recv, d.get("latency"), d.get("synced_frame"), msg_type))
-except requests.exceptions.ReadTimeout:
+except (requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError):
+    # The stream went quiet or ended. Keep what arrived until then.
     pass
 
 with open(out_csv, "w", newline="") as f:
