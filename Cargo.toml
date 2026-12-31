@@ -242,8 +242,8 @@ obj = "0.10.2"
 opencv-ros-camera = { version = "0.18.0", features = ["ros-yaml"] }
 openh264 = "0.9.8"
 ordered-float = { version = "4.6", features = ["serde"] }
-parry2d-f64 = "0.30"
-parry3d-f64 = "0.30"
+parry2d-f64 = "0.31.1"
+parry3d-f64 = "0.31.1"
 pin-project = "1.0.11"
 preferences-serde1 = "2.0.0"
 pretty-print-nalgebra = "0.1.0"
