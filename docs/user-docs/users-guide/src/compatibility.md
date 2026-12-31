@@ -1,7 +1,5 @@
 # Compatibility in Strand-Braid 1.x
 
-**Draft for review before 1.0.0**
-
 If you automate a documented workflow with Strand-Braid 1.0, you should be
 able to upgrade within 1.x and keep using your scripts, configuration files
 and recordings. This commitment covers Braid, Strand Camera and the
@@ -37,6 +35,10 @@ settings and original data with your experiment. Record the versions of
 external tools and camera drivers as well.
 
 ## Upgrading
+
+Strand-Braid uses version numbers of the form `x.y.z`. The first number
+(`x`) is the major version, the second (`y`) is the minor version and
+the third (`z`) is the patch version.
 
 Patch releases are for fixes. Minor releases can add features and deprecate
 interfaces. We will document replacements when we deprecate an interface
