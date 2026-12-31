@@ -80,46 +80,60 @@ function pixelToWorld(THREE, cam, px, py, z) {
     );
 }
 
-function makeLabelSprite(THREE, text, color) {
-    const pad = 8;
-    const font = "28px sans-serif";
+// Camera name as plain text, in the camera's colour shifted toward the page's
+// text colour for contrast. A thin halo in the background colour keeps it
+// readable where it crosses lines, without hiding the scene behind a box.
+function makeLabelSprite(THREE, text, color, style) {
+    const fontPx = 12;
+    const pad = 3;
+    const ratio = window.devicePixelRatio || 1;
+    const font = `600 ${fontPx * ratio}px sans-serif`;
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     ctx.font = font;
-    const textWidth = Math.ceil(ctx.measureText(text).width);
-    canvas.width = textWidth + pad * 2;
-    canvas.height = 28 + pad * 2;
+    canvas.width = Math.ceil(ctx.measureText(text).width + 2 * pad * ratio);
+    canvas.height = Math.ceil((fontPx + 2 * pad) * ratio);
+    // Resizing the canvas resets the context state.
     ctx.font = font;
-    ctx.fillStyle = "rgba(20, 24, 33, 0.72)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = `#${color.getHexString()}`;
-    ctx.textBaseline = "top";
-    ctx.fillText(text, pad, pad);
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2 * ratio;
+    ctx.strokeStyle = style.halo;
+    ctx.strokeText(text, pad * ratio, canvas.height / 2);
+    ctx.fillStyle = `#${color.clone().lerp(new THREE.Color(style.text), 0.5).getHexString()}`;
+    ctx.fillText(text, pad * ratio, canvas.height / 2);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.minFilter = THREE.LinearFilter;
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(material);
+    // Anchor below the text so the label sits just above the camera centre
+    // rather than on top of it.
+    sprite.center.set(0.5, -0.3);
     sprite.userData.aspect = canvas.width / canvas.height;
-    // On-screen height in CSS pixels; the per-frame rescale (updateLabelScales)
-    // keeps the label this size regardless of camera distance/zoom.
-    sprite.userData.pixelHeight = canvas.height;
+    // On-screen height in CSS pixels; the rescale before each render
+    // (updateLabelScales) keeps the label this size regardless of zoom.
+    sprite.userData.pixelHeight = canvas.height / ratio;
     return sprite;
 }
 
 // Rescale billboard labels so each occupies a fixed number of screen pixels,
 // rather than scaling with distance like a world-space object.
-function updateLabelScales(camera, labels, viewportHeightPx) {
+function updateLabelScales(THREE, camera, labels, viewportHeightPx) {
     if (!labels || labels.length === 0 || viewportHeightPx <= 0) {
         return;
     }
+    const viewDirection = camera.getWorldDirection(new THREE.Vector3());
+    const toLabel = new THREE.Vector3();
     labels.forEach((label) => {
         let worldPerPixel;
         if (camera.isOrthographicCamera) {
             worldPerPixel = ((camera.top - camera.bottom) / camera.zoom) / viewportHeightPx;
         } else {
-            const distance = camera.position.distanceTo(label.position);
-            worldPerPixel = (2 * distance * Math.tan((camera.fov * Math.PI / 180) / 2)) / viewportHeightPx;
+            // Perspective size depends on the depth along the view direction,
+            // not on the distance to the camera.
+            const depth = toLabel.copy(label.position).sub(camera.position).dot(viewDirection);
+            worldPerPixel = (2 * depth * Math.tan((camera.fov * Math.PI / 180) / 2)) / viewportHeightPx;
         }
         const worldHeight = label.userData.pixelHeight * worldPerPixel;
         label.scale.set(worldHeight * label.userData.aspect, worldHeight, 1);
@@ -128,7 +142,7 @@ function updateLabelScales(camera, labels, viewportHeightPx) {
 
 // Draw camera frustums in the style of rerun's 3D view: a rectangle at the
 // image plane connected back to the camera center, plus an "up" triangle.
-function drawCameras(THREE, scene, cameras, maxExtent, labels) {
+function drawCameras(THREE, scene, cameras, maxExtent, labels, labelStyle) {
     if (!cameras || cameras.length === 0) {
         return;
     }
@@ -163,7 +177,7 @@ function drawCameras(THREE, scene, cameras, maxExtent, labels) {
         scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([t0, t1, t2]), material));
 
         if (cam.name) {
-            const label = makeLabelSprite(THREE, cam.name, color);
+            const label = makeLabelSprite(THREE, cam.name, color, labelStyle);
             label.position.copy(apex);
             scene.add(label);
             labels.push(label);
@@ -216,7 +230,12 @@ export function renderTrajectories3d(containerId, trajectories, cameras, bounds)
     scene.add(axes);
 
     const labels = [];
-    drawCameras(THREE, scene, cameras, maxExtent, labels);
+    const pageStyle = getComputedStyle(container);
+    const labelStyle = {
+        halo: pageStyle.getPropertyValue("--panel-muted").trim() || "#ffffff",
+        text: pageStyle.getPropertyValue("--text").trim() || "#000000",
+    };
+    drawCameras(THREE, scene, cameras, maxExtent, labels, labelStyle);
 
     trajectories.forEach((traj, index) => {
         const count = Math.min(traj.x.length, traj.y.length, traj.z.length);
@@ -247,7 +266,7 @@ export function renderTrajectories3d(containerId, trajectories, cameras, bounds)
         renderQueued = true;
         viewer.animationId = requestAnimationFrame(() => {
             renderQueued = false;
-            updateLabelScales(cameraRef.camera, labels, renderer.domElement.clientHeight || initialHeight);
+            updateLabelScales(THREE, cameraRef.camera, labels, renderer.domElement.clientHeight || initialHeight);
             renderer.render(scene, cameraRef.camera);
         });
     }
