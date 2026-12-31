@@ -975,6 +975,12 @@ mod test {
     use machine_vision_formats::PixFmt;
     use strand_dynamic_frame::DynamicFrameOwned;
 
+    #[test]
+    fn default_leaves_encoder_selection_to_ffmpeg() {
+        let args = FfmpegCodecArgs::default().to_args(&[]);
+        assert!(!args.iter().any(|arg| arg == "-c:v"));
+    }
+
     /// The default codec args force `-pix_fmt yuv420p` on the output (so the
     /// result is decodable by OpenH264, which only supports 4:2:0), and that
     /// pixel format appears after the codec but before `post_codec_args` so an

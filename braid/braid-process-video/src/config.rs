@@ -186,6 +186,8 @@ pub const VALID_VIDEO_SOURCES: &[&str] = &[".fmf", ".fmf.gz", ".mkv", ".mp4", ".
 #[serde(deny_unknown_fields)]
 pub enum VideoCodecConfig {
     #[default]
+    #[serde(rename = "ffmpeg")]
+    Ffmpeg,
     #[serde(rename = "openh264")]
     OpenH264,
     #[serde(rename = "lessavc")]
@@ -269,6 +271,8 @@ pub struct VideoOutputOptions {
     /// The codec to use when encoding video.
     #[serde(default)]
     pub codec: VideoCodecConfig,
+    /// Optional H.264 encoder passed to FFmpeg as `-c:v`.
+    pub ffmpeg_codec: Option<String>,
     /// The space surrounding each image in the composite view.
     ///
     /// The default value of `None` will resolve to
@@ -329,6 +333,16 @@ impl VideoOutputOptions {
     }
 
     fn validate(self) -> Result<Valid<Self>> {
+        if let Some(encoder) = &self.ffmpeg_codec {
+            eyre::ensure!(
+                self.codec == VideoCodecConfig::Ffmpeg,
+                "ffmpeg_codec requires codec = \"ffmpeg\""
+            );
+            eyre::ensure!(
+                !encoder.trim().is_empty(),
+                "ffmpeg_codec must name an encoder"
+            );
+        }
         eyre::ensure!(self.columns != Some(0), "columns must be positive");
         eyre::ensure!(
             self.output_width
@@ -582,5 +596,35 @@ fn test_default_config_is_valid_and_serializable() -> Result<()> {
     let basedir: Option<String> = None;
     let cfg = BraidRetrackVideoConfig::default().validate(basedir)?;
     toml::to_string_pretty(&cfg.valid())?;
+    Ok(())
+}
+
+#[test]
+fn video_encoder_selection() -> Result<()> {
+    for suffix in [
+        "",
+        "\n[video_options]",
+        "\n[video_options]\ncodec = 'ffmpeg'",
+    ] {
+        let config: VideoOutputConfig = toml::from_str(&format!("filename = 'out.mp4'{suffix}"))?;
+        assert_eq!(config.video_options.codec, VideoCodecConfig::Ffmpeg);
+        assert!(config.video_options.ffmpeg_codec.is_none());
+    }
+    let opts: VideoOutputOptions = toml::from_str("ffmpeg_codec = 'h264_nvenc'")?;
+    assert_eq!(
+        opts.validate()?.valid().ffmpeg_codec.as_deref(),
+        Some("h264_nvenc")
+    );
+    for codec in ["openh264", "lessavc"] {
+        let mut opts: VideoOutputOptions = toml::from_str(&format!("codec = '{codec}'"))?;
+        opts.clone().validate()?;
+        opts.ffmpeg_codec = Some("libx264".into());
+        assert!(opts.validate().is_err());
+    }
+    assert!(
+        toml::from_str::<VideoOutputOptions>("ffmpeg_codec = ' '")?
+            .validate()
+            .is_err()
+    );
     Ok(())
 }

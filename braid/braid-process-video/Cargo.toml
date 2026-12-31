@@ -6,6 +6,7 @@ license = "MIT OR Apache-2.0"
 description = "process videos within the Braid multi-camera framework"
 
 [dependencies]
+tempfile.workspace = true
 tracing.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true
@@ -32,6 +33,8 @@ braidz-parser.workspace = true
 braidz-types.workspace = true
 strand-cam-remote-control.workspace = true
 env-tracing-logger.workspace = true
+ffmpeg-rewriter.workspace = true
+ffmpeg-writer.workspace = true
 flydra-feature-detector.workspace = true
 flydra-feature-detector-types.workspace = true
 mp4-writer = { workspace = true, features = ["openh264-encode", "nv-encode"] }
@@ -47,7 +50,6 @@ pending-file.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
-tempfile.workspace = true
 
 download-verify.workspace = true
 

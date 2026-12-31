@@ -1,13 +1,17 @@
 // Copyright (C) The Strand-Braid Authors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use eyre::Result;
+use eyre::{Result, WrapErr};
 use std::io::Write;
 
 use strand_cam_remote_control::{Mp4Codec, Mp4RecordingConfig};
 use strand_dynamic_frame::DynamicFrameOwned;
 
-use crate::{PerCamRenderFrame, arena::Arena, config::VideoOutputOptions};
+use crate::{
+    PerCamRenderFrame,
+    arena::Arena,
+    config::{VideoCodecConfig, VideoOutputOptions},
+};
 
 fn display_frame<'a, 'cam>(
     options: &VideoOutputOptions,
@@ -73,12 +77,126 @@ fn draw_caption(
     .build(|w| w.put_raw(text))
 }
 
+fn render_pixmap(tree: &usvg::Tree, codec: &VideoCodecConfig) -> Result<resvg::tiny_skia::Pixmap> {
+    let size = tree.size().to_int_size();
+    // FFmpeg uses 4:2:0. Pad the canvas on the right and bottom, leaving
+    // the SVG viewport and all camera coordinates unchanged.
+    let dimension = |n: u32| match codec {
+        VideoCodecConfig::Ffmpeg => n.checked_next_multiple_of(2),
+        _ => Some(n),
+    };
+    let mut pixmap = dimension(size.width())
+        .zip(dimension(size.height()))
+        .and_then(|(w, h)| resvg::tiny_skia::Pixmap::new(w, h))
+        .ok_or_else(|| eyre::eyre!("invalid output image size {size:?}"))?;
+    // A rounded output height can also leave partial pixels at the viewBox edges.
+    pixmap.fill(resvg::tiny_skia::Color::WHITE);
+    resvg::render(
+        tree,
+        resvg::tiny_skia::Transform::default(),
+        &mut pixmap.as_mut(),
+    );
+    Ok(pixmap)
+}
+
+enum VideoWriter<'lib> {
+    Ffmpeg {
+        writer: Box<ffmpeg_rewriter::FfmpegReWriter>,
+        staging: tempfile::TempDir,
+    },
+    BuiltIn {
+        writer: Box<mp4_writer::Mp4Writer<'lib, std::fs::File>>,
+        pending: pending_file::PendingFile,
+    },
+}
+
+const STAGED_MOVIE: &str = "video.mp4";
+
+impl VideoWriter<'_> {
+    fn new(path: &std::path::Path, options: &VideoOutputOptions) -> Result<Self> {
+        let codec = match options.codec {
+            VideoCodecConfig::Ffmpeg => {
+                // Keep the rewriter's sidecars private: cleanup can otherwise
+                // remove a pre-existing <basename>-metadata.json. Stage next to
+                // the destination so the final rename stays on one filesystem.
+                let staging = tempfile::tempdir_in(
+                    path.parent().unwrap_or_else(|| std::path::Path::new(".")),
+                )?;
+                let writer = ffmpeg_rewriter::FfmpegReWriter::new(
+                    staging.path().join(STAGED_MOVIE),
+                    ffmpeg_writer::FfmpegCodecArgs {
+                        codec: options.ffmpeg_codec.clone(),
+                        ..Default::default()
+                    },
+                    None, // The rewriter derives playback timing from the rendered timestamps.
+                    None,
+                    ffmpeg_rewriter::IfUnfinished::Delete,
+                )?;
+                return Ok(Self::Ffmpeg {
+                    writer: Box::new(writer),
+                    staging,
+                });
+            }
+            VideoCodecConfig::OpenH264 => {
+                Mp4Codec::H264OpenH264(strand_cam_remote_control::OpenH264Options {
+                    debug: false,
+                    error_if_cropped: false,
+                    preset: strand_cam_remote_control::OpenH264Preset::AllFrames,
+                })
+            }
+            VideoCodecConfig::LessAvc => Mp4Codec::H264LessAvc,
+        };
+        let (fd, pending) = pending_file::PendingFile::create(path)?;
+        let config = Mp4RecordingConfig {
+            codec,
+            max_framerate: Default::default(),
+            h264_metadata: None,
+        };
+        let writer = mp4_writer::Mp4Writer::new(fd, config, None)?;
+        Ok(Self::BuiltIn {
+            writer: Box::new(writer),
+            pending,
+        })
+    }
+
+    fn write(
+        &mut self,
+        frame: &strand_dynamic_frame::DynamicFrame,
+        timestamp: jiff::Timestamp,
+    ) -> Result<()> {
+        match self {
+            Self::Ffmpeg { writer, .. } => writer
+                .write_dynamic_frame(frame, timestamp)
+                .wrap_err("encoding video with FFmpeg (check that ffmpeg is on PATH)")?,
+            Self::BuiltIn { writer, .. } => writer.write_dynamic(frame, timestamp)?,
+        }
+        Ok(())
+    }
+
+    fn close(self, path: &std::path::Path) -> Result<()> {
+        match self {
+            Self::Ffmpeg { writer, staging } => {
+                writer
+                    .close()
+                    .wrap_err("finishing FFmpeg video (an H.264 encoder is required)")?;
+                std::fs::rename(staging.path().join(STAGED_MOVIE), path)?;
+            }
+            Self::BuiltIn {
+                mut writer,
+                pending,
+            } => {
+                writer.finish()?;
+                drop(writer);
+                pending.commit()?;
+            }
+        }
+        Ok(())
+    }
+}
+
 pub(crate) struct VideoStorage<'lib> {
     pub(crate) path: std::path::PathBuf,
-    pub(crate) mp4_writer: mp4_writer::Mp4Writer<'lib, std::fs::File>,
-    /// Moves the finished movie to `path`. Until [`Self::close`] it is written
-    /// beside it, so a failed run leaves no truncated movie there.
-    pending: pending_file::PendingFile,
+    writer: VideoWriter<'lib>,
     /// timestamp of first frame
     pub(crate) first_timestamp: Option<jiff::ZonedDateTime>,
     pub(crate) feature_radius: String,
@@ -110,31 +228,6 @@ impl<'lib> VideoStorage<'lib> {
         {
             eyre::bail!("expected extension mp4");
         }
-        let (fd, pending) = pending_file::PendingFile::create(output_filename)?;
-
-        let mp4_cfg = match v.video_options.codec {
-            crate::config::VideoCodecConfig::OpenH264 => {
-                use strand_cam_remote_control::OpenH264Preset;
-                let preset = OpenH264Preset::AllFrames;
-                let codec = Mp4Codec::H264OpenH264(strand_cam_remote_control::OpenH264Options {
-                    debug: false,
-                    error_if_cropped: false,
-                    preset,
-                });
-                Mp4RecordingConfig {
-                    codec,
-                    max_framerate: Default::default(),
-                    h264_metadata: None,
-                }
-            }
-            crate::config::VideoCodecConfig::LessAvc => Mp4RecordingConfig {
-                codec: Mp4Codec::H264LessAvc,
-                max_framerate: Default::default(),
-                h264_metadata: None,
-            },
-        };
-
-        let mp4_writer = mp4_writer::Mp4Writer::new(fd, mp4_cfg, None)?;
         let composite_margin_pixels = v
             .video_options
             .composite_margin_pixels
@@ -212,8 +305,7 @@ impl<'lib> VideoStorage<'lib> {
 
         Ok(Self {
             path: output_filename.to_path_buf(),
-            mp4_writer,
-            pending,
+            writer: VideoWriter::new(output_filename, options)?,
             first_timestamp: None,
             feature_radius,
             reprojected_radius,
@@ -465,17 +557,7 @@ impl<'lib> VideoStorage<'lib> {
             },
         )?;
 
-        // Now render the SVG file to a pixmap.
-        let pixmap_size = rtree.size().to_int_size();
-        let mut pixmap =
-            resvg::tiny_skia::Pixmap::new(pixmap_size.width(), pixmap_size.height()).unwrap();
-        // A rounded output height can leave partial pixels at the viewBox edges.
-        pixmap.fill(resvg::tiny_skia::Color::WHITE);
-        resvg::render(
-            &rtree,
-            resvg::tiny_skia::Transform::default(),
-            &mut pixmap.as_mut(),
-        );
+        let pixmap = render_pixmap(&rtree, &options.codec)?;
 
         if self.video_options.save_debug_images {
             // Write composited SVG to disk.
@@ -490,21 +572,11 @@ impl<'lib> VideoStorage<'lib> {
         // Save the pixmap into the MP4 file being saved.
         let rasterized = crate::tiny_skia_frame::Frame::new(pixmap)?;
         let dyframe = DynamicFrameOwned::from_static_ref(&rasterized);
-        self.mp4_writer.write_dynamic(&dyframe.borrow(), save_ts)?;
-
-        Ok(())
+        self.writer.write(&dyframe.borrow(), save_ts.timestamp())
     }
 
     pub(crate) async fn close(self) -> Result<()> {
-        let Self {
-            mut mp4_writer,
-            pending,
-            ..
-        } = self;
-        mp4_writer.finish()?;
-        drop(mp4_writer);
-        pending.commit()?;
-        Ok(())
+        self.writer.close(&self.path)
     }
 }
 
@@ -586,5 +658,96 @@ mod tests {
                 .as_millis(),
             50
         );
+    }
+
+    #[test]
+    fn ffmpeg_pads_odd_dimensions_without_scaling() -> Result<()> {
+        let tree = usvg::Tree::from_str(
+            "<svg xmlns='http://www.w3.org/2000/svg' width='3' height='5'>             <rect width='3' height='5' fill='black'/></svg>",
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )?;
+        let image = render_pixmap(&tree, &VideoCodecConfig::Ffmpeg)?;
+        assert_eq!((image.width(), image.height()), (4, 6));
+        for (i, pixel) in image.pixels().iter().enumerate() {
+            let padding = i % 4 == 3 || i / 4 == 5;
+            assert_eq!(pixel.red(), if padding { 255 } else { 0 });
+        }
+        let original = render_pixmap(&tree, &VideoCodecConfig::OpenH264)?;
+        assert_eq!((original.width(), original.height()), (3, 5));
+        Ok(())
+    }
+
+    fn write_sample(
+        path: &std::path::Path,
+        options: &VideoOutputOptions,
+        stamps: &[jiff::Timestamp],
+    ) -> Result<()> {
+        let mut writer = VideoWriter::new(path, options)?;
+        let frame = DynamicFrameOwned::from_buf(
+            64,
+            48,
+            64 * 4,
+            vec![255; 64 * 48 * 4],
+            machine_vision_formats::PixFmt::RGBA8,
+        )
+        .ok_or_else(|| eyre::eyre!("invalid test frame"))?;
+        for &ts in stamps {
+            writer.write(&frame.borrow(), ts)?;
+        }
+        writer.close(path)
+    }
+
+    #[test]
+    fn video_encoders_retain_rendered_timestamps() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("movie.mp4");
+        let metadata = dir.path().join("movie-metadata.json");
+        std::fs::write(&metadata, "unrelated")?;
+        let first = jiff::Timestamp::from_microsecond(1_700_000_000_000_000)?;
+        let stamps = [0, 50_123, 100_000, 200_000, 250_000]
+            .map(|us| first + jiff::SignedDuration::from_micros(us));
+        for config in [
+            "",
+            "codec = 'ffmpeg'\nffmpeg_codec = 'libx264'",
+            "codec = 'openh264'",
+            "codec = 'lessavc'",
+        ] {
+            write_sample(&path, &toml::from_str(config)?, &stamps)?;
+            let mut source = frame_source::FrameSourceBuilder::new(&path)
+                .do_decode_h264(false)
+                .timestamp_source(frame_source::TimestampSource::MispMicrosectime)
+                .build_source()?;
+            let start = source
+                .frame0_time()
+                .ok_or_else(|| eyre::eyre!("missing timestamp"))?
+                .timestamp();
+            let mut got = Vec::new();
+            for frame in source.decode_order_iter() {
+                let frame_source::Timestamp::Duration(elapsed) = frame?.timestamp() else {
+                    eyre::bail!("missing frame timestamp for {config}");
+                };
+                got.push(start + elapsed);
+            }
+            got.sort(); // B-frames can change decode order.
+            assert_eq!(got, stamps, "{config}");
+            drop(source);
+            std::fs::remove_file(&path)?;
+            assert_eq!(std::fs::read_to_string(&metadata)?, "unrelated");
+            assert_eq!(std::fs::read_dir(dir.path())?.count(), 1);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn failed_encoder_does_not_replace_movie() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("movie.mp4");
+        std::fs::write(&path, "original")?;
+        let options = toml::from_str("ffmpeg_codec = 'no_such_encoder'")?;
+        assert!(write_sample(&path, &options, &[jiff::Timestamp::now()]).is_err());
+        assert_eq!(std::fs::read_to_string(&path)?, "original");
+        assert_eq!(std::fs::read_dir(dir.path())?.count(), 1);
+        Ok(())
     }
 }
