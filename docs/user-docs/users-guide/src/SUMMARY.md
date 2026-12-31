@@ -2,7 +2,7 @@
 
 [Braid and Strand Camera](./braid-and-strand-camera.md)
 - [Braid examples](./examples/gallery.md)
-  - [A simple example of a bee flying to a flower in an indoor tunnel](./examples/bee-flying-to-flower.md)
+  - [Quick start with a bee flight](./examples/bee-flying-to-flower.md)
   - [A bee approaching a flower twice in an indoor tunnel](./examples/bee-second-approach-to-flower.md)
   - [Tracking three bees together in an indoor tunnel](./examples/three-bees-in-tunnel.md)
 - [Hardware selection](./hardware-selection.md)

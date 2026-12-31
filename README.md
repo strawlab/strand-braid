@@ -1,27 +1,33 @@
 # Strand-Braid
 
-[![User's Guide](https://img.shields.io/badge/docs-User's%20Guide-blue.svg?logo=Gitbook)](https://strawlab.github.io/strand-braid/)
+Track freely moving animals in real time, without attaching markers.
+[Strand Camera](https://strawlab.org/strand-cam/) records video and tracks
+objects in 2D with one camera. [Braid](https://strawlab.org/braid/) combines
+synchronized views from multiple cameras to reconstruct 3D trajectories.
+Save positions for analysis or use them immediately in a closed-loop
+experiment such as [virtual reality for freely moving animals](https://strawlab.org/freemovr/).
 
-## Description
+**[User’s Guide](https://strawlab.github.io/strand-braid/)** ·
+**[Downloads](https://github.com/strawlab/strand-braid/releases)** ·
+**[Installation](https://strawlab.github.io/strand-braid/installation.html)** ·
+**[Published protocol](https://doi.org/10.21769/BioProtoc.5901)**
 
-[Strand Camera](https://strawlab.org/strand-cam/) is low-latency camera
-acquisition and tracking software. It is useful for 2D tracking of animals,
-robots, or other moving objects. It also serves as the basis for 3D tracking
-using Braid.
+## Try Braid without cameras
 
-[Braid](https://strawlab.org/braid/) is multi-camera acquisition and tracking
-software. It is useful for 3D tracking of animals, robots, or other moving
-objects. It operates with low latency and is suitable for closed-loop
-experimental systems such as [virtual reality for freely moving
-animals](https://strawlab.org/freemovr/).
+[![Two camera views of a honey bee approaching a flower beside its reconstructed 3D flight path. Play the 12-second video.](https://strawlab-cdn.com/assets/braid-examples/bee-flying-to-flower/v1/poster.jpg)](https://strawlab-cdn.com/assets/braid-examples/bee-flying-to-flower/v1/bee-flying-to-flower.mp4)
 
-This repository is a mono repository that houses the source code for both pieces
-of software as well as many other related pieces, mostly written as Rust crates.
+[Watch the flight](https://strawlab-cdn.com/assets/braid-examples/bee-flying-to-flower/v1/bee-flying-to-flower.mp4)
+at half speed. The rings show where the bee’s estimated 3D position falls
+in each camera image. The lines show which cameras contributed to the estimate.
+Recordings and data by [Harrap and Straw (2026)](https://doi.org/10.5281/zenodo.18480289)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Braid adds the overlays.
 
-Users, as opposed to developers, of this software should refer to the
-[docs/user-docs directory](docs/user-docs) which contains user
-documentation and scripts for interacting with the software and performing data
-analysis.
+1. Download and extract the [flower flight example (20.6 MB ZIP)](https://strawlab-cdn.com/assets/braid-examples/bee-flying-to-flower/v1/20250630_174010_bee-flying-to-flower-example-v1.zip).
+2. Open the [BRAIDZ viewer](https://braidz.strawlab.org/) and select
+   `20250630_174010_original.braidz`. The viewer reads the file locally.
+   You should see five cameras and one 3D trajectory.
+3. [Recreate the video](docs/user-docs/users-guide/src/examples/bee-flying-to-flower.md)
+   with Strand-Braid 1.0.0 or later, or [explore the other flights](docs/user-docs/users-guide/src/examples/gallery.md).
 
 ## Documentation
 
@@ -29,7 +35,6 @@ analysis.
 | :--- | :--- | :--- | :--- |
 | User | User Guide | [docs/user-docs/users-guide/src/*.md](docs/user-docs/users-guide/src) | Installation, calibration, and troubleshooting |
 | User | General | [docs/user-docs/README.md](docs/user-docs/README.md) | Introduction to user package |
-| User | Main | [README.md](README.md) | Repository entry point |
 | Dev | Architecture | [docs/developer-docs/repository-organization.md](docs/developer-docs/repository-organization.md) | Monorepo structure and components |
 | Dev | Component | Various `README.md` | Library APIs and build instructions |
 | Dev | Embedding | [docs/developer-docs/embedding-strand-camera.md](docs/developer-docs/embedding-strand-camera.md) | Running Strand Camera as a library inside another application |
@@ -64,11 +69,6 @@ Stowers et al. (2017).
   Fischer RM, Nowikovsky K, Haubensak W, Couzin ID, Tessmar-Raible K✎, Straw
   AD✎. Virtual Reality for Freely Moving Animals. *Nature Methods 14*, 995–1002
   (2017) [doi:10.1038/nmeth.4399](https://dx.doi.org/10.1038/nmeth.4399)
-
-## Installing
-
-Please see the [Installation section of our User
-Guide](https://strawlab.github.io/strand-braid/installation.html).
 
 ## Building for Development
 
