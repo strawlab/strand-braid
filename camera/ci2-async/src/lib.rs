@@ -109,8 +109,11 @@ where
         let cam_arc = self.camera.clone();
         let join_handle: std::thread::JoinHandle<()> = thread_builder.spawn(move || {
             while flag.is_alive() {
-                // We need to release and re-acquire the lock every cycle to
-                // allow other threads the chance to grab the lock.
+                // Other threads reach the camera only between two frames, and
+                // this loop asks for the lock again right after releasing it.
+                // After a plain unlock this thread would win that race every
+                // time, so each cycle ends by handing the lock to a thread
+                // that waits for it.
                 {
                     let mut cam = cam_arc.lock();
                     let msg = match cam.next_frame() {
@@ -141,6 +144,7 @@ where
                             }
                         }
                     };
+                    parking_lot::MutexGuard::unlock_fair(cam);
                 }
             }
             debug!(
