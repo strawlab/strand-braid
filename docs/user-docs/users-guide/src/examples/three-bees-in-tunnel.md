@@ -23,7 +23,8 @@ Shows the recording used for the retracked trajectories in Fig. 9 of
 ## Video rendering
 
 The example ZIP contains the configuration and all input files. The
-following command runs in the extracted directory with [Braid installed](../installation.md).
+following command runs in the extracted directory with
+[Strand-Braid](../installation.md) 1.0.0 or later installed.
 
 ```sh
 braid-process-video config-toml --config-toml three-bees-in-tunnel.toml

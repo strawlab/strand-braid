@@ -1,11 +1,20 @@
 # Braid and Strand Camera
 
-This is the User's Guide for [Braid](https://strawlab.org/braid/) and [Strand
-Camera](https://strawlab.org/strand-cam/).
+[Watch a honey bee approach a flower](./examples/bee-flying-to-flower.md)
+and explore its 3D flight path in your browser. You can try the example
+without cameras or a software installation.
+
+To set up your own experiment, start with [hardware selection](./hardware-selection.md)
+and [installation](./installation.md). For a multicamera system, continue
+with [Configuring and Launching Braid](./braid_configuration_and_launching.md).
+
+If you’re following the [published protocol](https://doi.org/10.21769/BioProtoc.5901),
+check the [changes for 1.0.0](./protocol-paper-changes.md) before installing
+the camera software in step B2.
 
 ## What is Strand Camera?
 
-**Strand Camera** is a single-camera application for live video acquisition,
+**[Strand Camera](https://strawlab.org/strand-cam/)** is a single-camera application for live video acquisition,
 real-time 2D object tracking, and recording. It runs as a local web server and
 is controlled through a browser-based interface. You can also control it
 programmatically via Python scripts. Use Strand Camera when you have one camera
@@ -14,7 +23,7 @@ cameras that will later be used with Braid.
 
 ## What is Braid?
 
-**Braid** is a multi-camera system for real-time 3D tracking. It coordinates
+**[Braid](https://strawlab.org/braid/)** is a multi-camera system for real-time 3D tracking. It coordinates
 multiple Strand Camera instances — each running on the same machine or on
 remote machines — synchronizes their cameras using a hardware trigger, and
 fuses the per-camera 2D detections into 3D trajectories. Use Braid when you
@@ -70,14 +79,7 @@ streamed only while a tile is live, so leaving tiles off avoids unnecessary
 load on the camera computers. Clicking a camera's name opens the full Strand
 Camera UI for that camera.
 
-## Getting started
-
-New users should begin with [Hardware selection](./hardware-selection.md) and
-then [Installation](./installation.md). To go straight to 3D tracking, proceed
-to [Configuring and Launching Braid](./braid_configuration_and_launching.md)
-after installation.
-
-### About this book
+## About this book
 
 The source code for this documentation is at
 [github.com/strawlab/strand-braid/tree/main/docs/user-docs/users-guide](https://github.com/strawlab/strand-braid/tree/main/docs/user-docs/users-guide).

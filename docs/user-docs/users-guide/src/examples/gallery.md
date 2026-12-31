@@ -2,7 +2,9 @@
 
 These examples pair camera recordings of honey bees in a flight tunnel
 with 3D trajectories reconstructed by Braid. Each video uses archived
-data and can be rendered without camera hardware.
+data. [Explore a flight in your browser](bee-flying-to-flower.md#explore-the-trajectory-in-your-browser)
+without cameras or an installation. Rendering the videos locally requires
+Strand-Braid 1.0.0 or later.
 
 ## Honey bees in flight
 
@@ -10,7 +12,7 @@ data and can be rendered without camera hardware.
 <a class="example-card" href="bee-flying-to-flower.html">
 <img src="https://strawlab-cdn.com/assets/braid-examples/bee-flying-to-flower/v1/poster.jpg" alt="" width="1600" height="1004">
 <small>Camera calibration</small>
-<strong>A simple example of a bee flying to a flower in an indoor tunnel</strong>
+<strong>Quick start with a bee flight</strong>
 <span>Two cameras show a bee crossing the tunnel and slowing near the flower.</span>
 </a>
 <a class="example-card" href="bee-second-approach-to-flower.html">
@@ -29,6 +31,8 @@ data and can be rendered without camera hardware.
 
 ## Example files
 
+Download the files from the tutorial for the [flower approach](bee-flying-to-flower.md),
+[second approach](bee-second-approach-to-flower.md) or [three bees](three-bees-in-tunnel.md).
 Each ZIP contains the camera recordings, a BRAIDZ tracking archive, the
 3D model of the tunnel and the TOML configuration used to render the video.
 

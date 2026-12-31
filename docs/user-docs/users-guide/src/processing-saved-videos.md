@@ -102,8 +102,8 @@ time at which the camera host received the image, which is later by the
 acquisition latency. Strand Camera saves Braid time with the video frames when
 it is available and the receive time otherwise. Comparing video timestamps
 from one clock with BRAIDZ timestamps from the other can assign an image to
-the wrong tracking frame. Versions through 1.0.0-rc.7 always compared with the
-receive times.
+the wrong tracking frame. Through 1.0.0-rc.6, `braid-process-video` always used
+receive times. Version 1.0.0 can select the clock automatically.
 
 All videos must use the same clock. With the default global setting
 `timestamp_clock = "automatic"`, the clock of each video is determined as
