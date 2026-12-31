@@ -1203,7 +1203,7 @@ where
                             Ok(None) => {
                                 break;
                             }
-                            Err(BitReaderError::ReaderErrorFor(what, io_err)) => {
+                            Err(BitReaderError::ReaderError(what, io_err)) => {
                                 tracing::error!(
                                     "Ignoring error when reading SEI NAL unit {what}: {io_err:?}"
                                 );

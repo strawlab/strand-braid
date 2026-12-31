@@ -190,7 +190,7 @@ glob = "0.3.3"
 gloo-file = "0.4.0"
 gloo-events = "0.3.0"
 gloo-utils = "0.3.0"
-h264-reader = "0.8.0"
+h264-reader = "0.10.0"
 hdrhistogram = { version = "7.5.2", default-features = false, features = [
     "serialization",
 ] }
