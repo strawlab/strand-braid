@@ -2057,12 +2057,16 @@ name = "braidz-viewer"
 version = "0.1.0"
 dependencies = [
  "ads-webasm",
+ "braid-mvg",
+ "braid-types",
  "braidz-parser",
  "braidz-types",
  "bytesize",
  "gloo-file 0.4.1",
  "js-sys",
  "log",
+ "nalgebra 0.35.0",
+ "opencv-ros-camera",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-logger",
