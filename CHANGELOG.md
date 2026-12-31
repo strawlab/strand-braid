@@ -17,6 +17,7 @@
 
 ### Before upgrading
 
+* Use Rerun 0.47 for live visualization and new `.rrd` files.
 * The bundled Basler camera library requires pylon 26.11.2. For the other
   changes to the published procedure, see
   [Following the Braid protocol with 1.0.0](docs/user-docs/users-guide/src/protocol-paper-changes.md).

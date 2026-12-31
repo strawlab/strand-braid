@@ -14,7 +14,7 @@ set `RERUN_VIEWER_URL` before starting Braid for live visualization.
 | Step | What to do with 1.0.0 |
 | :--- | :--- |
 | B2 | Install pylon 26.11.2 for the bundled Basler camera library. |
-| B5, I6, L3, M3 | Use Rerun 0.45 for calibration, live viewing and exported recordings. |
+| B5, I6, L3, M3 | Use Rerun 0.47 for calibration, live viewing and exported recordings. |
 | C1–C3 | Use the 1.0.0 package names below. |
 | F1, F3b, Troubleshooting 3 | Keep the protocol’s clock settings. Strand Camera checks synchronization at startup. |
 | F3d | Open a `Predicted URL:` from the log. The terminal no longer shows a QR code. |
@@ -53,13 +53,13 @@ built with one version of Rerun:
 | Strand-Braid | Rerun |
 | :--- | :--- |
 | 1.0.0-rc.6 | 0.33 |
-| 1.0.0 | 0.45 |
+| 1.0.0 | 0.47 |
 
 The paper names Rerun 0.22.1. In step B5, use the table above to select
 the matching version. For Strand-Braid 1.0.0, run the following command.
 
 ```sh
-pip install "rerun-sdk==0.45.*"
+pip install "rerun-sdk==0.47.*"
 ```
 
 The programs which write `.rrd` files log the Rerun version they are built
