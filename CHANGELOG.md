@@ -59,6 +59,12 @@
   name. If `PYLON_CABI` is set to an old one, change or remove it. On Windows,
   Pylon must be in the folder that its installer suggests, as the `PATH` is not
   searched for it any more.
+* **Strand Camera says when Pylon is missing.** If the shim library for
+  Basler cameras cannot be loaded, the error names the Pylon version to
+  install and links to
+  [Installing Pylon](docs/user-docs/users-guide/src/installation.md#installing-pylon-basler-cameras).
+  The message used to suggest only that the shim library was missing. An
+  error of a camera driver is also no longer printed twice.
 * Fixed a panic when opening a Basler camera with Pylon 26.
 * Strand Camera stops with an error if the images of a Basler GigE camera have no
   time stamp because the chunk mode of the camera is on. This happens with Pylon
