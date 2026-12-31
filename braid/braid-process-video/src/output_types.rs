@@ -7,13 +7,13 @@ use std::io::Write;
 
 use crate::{PerCamRenderFrame, output_braidz::BraidStorage, output_video::VideoStorage};
 
-pub(crate) enum OutputStorage<'lib, 'fonts> {
-    Video(Box<VideoStorage<'lib, 'fonts>>),
+pub(crate) enum OutputStorage<'lib> {
+    Video(Box<VideoStorage<'lib>>),
     Debug(DebugStorage),
     Braid(BraidStorage),
 }
 
-impl<'lib, 'fonts> OutputStorage<'lib, 'fonts> {
+impl<'lib> OutputStorage<'lib> {
     pub(crate) async fn render_frame(
         &mut self,
         out_fno: usize,

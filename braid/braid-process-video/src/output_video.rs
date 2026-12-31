@@ -73,7 +73,7 @@ fn draw_caption(
     .build(|w| w.put_raw(text))
 }
 
-pub(crate) struct VideoStorage<'lib, 'fonts> {
+pub(crate) struct VideoStorage<'lib> {
     pub(crate) path: std::path::PathBuf,
     pub(crate) mp4_writer: mp4_writer::Mp4Writer<'lib, std::fs::File>,
     /// Moves the finished movie to `path`. Until [`Self::close`] it is written
@@ -92,10 +92,10 @@ pub(crate) struct VideoStorage<'lib, 'fonts> {
     camera_width: usize,
     height: usize,
     width: usize,
-    pub(crate) usvg_opt: usvg::Options<'fonts>,
+    fonts: usvg::FontdbResolver,
 }
 
-impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
+impl<'lib> VideoStorage<'lib> {
     pub(crate) fn new(
         v: &crate::config::VideoOutputConfig,
         output_filename: &std::path::Path,
@@ -210,9 +210,6 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             .clone()
             .unwrap_or_else(|| crate::DEFAULT_CAMERA_TEXT_STYLE.to_string());
 
-        let mut usvg_opt = usvg::Options::default();
-        usvg_opt.fontdb_mut().load_system_fonts();
-
         Ok(Self {
             path: output_filename.to_path_buf(),
             mp4_writer,
@@ -229,7 +226,7 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
             camera_width,
             width,
             height,
-            usvg_opt,
+            fonts: usvg::FontdbResolver::system(),
         })
     }
 
@@ -459,7 +456,14 @@ impl<'lib, 'fonts> VideoStorage<'lib, 'fonts> {
         };
 
         // Now parse the SVG file.
-        let rtree = usvg::Tree::from_data(&svg_buf, &self.usvg_opt)?;
+        let rtree = usvg::Tree::from_data(
+            &svg_buf,
+            &usvg::Options::default(),
+            &usvg::Resolvers {
+                font: &self.fonts,
+                ..Default::default()
+            },
+        )?;
 
         // Now render the SVG file to a pixmap.
         let pixmap_size = rtree.size().to_int_size();
@@ -529,7 +533,9 @@ mod tests {
                 "<svg xmlns='http://www.w3.org/2000/svg' width='12' height='9'>\
                  <g transform='{transform}'><rect x='10' y='20' width='1' height='1'/></g></svg>"
             );
-            let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
+            let tree =
+                usvg::Tree::from_str(&svg, &usvg::Options::default(), &usvg::Resolvers::default())
+                    .unwrap();
             let mut pixmap = resvg::tiny_skia::Pixmap::new(12, 9).unwrap();
             resvg::render(&tree, Default::default(), &mut pixmap.as_mut());
             let black = pixmap.pixels().iter().position(|p| p.alpha() == 255);
