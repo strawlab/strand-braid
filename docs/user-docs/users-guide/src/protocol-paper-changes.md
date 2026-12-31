@@ -6,8 +6,12 @@ Bio-protocol 16(24), e5901 [doi:10.21769/BioProtoc.5901](https://doi.org/10.2176
 The paper and its [downloads](https://doi.org/10.5281/zenodo.24309102) use
 [Strand-Braid 1.0.0-rc.6](https://github.com/strawlab/strand-braid/releases/tag/1.0.0-rc.6).
 Use the paper’s step numbers below to adapt the procedure for **1.0.0**.
-Two corrections also apply to rc.6. Use Rerun 0.33 with that release and
-set `RERUN_VIEWER_URL` before starting Braid for live visualization.
+
+**Two corrections also apply to rc.6.** The paper lists Rerun 0.22.1,
+but the [published rc.6 build](https://github.com/strawlab/strand-braid/blob/1.0.0-rc.6/Cargo.lock)
+used Rerun 0.33.0. The move to Rerun 0.47.0 is a change in Strand-Braid
+1.0.0. For live visualization with either release, set `RERUN_VIEWER_URL`
+before starting Braid in step K2.
 
 ## Changes by protocol step
 
@@ -45,26 +49,19 @@ timestamps, set `ChunkModeActive` to `0` in that file and restart Braid.
 
 ### B5, I6, L3, M3. Rerun
 
-The `.rrd` files written by Strand-Braid (`braid-april-cal-cli --rerun-save`
-in step I4, `braidz-export-rrd` in step M3) and the live stream of step L3
-must be opened with a Rerun viewer of a compatible version. Strand-Braid is
-built with one version of Rerun:
+The command in B5 leaves the Rerun version unspecified. Choose the row
+for the Strand-Braid release that produces the live stream (L3) or writes
+the `.rrd` file (`braid-april-cal-cli --rerun-save` in I4 or
+`braidz-export-rrd` in M3).
 
-| Strand-Braid | Rerun |
-| :--- | :--- |
-| 1.0.0-rc.6 | 0.33 |
-| 1.0.0 | 0.47 |
+| Strand-Braid | Bundled Rerun SDK | Install the matching viewer in B5 |
+| :--- | :--- | :--- |
+| 1.0.0-rc.6 | 0.33.0 | `python -m pip install rerun-sdk==0.33.0` |
+| 1.0.0 | 0.47.0 | `python -m pip install rerun-sdk==0.47.0` |
 
-The paper names Rerun 0.22.1. In step B5, use the table above to select
-the matching version. For Strand-Braid 1.0.0, run the following command.
-
-```sh
-pip install "rerun-sdk==0.47.*"
-```
-
-The programs which write `.rrd` files log the Rerun version they are built
-with. Double-clicking a `.braidz` file (step M2) opens the viewer built into
-Strand-Braid, `rerun-braidz-viewer`, which is always the right version.
+For a development build, check the Rerun version printed by
+`braidz-export-rrd --version`. For step M2, open the original `.braidz`
+file directly with the bundled `rerun-braidz-viewer`.
 
 ### C. Install Strand-Braid
 
