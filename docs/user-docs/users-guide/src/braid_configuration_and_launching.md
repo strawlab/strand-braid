@@ -27,7 +27,7 @@ trusted, so no token is needed.
 
 To open the interface on another device, such as a phone, click **Connect a
 device 📱** in the browser interface. It shows a QR code for each address.
-(Before version 1.0.0-rc.7, the QR codes were printed in the terminal.)
+In 1.0.0-rc.6 and earlier, Braid printed the QR codes in the terminal.
 
 ## Braid TOML configuration files
 

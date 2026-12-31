@@ -4,44 +4,36 @@
 *Low-Latency Multicamera 3D Tracking of Insects With Braid*
 in *Bio-protocol* 16(24), e5901. The paper and its
 [data and downloads](https://doi.org/10.5281/zenodo.24309102) describe
-Strand-Braid version **1.0.0-rc.6**. This page lists, step by step, what is
-different in later versions and two corrections to the paper itself. Versions
-1.0.0-rc.7 and later are covered. The full list of changes is in
-[`CHANGELOG.md`](https://github.com/strawlab/strand-braid/blob/main/CHANGELOG.md).
-
-Version 1.0.0-rc.6 stays available from the
-[releases page](https://github.com/strawlab/strand-braid/releases/tag/1.0.0-rc.6).
-The paper can be followed exactly with it.
+Strand-Braid **1.0.0-rc.6**. This page explains how to follow the protocol
+with **1.0.0**. It also corrects the Rerun version and launch instructions
+for readers using the [original rc.6 release](https://github.com/strawlab/strand-braid/releases/tag/1.0.0-rc.6).
 
 ## Summary
-
-With a newer version, the protocol works as written, except for these steps:
 
 | Step | What is different |
 | :--- | :--- |
 | C1–C3 | File names carry the new version number. |
-| B5, I6, L3, M3 | Install the Rerun version that matches the Strand-Braid version (0.45 for 1.0.0-rc.7), not 0.22.1. |
+| B5, I6, L3, M3 | Use Rerun 0.45 with Strand-Braid 1.0.0 or Rerun 0.33 with 1.0.0-rc.6. |
 | F3b, Troubleshooting 3 | Strand Camera checks the PTP clock at startup. With `ptpd`, as in the paper, there is nothing to change. |
 | F3d | The terminal shows no QR code. Use the `Predicted URL:` line in the log or `http://127.0.0.1:1234/`. |
 | K9, K10, O2 | A file has a temporary `.partial` name while it is written. |
 | L3a | Correction to the paper, for all versions: set `RERUN_VIEWER_URL` *before* launching Braid. |
 
 The protocol's downloads (`config.TOML`, `retrack_paras.toml`, the Basler
-`.pfs` file and the AprilTag coordinates) work unchanged with newer versions,
+`.pfs` file and the AprilTag coordinates) work unchanged with 1.0.0,
 and so do the line numbers which the paper gives for `config.TOML`.
 
 ## Step by step
 
 ### C. Install Strand-Braid
 
-Download the newest release from the
-[releases page](https://github.com/strawlab/strand-braid/releases) rather than
-1.0.0-rc.6. The version number in the names changes; for 1.0.0-rc.7 the
-Ubuntu 24.04 download is `strand-braid-ubuntu-2404-1.0.0-rc.7.zip`, and step
-C3 becomes
+For Strand-Braid 1.0.0 on Ubuntu 24.04, look for
+`strand-braid-ubuntu-2404-1.0.0.zip` on the
+[releases page](https://github.com/strawlab/strand-braid/releases).
+For step C3, run this command from the extracted directory.
 
-```ignore
-sudo apt install ./strand-braid_1.0.0-rc.7-1_amd64.deb
+```sh
+sudo apt install ./strand-braid_1.0.0-1_amd64.deb
 ```
 
 The **Downloads** table at the top of the release notes lists the packages.
@@ -60,13 +52,13 @@ built with one version of Rerun:
 | Strand-Braid | Rerun |
 | :--- | :--- |
 | 1.0.0-rc.6 | 0.33 |
-| 1.0.0-rc.7 | 0.45 |
+| 1.0.0 | 0.45 |
 
-The paper names Rerun 0.22.1, which does not match 1.0.0-rc.6 either. In step
-B5, install the matching version, e.g. for 1.0.0-rc.7:
+The paper names Rerun 0.22.1. In step B5, use the table above to select
+the matching version. For Strand-Braid 1.0.0, run the following command.
 
-```ignore
-pip install rerun-sdk==0.45.*
+```sh
+pip install "rerun-sdk==0.45.*"
 ```
 
 The programs which write `.rrd` files log the Rerun version they are built
@@ -92,8 +84,8 @@ protocol's file, which lists them all, is still valid.
 ### F3b and Troubleshooting problem 3. Camera synchronization
 
 Braid converts the cameras' PTP time to UTC. With `ptpd`, as in the protocol,
-PTP time already is UTC. Since 1.0.0-rc.7, Strand Camera checks this for each
-camera at startup:
+PTP time already is UTC. Strand Camera 1.0.0 checks this for each camera
+at startup.
 
 - After the cameras are powered on, a camera can follow its own clock for some
   seconds until it synchronizes to `ptpd`. Strand Camera then logs "waiting 1
@@ -198,7 +190,7 @@ and small differences:
 
 The headline changes of each release are at the top of its section in
 [`CHANGELOG.md`](https://github.com/strawlab/strand-braid/blob/main/CHANGELOG.md).
-For 1.0.0-rc.7, among others:
+Changes in 1.0.0 include
 
 - time zone names saved with recordings, and times of day shown in them by
   `braidz-cli`
