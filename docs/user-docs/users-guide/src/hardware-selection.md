@@ -2,8 +2,9 @@
 
 ## PC requirements
 
-* Supports recent Ubuntu Linux Long Term Support (LTS) releases (amd64). This is
-  currently our only supported platform.
+* Ubuntu Linux Long Term Support (LTS) releases and Debian 13 (Trixie) on
+  amd64 are supported. The Windows (x86_64) and macOS (Apple Silicon) packages
+  are experimental. See [Installation](./installation.md).
 * Fast CPU. Currently an Intel CPU is recommended due to the use of the Intel
   Integrated Performance Primitives Library.
 * Memory usage is not expected to be particularly high, because processing
