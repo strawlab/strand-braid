@@ -16,7 +16,7 @@ set `RERUN_VIEWER_URL` before starting Braid for live visualization.
 | B2 | Install pylon 26.11.2 for the bundled Basler camera library. |
 | B5, I6, L3, M3 | Use Rerun 0.45 for calibration, live viewing and exported recordings. |
 | C1–C3 | Use the 1.0.0 package names below. |
-| F1, F3b, Troubleshooting 3 | Keep the default UTC offset for `ptpd`. Strand Camera now checks synchronization at startup. |
+| F1, F3b, Troubleshooting 3 | Keep the protocol’s clock settings. Strand Camera checks synchronization at startup. |
 | F3d | Open a `Predicted URL:` from the log. The terminal no longer shows a QR code. |
 | K2, L3a | For live viewing, set `RERUN_VIEWER_URL` in the terminal before launching Braid in K2. |
 | K9, K10 | Wait for the final filename before opening a recording. Check the log if a file retains its `.partial` suffix. |
@@ -90,15 +90,9 @@ In 1.0.0, add `--json` to read the list from a script.
 
 ### F1. The Braid configuration file
 
-The protocol's `config.TOML` is read as before. Two differences may be
-noticed:
-
-- `[trigger]` has a new setting, `utc_offset_secs`. It is not in the
-  protocol's file, and its default, 0, is the right value for `ptpd`. See
-  F3b below.
-- `braid-show-config` prints the settings in the order in which they are
-  defined, rather than alphabetically, and prints numbers as they were set
-  (`alpha = 0.01` rather than `alpha = 0.009999999776482582`).
+The protocol's `config.TOML` works unchanged. `braid-show-config` now
+prints settings in definition order and preserves the precision of values
+such as `alpha = 0.01`.
 
 Every object detection parameter (`[cameras.point_detection_config]`) now has
 a default. A configuration need only list the parameters it changes. The
@@ -106,24 +100,10 @@ protocol's file, which lists them all, is still valid.
 
 ### F3b and Troubleshooting problem 3. Camera synchronization
 
-Braid converts the cameras' PTP time to UTC. With `ptpd`, as in the protocol,
-PTP time already is UTC. Strand Camera 1.0.0 checks this for each camera
-at startup.
-
-- After the cameras are powered on, a camera can follow its own clock for some
-  seconds until it synchronizes to `ptpd`. Strand Camera then logs "waiting 1
-  second in case the camera has not yet synchronized to the grandmaster" and
-  waits up to 60 seconds. The "Is time running backwards?" warnings which the
-  paper describes for the first launch can still appear briefly.
-- If the cameras do not synchronize within that time, Strand Camera stops with
-  an error beginning "PTP time is N seconds ahead of this computer's clock",
-  which says what to do. If it says the grandmaster "sends neither UTC nor
-  TAI", `ptpd` is not working: see Troubleshooting problem 3 of the paper
-  (repeat step B4). Such a setup previously gave a continuous stream of "Is
-  time running backwards?" warnings.
-- A hardware PTP grandmaster, unlike `ptpd`, sends the PTP timescale (TAI),
-  37 seconds ahead of UTC. Set `utc_offset_secs = 37` in `[trigger]` for one.
-  Strand Camera names this setting when it finds such a grandmaster.
+In the protocol setup, PTP synchronizes the camera clocks with the
+computer’s clock. Strand Camera 1.0.0 waits up to 60 seconds at startup
+for the clocks to synchronize. If it stops with a synchronization error,
+check step B4 and Troubleshooting problem 3 in the paper.
 
 See [PtpSync](./braid_configuration_and_launching.md#ptpsync--gige-cameras-synchronized-over-the-network-with-ptp)
 and [Troubleshooting](./troubleshooting.md).

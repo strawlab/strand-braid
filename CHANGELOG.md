@@ -1,5 +1,30 @@
 ## unreleased
 
+### Highlights
+
+* **Try Braid without cameras.** [Watch a bee approach a flower](docs/user-docs/users-guide/src/examples/bee-flying-to-flower.md),
+  explore the 3D trajectory in your browser and recreate the video from
+  five synchronized recordings.
+* **See which cameras contributed to a 3D estimate.** `braid-process-video`
+  can show the camera views alongside trajectories in a model of the arena.
+  It checks which clock to use when matching video frames to tracking data.
+* **Spot interrupted recordings.** MP4 and BRAIDZ files keep a `.partial`
+  suffix while being written. Strand Camera identifies the timestamp clock
+  in new MP4s and stops recording if that clock changes.
+* **Record through FFmpeg.** Strand Camera now prefers FFmpeg for H.264
+  recording. It tests NVIDIA encoding first and falls back to CPU encoding
+  if that test fails. Direct NVENC is deprecated.
+
+### Before upgrading
+
+* The bundled Basler camera library requires pylon 26.11.2. For the other
+  changes to the published procedure, see
+  [Following the Braid protocol with 1.0.0](docs/user-docs/users-guide/src/protocol-paper-changes.md).
+* Ubuntu LTS and Debian 13 are supported. The Windows x86-64 and Apple
+  Silicon macOS packages are experimental.
+
+### Recording and camera changes
+
 * Direct NVENC encoding is deprecated. Strand Camera now selects FFmpeg's
   `h264_nvenc` when it can encode a test frame. With FFmpeg installed, a
   failed test selects `libx264`, which uses the CPU. Without FFmpeg, working
