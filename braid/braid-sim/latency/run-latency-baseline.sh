@@ -5,10 +5,9 @@
 #
 # Two latency measurement points are captured in a single run:
 #
-#   1. reconstruct_latency_usec.hlog inside the recorded .braidz — stamped in
-#      the braidz writer thread. NOTE: this includes writer-queue delay; the
-#      writer's ~1 s periodic gzip flush produces a tail (tens of ms) that live
-#      consumers never see. See ../../flydra2/src/write_data.rs.
+#   1. reconstruct_latency_usec.hlog inside the recorded .braidz — the HDR
+#      histogram Braid keeps of the time from frame acquisition to the 3D
+#      estimate.
 #   2. The `latency` field of the model-server SSE stream (:8397/events) —
 #      stamped when the tracker's pose update is published. This is the true
 #      "when was the 3D estimate available" latency.
@@ -30,6 +29,18 @@
 #                            default (8397)
 #   RECORD_SECONDS           how long to record (default 125; >120 s yields
 #                            multiple 60 s histogram intervals)
+#   SETTINGS_RATE_HZ         while recording, change the exposure time of each
+#                            camera this many times per second (default 5;
+#                            0 leaves the cameras alone). A camera whose
+#                            settings cannot be reached during acquisition, or
+#                            whose frames stop while they are changed, fails
+#                            the run.
+#
+# The run fails if a setting change is not reported back or if fewer than 99%
+# of the recorded frames have data from all cameras. These limits fail the run
+# only when set, because they depend on the machine:
+#   SETTINGS_MAX_MS          longest time a setting change may take
+#   RECONSTRUCT_MAX_P99_MS   99th percentile of the reconstruction latency
 
 set -o errexit
 set -o nounset
@@ -41,6 +52,7 @@ TARGET_DIR="${STRAND_BRAID_TARGET_DIR:-$REPO_DIR/target/release}"
 BRAID_PORT="${BRAID_PORT:-44478}"
 MODEL_SERVER_PORT="${MODEL_SERVER_PORT:-8397}"
 RECORD_SECONDS="${RECORD_SECONDS:-125}"
+SETTINGS_RATE_HZ="${SETTINGS_RATE_HZ:-5}"
 SIM_TOML="${1:-$REPO_DIR/braid/braid-sim/example-sim-multi.toml}"
 OUT_KEEP="${2:-latency-baseline-out}"
 
@@ -124,6 +136,21 @@ uv_run "$SCRIPT_DIR/sse_capture.py" \
 SSE_PID=$!
 sleep 2
 
+SETTINGS_PID=""
+if [ "$SETTINGS_RATE_HZ" != "0" ]; then
+    echo "=== Changing camera settings at ${SETTINGS_RATE_HZ} Hz per camera while recording ==="
+    # Starts after the recording does, and ends before it.
+    (
+        sleep 3
+        uv_run "$SCRIPT_DIR/camera_settings_load.py" \
+            "http://127.0.0.1:$BRAID_PORT/" "$((RECORD_SECONDS - 6))" \
+            "$SETTINGS_RATE_HZ" "$OUT_KEEP/camera-settings-latency.csv" \
+            ${SETTINGS_MAX_MS:+--max-ms "$SETTINGS_MAX_MS"} \
+            > "$OUT_KEEP/camera-settings-latency.txt" 2>&1
+    ) &
+    SETTINGS_PID=$!
+fi
+
 echo "=== Recording ${RECORD_SECONDS}s via the HTTP control API ==="
 uv_run - "$BRAID_PORT" "$RECORD_SECONDS" <<'PYEOF'
 # /// script
@@ -153,6 +180,16 @@ print("recording stopped")
 PYEOF
 
 wait "$SSE_PID" || true
+if [ -n "$SETTINGS_PID" ]; then
+    SETTINGS_OK=1
+    wait "$SETTINGS_PID" || SETTINGS_OK=0
+    echo
+    echo "=== Camera setting changes (HTTP request to reported state) ==="
+    cat "$OUT_KEEP/camera-settings-latency.txt"
+    # Checked before the rest: with a camera that no longer answers, the
+    # other results say little.
+    [ "$SETTINGS_OK" = 1 ] || fail "camera setting changes" "$BRAID_LOG"
+fi
 
 echo "=== Collecting .braidz output ==="
 BRAIDZ=$(find "$WORK_DIR/gen/braid-data" -name "*.braidz" | head -1 || true)
@@ -162,11 +199,18 @@ BRAIDZ="$OUT_KEEP/$(basename "$BRAIDZ")"
 echo "kept: $BRAIDZ"
 
 echo
-echo "=== Writer-side histogram (includes braidz writer-queue delay) ==="
-uv_run "$SCRIPT_DIR/analyze_hlog.py" "$BRAIDZ"
+echo "=== Reconstruction latency histogram (from the .braidz) ==="
+uv_run "$SCRIPT_DIR/analyze_hlog.py" \
+    ${RECONSTRUCT_MAX_P99_MS:+--max-p99-ms "$RECONSTRUCT_MAX_P99_MS"} "$BRAIDZ" \
+    || fail "reconstruction latency" "$BRAID_LOG"
 echo
 echo "=== Tracker-output latency (model-server SSE) ==="
 uv_run "$SCRIPT_DIR/analyze_sse.py" "$OUT_KEEP/model-server-latency.csv"
 echo
 echo "=== Camera-side decomposition (from data2d timestamps) ==="
-uv_run "$SCRIPT_DIR/decompose_latency.py" "$BRAIDZ"
+N_CAMERAS=$(grep -c '^\[\[cameras\]\]' "$CONFIG")
+uv_run "$SCRIPT_DIR/decompose_latency.py" "$BRAIDZ" \
+    --cameras "$N_CAMERAS" --min-complete 0.99 \
+    || fail "cameras stopped sending data" "$BRAID_LOG"
+echo
+echo "PASSED"
