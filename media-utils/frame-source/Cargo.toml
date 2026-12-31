@@ -20,7 +20,7 @@ h264-reader.workspace = true
 openh264 = { workspace = true, optional = true }
 memchr.workspace = true
 bytes.workspace = true
-winnow = "0.7.3"
+winnow = "1.0.5"
 uuid.workspace = true
 indicatif.workspace = true
 eyre.workspace = true

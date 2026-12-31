@@ -14,6 +14,7 @@ cam-geom.workspace = true
 opencv-ros-camera = { workspace = true, features = ["ros-yaml"] }
 dlt = { workspace = true, features = ["default", "serde-serialize"] }
 sqpnp = "0.4.0"
+# Match the vector types in sqpnp’s public API.
 glam = "0.30.8"
 
 apriltag-detection-writer.workspace = true
