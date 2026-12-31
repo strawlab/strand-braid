@@ -22,7 +22,10 @@ pub enum Error {
     CI2Error { msg: String },
     #[error("feature not present")]
     FeatureNotPresent(),
-    #[error("BackendError({0})")]
+    /// An error of the camera backend. It is shown as the backend's error,
+    /// without a wrapper of its own: the message would otherwise come twice in
+    /// a list of causes.
+    #[error(transparent)]
     BackendError(#[from] anyhow::Error),
     #[error("io error: {source}")]
     IoError {
@@ -271,4 +274,26 @@ pub trait Camera: CameraInfo + Send {
     // data do not have to be made.
     // TODO: specify timeout
     fn next_frame(&mut self) -> Result<DynamicFrameWithInfo>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+
+    /// A report which lists an error and its causes shows the message of a
+    /// backend error once, also when one backend error wraps another.
+    #[test]
+    fn backend_error_message_is_not_repeated() {
+        let io = std::io::Error::other("the reason");
+        let inner = Error::BackendError(anyhow::Error::new(io).context("the failure"));
+        let outer = Error::BackendError(anyhow::Error::new(inner).context("the advice"));
+
+        let mut messages = vec![outer.to_string()];
+        let mut source = std::error::Error::source(&outer);
+        while let Some(err) = source {
+            messages.push(err.to_string());
+            source = err.source();
+        }
+        assert_eq!(messages, ["the advice", "the failure", "the reason"]);
+    }
 }

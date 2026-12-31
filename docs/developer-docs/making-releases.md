@@ -98,6 +98,12 @@ in `.github/actions/package-strand-braid-deb/action.yml` and `.gitlab-ci.yml`
 shim that is replaced under the same file name fails these builds until its
 SHA-256 is updated.
 
+A new Pylon version also goes into `PACKAGED_SHIM_PYLON_VERSION` in
+[`camera/ci2-pylon/src/lib.rs`](../../camera/ci2-pylon/src/lib.rs), which
+Strand Camera names when the shim cannot be loaded, and into the User Guide's
+section "Installing Pylon". A test of `ci2-pylon` fails while these differ from
+the shim in the `.deb`.
+
 ### The Pylon shim notice
 
 Every package bundles a Pylon C-ABI shim, which is compiled against Basler's

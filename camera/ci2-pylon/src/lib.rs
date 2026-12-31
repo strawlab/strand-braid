@@ -17,7 +17,19 @@ trait ExtendedError<T> {
 
 impl<T> ExtendedError<T> for std::result::Result<T, pylon_shimload::PylonError> {
     fn map_pylon_err(self) -> ci2::Result<T> {
-        self.map_err(|pylon_error| ci2::Error::BackendError(anyhow::Error::new(pylon_error)))
+        self.map_err(|pylon_error| {
+            let advice = match &pylon_error {
+                pylon_shimload::PylonError::DlOpenFailed { path, .. } => {
+                    Some(install_pylon_advice(std::path::Path::new(path)))
+                }
+                _ => None,
+            };
+            let err = anyhow::Error::new(pylon_error);
+            ci2::Error::BackendError(match advice {
+                Some(advice) => err.context(advice),
+                None => err,
+            })
+        })
     }
 }
 
@@ -62,6 +74,44 @@ fn to_name(info: &pylon_shimload::DeviceInfo) -> String {
 
 /// The ABI version of the shims that `pylon-shimload` can load.
 const SHIM_ABI_VERSION: u32 = 2;
+
+/// The Pylon version that the shims in the packages of a release are built
+/// for. The packaging has this version in the file names of the shims.
+const PACKAGED_SHIM_PYLON_VERSION: &str = "26.11.2";
+
+/// Where the User's Guide says how to install Pylon.
+const INSTALL_PYLON_URL: &str =
+    "https://strawlab.github.io/strand-braid/installation.html#installing-pylon-basler-cameras";
+
+/// The Pylon version that the shim library `shim` needs, if this can be told
+/// without loading it.
+fn shim_pylon_version(shim: &std::path::Path) -> Option<&str> {
+    let name = shim.file_name()?.to_str()?;
+    // The descriptive name, as in `libpylon-cabi-v2-linux-x86_64-pylon_26.11.2.so`.
+    if let Some((_, version)) = name.split_once("-pylon_") {
+        return version.strip_suffix(std::env::consts::DLL_SUFFIX);
+    }
+    // A plain library name is looked up in the system's library search path.
+    // The Debian package puts a link to its shim there.
+    (shim.parent() == Some(std::path::Path::new(""))).then_some(PACKAGED_SHIM_PYLON_VERSION)
+}
+
+/// What to tell the user when the shim library `shim` could not be loaded.
+///
+/// Whether the shim or Pylon is missing is not checked here: the error of
+/// `pylon-shimload`, which follows this text as its cause, has the reason
+/// given by the system.
+fn install_pylon_advice(shim: &std::path::Path) -> String {
+    let needs = match shim_pylon_version(shim) {
+        Some(version) => format!("Basler Pylon {version}"),
+        None => "the Basler Pylon version it was built for".to_string(),
+    };
+    format!(
+        "Could not load the shim library for Basler cameras. It needs {needs}, which is \
+         probably not installed. Cameras of other vendors do not need Pylon. How to install \
+         Pylon: {INSTALL_PYLON_URL}"
+    )
+}
 
 /// Make `pylon-shimload` load a shim library that is next to the running
 /// executable, if there is one.
@@ -142,9 +192,8 @@ impl<'a> ci2::CameraModule for &'a WrappedModule {
         "pylon"
     }
     fn camera_infos(self: &&'a WrappedModule) -> ci2::Result<Vec<Box<dyn ci2::CameraInfo>>> {
-        let pylon_infos = pylon_shimload::enumerate_devices()
-            .map_pylon_err()
-            .context("enumerate_devices")?;
+        // This is the first use of Pylon, which loads the shim library.
+        let pylon_infos = pylon_shimload::enumerate_devices().map_pylon_err()?;
         let infos = pylon_infos
             .into_iter()
             .map(|info| {
@@ -1222,8 +1271,53 @@ mod tests {
 
 #[cfg(test)]
 mod shim_discovery_tests {
-    use super::find_shim_in_dir;
+    use super::{
+        INSTALL_PYLON_URL, PACKAGED_SHIM_PYLON_VERSION, find_shim_in_dir, install_pylon_advice,
+        shim_pylon_version,
+    };
     use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+    use std::path::Path;
+
+    #[test]
+    fn pylon_version_of_a_shim() {
+        let descriptive = format!("{DLL_PREFIX}pylon-cabi-v2-os-arch-pylon_7.3.0{DLL_SUFFIX}");
+        let bundled = Path::new("some-dir").join(descriptive);
+        assert_eq!(shim_pylon_version(&bundled), Some("7.3.0"));
+        assert!(install_pylon_advice(&bundled).contains("needs Basler Pylon 7.3.0,"));
+
+        // The default name of `pylon-shimload`, which the system looks up.
+        let system = Path::new("libpylon-cabi.so.2");
+        assert_eq!(
+            shim_pylon_version(system),
+            Some(PACKAGED_SHIM_PYLON_VERSION)
+        );
+
+        // A path whose file name does not tell the version.
+        let unnamed = Path::new("some-dir").join("libpylon-cabi.so");
+        assert_eq!(shim_pylon_version(&unnamed), None);
+        assert!(install_pylon_advice(&unnamed).contains("the Basler Pylon version it was built"));
+    }
+
+    /// The advice names the Pylon version of the packaged shim and a section
+    /// of the User's Guide. Both are written down elsewhere in the repository.
+    #[test]
+    fn advice_agrees_with_packaging_and_users_guide() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
+
+        let installed = read("_packaging/strand-braid/debian/strand-braid.install");
+        let shim = format!("libpylon-cabi-v2-linux-x86_64-pylon_{PACKAGED_SHIM_PYLON_VERSION}.so ");
+        assert!(installed.contains(&shim), "{shim:?} is not in {installed}");
+
+        let guide = read("docs/user-docs/users-guide/src/installation.md");
+        assert!(guide.contains("\n## Installing Pylon (Basler cameras)\n"));
+        assert!(INSTALL_PYLON_URL.ends_with("installation.html#installing-pylon-basler-cameras"));
+        assert!(guide.contains(&format!("**Pylon {PACKAGED_SHIM_PYLON_VERSION}**")));
+        // The guide shows how the advice for the packaged shim starts.
+        let advice = install_pylon_advice(Path::new("libpylon-cabi.so.2"));
+        let (start, _) = advice.split_once(" Cameras of other vendors").unwrap();
+        assert!(guide.contains(&format!("\nError: {start}\n")), "{start}");
+    }
 
     fn touch(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
         let path = dir.join(name);

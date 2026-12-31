@@ -26,6 +26,8 @@ appropriate `.zip` file. It contains a `README.txt` file with further
 instructions and a `.deb` file which can be installed by double-clicking in the
 file manager.
 
+To use Basler cameras, also [install Pylon](#installing-pylon-basler-cameras).
+
 ### Windows and macOS (experimental)
 
 > **The Windows and macOS packages are experimental.** They are new and much
@@ -170,6 +172,25 @@ strand-cam-flydratrax
 strand-cam-flydratrax --led-box /dev/ttyACM1
 ```
 
+## Installing Pylon (Basler cameras)
+
+To use Basler cameras (the `--camera-backend pylon` backend, which is the
+default), install Basler's **Pylon 26.11.2**. Download it for your system from
+the [Basler website](https://www.baslerweb.com/en/sales-support/downloads/software-downloads/).
+On Debian and Ubuntu, take the Debian package for x86_64, which installs Pylon
+in `/opt/pylon`.
+
+Pylon is not part of the Strand Camera packages. They contain only a small
+library, the *shim*, which works with this one Pylon version (see the next
+section). Cameras of other vendors do not need Pylon.
+
+If Pylon is not installed, `strand-cam` stops when it lists the cameras, with
+an error which starts:
+
+```text
+Error: Could not load the shim library for Basler cameras. It needs Basler Pylon 26.11.2, which is probably not installed.
+```
+
 ## Selecting or upgrading the Pylon version (Basler cameras)
 
 Strand Camera and Braid talk to Basler cameras through a small *shim* library
@@ -199,9 +220,9 @@ folder as `strand-cam`, which finds it there automatically:
 To run against a different Pylon version, you need two matching pieces:
 
 1. **The Pylon runtime**, installed from Basler (for example into `/opt/pylon`).
-   On Linux, install the Basler `.deb` for the version you want exactly as
-   described under the Pylon prerequisite above, just with the version of your
-   choice. On Windows and macOS, use Basler's installer for that version.
+   On Linux, install the Basler `.deb` for the version you want as described
+   under [Installing Pylon](#installing-pylon-basler-cameras), just with the
+   version of your choice. On Windows and macOS, use Basler's installer for that version.
 2. **A shim built against that same Pylon version.** Pre-compiled shims are
    published at
    <https://strawlab.org/assets/libpylon-cabi/precompiled/>, with names like
