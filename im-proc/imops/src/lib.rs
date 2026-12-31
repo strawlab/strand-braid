@@ -78,7 +78,7 @@ where
         let mut rowsum = f32x8::splat(0.0);
         let rowvec = f32x8::splat(row as f32);
         for x in row_chunks {
-            let x = f32x8::new([
+            let x = f32x8::from_array([
                 x[0] as f32,
                 x[1] as f32,
                 x[2] as f32,
@@ -110,7 +110,7 @@ where
     let mut accum: f64 = 0.0;
     use wide::f64x4;
 
-    let col_offset = f64x4::new([0.0, 1.0, 2.0, 3.0]);
+    let col_offset = f64x4::from_array([0.0, 1.0, 2.0, 3.0]);
 
     let chunk_iter = im.rowchunks_exact();
 
@@ -124,7 +124,7 @@ where
 
         let mut rowsum = f64x4::splat(0.0);
         for (col_div_4, x) in row_chunks.iter().enumerate() {
-            let x = f64x4::new([x[0] as f64, x[1] as f64, x[2] as f64, x[3] as f64]);
+            let x = f64x4::from_array([x[0] as f64, x[1] as f64, x[2] as f64, x[3] as f64]);
             let col = f64x4::splat((col_div_4 * 4) as f64) + col_offset;
             rowsum += x * col;
         }
