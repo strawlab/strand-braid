@@ -244,10 +244,10 @@ fn check_structure(data: &[u8]) -> usize {
     assert_eq!(moov.mvhd.timescale, TIMESCALE);
     assert_eq!(mdia.mdhd.timescale, TIMESCALE);
     let media_duration: u64 = durations.iter().map(|d| *d as u64).sum();
-    assert_eq!(mdia.mdhd.duration, media_duration);
+    assert_eq!(mdia.mdhd.duration, Some(media_duration));
     // The movie and the track have the same timescale, so the same numbers.
-    assert_eq!(trak.tkhd.duration, media_duration);
-    assert_eq!(moov.mvhd.duration, media_duration);
+    assert_eq!(trak.tkhd.duration, Some(media_duration));
+    assert_eq!(moov.mvhd.duration, Some(media_duration));
 
     ranges.len()
 }
