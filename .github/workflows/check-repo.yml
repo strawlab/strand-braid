@@ -241,3 +241,13 @@ jobs:
           cargo build --release -p strand-cam
           STRAND_BRAID_TARGET_DIR="$PWD/target/release" \
             smoke-tests/strand-cam-sim-mp4.sh
+      # Live 3D tracking with five sim cameras whose exposure time is changed
+      # while they acquire. Fails if a camera stops answering or stops sending
+      # data, as every camera did with the camera lock of parking_lot 0.13
+      # before it was handed over explicitly. The latency percentiles are
+      # printed but not checked: they depend on the runner.
+      - name: braid-sim live tracking with camera setting changes
+        run: |
+          cargo build --release -p braid-run -p strand-cam -p braid-sim
+          STRAND_BRAID_TARGET_DIR="$PWD/target/release" RECORD_SECONDS=20 \
+            braid/braid-sim/latency/run-latency-baseline.sh
