@@ -827,7 +827,7 @@ mod tests {
     /// normal-equations assembly.
     #[test]
     fn test_schur_matches_dense() {
-        use rand::Rng;
+        use rand::RngExt;
         use rand::SeedableRng;
         use rand::rngs::StdRng;
 

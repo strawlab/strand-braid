@@ -20,8 +20,8 @@ tracing.workspace = true
 
 [dev-dependencies]
 approx.workspace = true
-rand = "0.8.3"
-rand_distr = "0.4"
+rand.workspace = true
+rand_distr = "0.6.0"
 
 [features]
 with-rerun = ["dep:re_sdk", "dep:re_sdk_types", "dep:braid-mvg"]
