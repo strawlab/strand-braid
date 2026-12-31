@@ -1709,6 +1709,8 @@ dependencies = [
  "download-verify",
  "env-tracing-logger",
  "eyre",
+ "ffmpeg-rewriter",
+ "ffmpeg-writer",
  "flydra-feature-detector",
  "flydra-feature-detector-types",
  "flydra-mvg",
