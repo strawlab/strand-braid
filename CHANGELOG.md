@@ -17,6 +17,11 @@
 
 ### Before upgrading
 
+* `braid-process-video` now uses FFmpeg by default. If `ffmpeg_codec` is
+  omitted, FFmpeg chooses the MP4 encoder, which must produce H.264.
+  Set `ffmpeg_codec = "h264_nvenc"` to request NVIDIA encoding or
+  `codec = "openh264"` to retain the previous built-in default. See
+  [Choosing an encoder](docs/user-docs/users-guide/src/processing-saved-videos.md#choosing-an-encoder).
 * Use Rerun 0.47 for live visualization and new `.rrd` files.
 * The bundled Basler camera library requires pylon 26.11.2. For the other
   changes to the published procedure, see

@@ -57,6 +57,7 @@ pub fn ffmpeg_pixel_format(pixfmt: PixFmt) -> Result<&'static str> {
     Ok(match pixfmt {
         Mono8 => "gray",
         RGB8 => "rgb24",
+        RGBA8 => "rgba",
         // machine-vision-formats YUV422 is UYVY-packed ([U, Y0, V, Y1]).
         YUV422 => "uyvy422",
         BayerRG8 => "bayer_rggb8",
@@ -974,6 +975,12 @@ mod test {
     use machine_vision_formats::PixFmt;
     use strand_dynamic_frame::DynamicFrameOwned;
 
+    #[test]
+    fn default_leaves_encoder_selection_to_ffmpeg() {
+        let args = FfmpegCodecArgs::default().to_args(&[]);
+        assert!(!args.iter().any(|arg| arg == "-c:v"));
+    }
+
     /// The default codec args force `-pix_fmt yuv420p` on the output (so the
     /// result is decodable by OpenH264, which only supports 4:2:0), and that
     /// pixel format appears after the codec but before `post_codec_args` so an
@@ -1335,7 +1342,7 @@ mod test {
     }
 
     /// Frame data piped raw to ffmpeg (see the crate docs / `ffmpeg_pixel_format`)
-    /// must survive a round trip byte-for-byte. Mono8/RGB8 go through the lossless
+    /// must survive a round trip byte-for-byte. Mono8/RGB8/RGBA8 go through the lossless
     /// FFV1 codec, which also interprets the colorspace and so catches
     /// channel-order mistakes (e.g. RGB vs BGR). YUV422 and Bayer use the verbatim
     /// `rawvideo` codec: FFV1 has no packed 4:2:2 format, so encoding uyvy422 with
@@ -1358,6 +1365,13 @@ mod test {
                 pixfmt: PixFmt::RGB8,
                 ffmpeg_pixfmt: "rgb24",
                 bytes_per_pixel: 3,
+                codec: "ffv1",
+                ext: "mkv",
+            },
+            Case {
+                pixfmt: PixFmt::RGBA8,
+                ffmpeg_pixfmt: "rgba",
+                bytes_per_pixel: 4,
                 codec: "ffv1",
                 ext: "mkv",
             },
