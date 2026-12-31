@@ -5,7 +5,7 @@
 //!
 //! This web app can be locally installed and views files locally (without
 //! uploading them from the browser).
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use gloo_file::{File, callbacks::FileReader};
 
@@ -15,7 +15,10 @@ use yew::prelude::*;
 
 use web_sys::{self, console::log_1};
 
-use ads_webasm::components::file_input::FileInput;
+use ads_webasm::components::{Toggle, file_input::FileInput};
+use braid_types::KalmanEstimatesRow;
+
+mod reprojection;
 
 // -----------------------------------------------------------------------------
 
@@ -47,6 +50,7 @@ struct Model {
     render_error: Option<String>,
     html_page_title: Option<String>,
     render_after_next_paint: bool,
+    show_reprojection: bool,
     why_busy: WhyBusy,
 }
 
@@ -55,6 +59,7 @@ pub enum Msg {
     FileChanged(File),
     Loaded(String, Vec<u8>),
     Set3dView(&'static str),
+    ShowReprojection(bool),
 }
 
 enum WhyBusy {
@@ -74,6 +79,7 @@ impl Component for Model {
             render_error: None,
             html_page_title: None,
             render_after_next_paint: false,
+            show_reprojection: true,
             why_busy: WhyBusy::NotBusy,
         }
     }
@@ -138,6 +144,14 @@ impl Component for Model {
             Msg::Set3dView(preset) => {
                 if let Err(e) = set_trajectory_view(preset) {
                     let msg = js_error_message("3D view preset failed", &e);
+                    log_1(&msg.clone().into());
+                    model_set_render_error(self, msg);
+                }
+            }
+            Msg::ShowReprojection(show) => {
+                self.show_reprojection = show;
+                if let Err(e) = set_reprojection_visible(show) {
+                    let msg = js_error_message("Showing reprojected 3D tracks failed", &e);
                     log_1(&msg.clone().into());
                     model_set_render_error(self, msg);
                 }
@@ -208,7 +222,7 @@ impl Component for Model {
         };
 
         let the_2d_part = if let Valid(fd) = &self.braidz_file {
-            add_2d_dom_elements(fd)
+            add_2d_dom_elements(ctx, fd, self.show_reprojection)
         } else {
             empty()
         };
@@ -299,8 +313,68 @@ fn model_set_render_error(model: &mut Model, msg: String) {
     model.render_error = Some(msg);
 }
 
+/// Whether the 3D tracks can be drawn into the camera plots.
+enum Reprojection<'a> {
+    /// The rows of each tracked object, in frame order, and the calibration
+    /// to project them with.
+    Available {
+        tracks: BTreeMap<u32, Vec<&'a KalmanEstimatesRow>>,
+        cameras: &'a braid_mvg::MultiCameraSystem<f64>,
+    },
+    /// No 3D tracks, or no calibration.
+    NoData,
+    /// The calibration has a refractive boundary, which the projection used
+    /// here does not model.
+    RefractiveBoundary,
+}
+
+fn reprojection(fd: &ValidBraidzFile) -> Reprojection<'_> {
+    let (Some(rows), Some(calibration)) = (
+        &fd.archive.kalman_estimates_table,
+        &fd.archive.calibration_info,
+    ) else {
+        return Reprojection::NoData;
+    };
+    if rows.is_empty() {
+        return Reprojection::NoData;
+    }
+    if calibration.water.is_some() {
+        return Reprojection::RefractiveBoundary;
+    }
+    let mut tracks: BTreeMap<u32, Vec<&KalmanEstimatesRow>> = BTreeMap::new();
+    for row in rows {
+        tracks.entry(row.obj_id).or_default().push(row);
+    }
+    for track in tracks.values_mut() {
+        track.sort_by_key(|row| row.frame.0);
+    }
+    Reprojection::Available {
+        tracks,
+        cameras: &calibration.cameras,
+    }
+}
+
+fn reprojected_tracks_to_js(tracks: &reprojection::ReprojectedTracks) -> js_sys::Object {
+    let obj = js_sys::Object::new();
+    let set = |key: &str, value: JsValue| {
+        js_sys::Reflect::set(&obj, &key.into(), &value).unwrap_throw();
+    };
+    set(
+        "frames",
+        js_sys::Float64Array::from(&tracks.frames[..]).into(),
+    );
+    set("xs", js_sys::Float32Array::from(&tracks.xs[..]).into());
+    set("ys", js_sys::Float32Array::from(&tracks.ys[..]).into());
+    set(
+        "objIds",
+        js_sys::Uint32Array::from(&tracks.obj_ids[..]).into(),
+    );
+    obj
+}
+
 fn update_2d_plots(model: &mut Model) {
     if let MaybeValidBraidzFile::Valid(fd) = &model.braidz_file {
+        let reprojection = reprojection(fd);
         for (camid, camn) in fd.archive.cam_info.camid2camn.iter() {
             match &fd.archive.data2d_distorted {
                 Some(d2d) => {
@@ -309,9 +383,25 @@ fn update_2d_plots(model: &mut Model) {
                     let frames = array_from_i64(seq.frame.iter().copied());
                     let xs = array_from_f64(seq.xdata.iter().map(|x| **x));
                     let ys = array_from_f64(seq.ydata.iter().map(|y| **y));
-                    if let Err(e) =
-                        plot_camera_2d(&plot_id, &frames.into(), &xs.into(), &ys.into(), camid)
-                    {
+                    let reprojected = match &reprojection {
+                        Reprojection::Available { tracks, cameras } => cameras
+                            .cam_by_name(camid)
+                            .map(|cam| reprojection::reproject_tracks(cam, tracks.values())),
+                        Reprojection::NoData | Reprojection::RefractiveBoundary => None,
+                    };
+                    let reprojected: JsValue = match &reprojected {
+                        Some(tracks) => reprojected_tracks_to_js(tracks).into(),
+                        None => JsValue::NULL,
+                    };
+                    if let Err(e) = plot_camera_2d(
+                        &plot_id,
+                        &frames.into(),
+                        &xs.into(),
+                        &ys.into(),
+                        camid,
+                        &reprojected,
+                        model.show_reprojection,
+                    ) {
                         let msg = js_error_message("2D plot rendering failed", &e);
                         log_1(&msg.clone().into());
                         model.render_error = Some(msg);
@@ -374,7 +464,11 @@ fn js_error_message(prefix: &str, value: &JsValue) -> String {
     format!("{prefix}. See the browser console for details.")
 }
 
-fn add_2d_dom_elements(fd: &ValidBraidzFile) -> Html {
+fn add_2d_dom_elements(
+    ctx: &Context<Model>,
+    fd: &ValidBraidzFile,
+    show_reprojection: bool,
+) -> Html {
     let divs: Vec<Html> = fd
         .archive
         .cam_info
@@ -389,12 +483,35 @@ fn add_2d_dom_elements(fd: &ValidBraidzFile) -> Html {
             }
         })
         .collect();
+    let reprojection_part = match reprojection(fd) {
+        Reprojection::Available { .. } => html! {
+            <div class="plot-options">
+                <Toggle
+                    label={"Show reprojected 3D tracks "}
+                    value={show_reprojection}
+                    ontoggle={ctx.link().callback(Msg::ShowReprojection)}
+                />
+                <span class="table-note">
+                    {"Thin lines: each 3D track projected into the camera, \
+                      where it is inside the image."}
+                </span>
+            </div>
+        },
+        Reprojection::NoData => empty(),
+        Reprojection::RefractiveBoundary => html! {
+            <p class="table-note">
+                {"3D tracks are not reprojected into these plots because the calibration \
+                  has a refractive boundary (water), which this viewer does not model."}
+            </p>
+        },
+    };
     html! {
         <section class="panel">
             <div class="panel-heading">
                 <h2>{"Camera Detections"}</h2>
                 <p>{"Frame-indexed pixel detections. Drag to pan; scroll or toolbar to zoom."}</p>
             </div>
+            {reprojection_part}
             <div class="camera-plot-grid">{divs}</div>
         </section>
     }
@@ -783,7 +900,12 @@ extern "C" {
         xs: &JsValue,
         ys: &JsValue,
         title: &str,
+        reprojection: &JsValue,
+        show_reprojection: bool,
     ) -> Result<(), JsValue>;
+
+    #[wasm_bindgen(catch, js_name = setReprojectionVisible)]
+    fn set_reprojection_visible(show: bool) -> Result<(), JsValue>;
 }
 
 #[wasm_bindgen(module = "/js/viewer3d.js")]

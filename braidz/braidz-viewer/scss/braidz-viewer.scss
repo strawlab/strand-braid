@@ -240,6 +240,18 @@ button[disabled] {
     gap: 12px;
 }
 
+.plot-options {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-bottom: 12px;
+}
+
+.plot-options .table-note {
+    margin: 0;
+}
+
 .plot-card {
     min-height: 260px;
     overflow: hidden;

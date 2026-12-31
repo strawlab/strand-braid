@@ -109,7 +109,31 @@ export function clearPlot(containerId) {
     }
 }
 
-export function plotCamera2d(containerId, frames, xs, ys, title) {
+// Reprojected 3D tracks are the traces after the two detection traces.
+const DETECTION_TRACE_COUNT = 2;
+
+function reprojectionVisibility(show) {
+    // "legendonly" keeps the legend entry, so each plot can still be toggled.
+    return show ? true : "legendonly";
+}
+
+function reprojectionTrace(reprojection, ys, name, color, show) {
+    return {
+        x: reprojection.frames,
+        y: ys,
+        customdata: reprojection.objIds,
+        name: `${name} (3D reprojected)`,
+        type: "scattergl",
+        mode: "lines",
+        line: { color, width: 1 },
+        visible: reprojectionVisibility(show),
+        hovertemplate: `frame %{x}<br>${name} %{y:.2f}<br>object %{customdata}<extra>3D reprojected</extra>`,
+    };
+}
+
+// `reprojection` is null, or the 3D tracks as seen by this camera: `frames`,
+// `xs`, `ys` and `objIds` of equal length, with NaN where the line breaks.
+export function plotCamera2d(containerId, frames, xs, ys, title, reprojection, showReprojection) {
     const Plotly = getPlotly();
     const node = document.getElementById(containerId);
     if (!node) {
@@ -142,30 +166,46 @@ export function plotCamera2d(containerId, frames, xs, ys, title) {
         modeBarButtonsToRemove: ["lasso2d", "select2d"],
     };
 
-    Plotly.react(
-        node,
-        [
-            {
-                x: frames,
-                y: xs,
-                name: "x",
-                type: "scattergl",
-                mode: "markers",
-                marker: { color: "#d85050", size: 4, opacity: 0.75 },
-                hovertemplate: "frame %{x}<br>x %{y:.2f}<extra></extra>",
-            },
-            {
-                x: frames,
-                y: ys,
-                name: "y",
-                type: "scattergl",
-                mode: "markers",
-                marker: { color: "#3a9d68", size: 4, opacity: 0.75 },
-                hovertemplate: "frame %{x}<br>y %{y:.2f}<extra></extra>",
-            },
-        ],
-        layout,
-        config,
-    );
+    const traces = [
+        {
+            x: frames,
+            y: xs,
+            name: "x (detected)",
+            type: "scattergl",
+            mode: "markers",
+            marker: { color: "#d85050", size: 4, opacity: 0.75 },
+            hovertemplate: "frame %{x}<br>x %{y:.2f}<extra></extra>",
+        },
+        {
+            x: frames,
+            y: ys,
+            name: "y (detected)",
+            type: "scattergl",
+            mode: "markers",
+            marker: { color: "#3a9d68", size: 4, opacity: 0.75 },
+            hovertemplate: "frame %{x}<br>y %{y:.2f}<extra></extra>",
+        },
+    ];
+    if (reprojection) {
+        traces.push(
+            reprojectionTrace(reprojection, reprojection.xs, "x", "#c76a00", showReprojection),
+            reprojectionTrace(reprojection, reprojection.ys, "y", "#1f6fd6", showReprojection),
+        );
+    }
+
+    Plotly.react(node, traces, layout, config);
     installLinkedFrameZoom(Plotly, node, containerId);
+}
+
+// Show or hide the reprojected 3D tracks in every camera plot.
+export function setReprojectionVisible(show) {
+    const Plotly = getPlotly();
+    cameraPlotIds.forEach((id) => {
+        const node = document.getElementById(id);
+        if (!node || !node.data || node.data.length <= DETECTION_TRACE_COUNT) {
+            return;
+        }
+        const indices = node.data.map((_, index) => index).slice(DETECTION_TRACE_COUNT);
+        Plotly.restyle(node, { visible: reprojectionVisibility(show) }, indices);
+    });
 }
