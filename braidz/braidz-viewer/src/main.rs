@@ -533,7 +533,7 @@ fn detail_table_valid(fd: &ValidBraidzFile) -> Html {
                 <p>{&fd.filename}</p>
             </div>
             <div class="metric-grid">
-                {metric_card("File size", bytesize::to_string(fd.filesize, false))}
+                {metric_card("File size", bytesize::ByteSize(fd.filesize).display().si().to_string())}
                 {metric_card("Duration", duration_str)}
                 {metric_card("Frame range", frame_range_str)}
                 {metric_card("Cameras", num_cameras)}

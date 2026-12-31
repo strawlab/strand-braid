@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 description = "web based quick .braidz viewer"
 
 [dependencies]
-bytesize = "1.0"
+bytesize = "2.9.0"
 log.workspace = true
 wasm-logger.workspace = true
 
