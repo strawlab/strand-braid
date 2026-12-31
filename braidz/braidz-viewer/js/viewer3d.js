@@ -33,7 +33,7 @@ function extentSize(lim) {
 }
 
 function makePerspectiveCamera(THREE, width, height, center, maxExtent) {
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.001, maxExtent * 200);
+    const camera = new THREE.PerspectiveCamera(45, width / height, maxExtent * 0.001, maxExtent * 200);
     camera.position.set(center.x + maxExtent * 1.4, center.y - maxExtent * 1.8, center.z + maxExtent * 1.1);
     camera.up.set(0, 0, 1);
     camera.lookAt(center);
@@ -80,46 +80,60 @@ function pixelToWorld(THREE, cam, px, py, z) {
     );
 }
 
-function makeLabelSprite(THREE, text, color) {
-    const pad = 8;
-    const font = "28px sans-serif";
+// Camera name as plain text, in the camera's colour shifted toward the page's
+// text colour for contrast. A thin halo in the background colour keeps it
+// readable where it crosses lines, without hiding the scene behind a box.
+function makeLabelSprite(THREE, text, color, style) {
+    const fontPx = 12;
+    const pad = 3;
+    const ratio = window.devicePixelRatio || 1;
+    const font = `600 ${fontPx * ratio}px sans-serif`;
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     ctx.font = font;
-    const textWidth = Math.ceil(ctx.measureText(text).width);
-    canvas.width = textWidth + pad * 2;
-    canvas.height = 28 + pad * 2;
+    canvas.width = Math.ceil(ctx.measureText(text).width + 2 * pad * ratio);
+    canvas.height = Math.ceil((fontPx + 2 * pad) * ratio);
+    // Resizing the canvas resets the context state.
     ctx.font = font;
-    ctx.fillStyle = "rgba(20, 24, 33, 0.72)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = `#${color.getHexString()}`;
-    ctx.textBaseline = "top";
-    ctx.fillText(text, pad, pad);
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2 * ratio;
+    ctx.strokeStyle = style.halo;
+    ctx.strokeText(text, pad * ratio, canvas.height / 2);
+    ctx.fillStyle = `#${color.clone().lerp(new THREE.Color(style.text), 0.5).getHexString()}`;
+    ctx.fillText(text, pad * ratio, canvas.height / 2);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.minFilter = THREE.LinearFilter;
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(material);
+    // Anchor below the text so the label sits just above the camera centre
+    // rather than on top of it.
+    sprite.center.set(0.5, -0.3);
     sprite.userData.aspect = canvas.width / canvas.height;
-    // On-screen height in CSS pixels; the per-frame rescale (updateLabelScales)
-    // keeps the label this size regardless of camera distance/zoom.
-    sprite.userData.pixelHeight = canvas.height;
+    // On-screen height in CSS pixels; the rescale before each render
+    // (updateLabelScales) keeps the label this size regardless of zoom.
+    sprite.userData.pixelHeight = canvas.height / ratio;
     return sprite;
 }
 
 // Rescale billboard labels so each occupies a fixed number of screen pixels,
 // rather than scaling with distance like a world-space object.
-function updateLabelScales(camera, labels, viewportHeightPx) {
+function updateLabelScales(THREE, camera, labels, viewportHeightPx) {
     if (!labels || labels.length === 0 || viewportHeightPx <= 0) {
         return;
     }
+    const viewDirection = camera.getWorldDirection(new THREE.Vector3());
+    const toLabel = new THREE.Vector3();
     labels.forEach((label) => {
         let worldPerPixel;
         if (camera.isOrthographicCamera) {
             worldPerPixel = ((camera.top - camera.bottom) / camera.zoom) / viewportHeightPx;
         } else {
-            const distance = camera.position.distanceTo(label.position);
-            worldPerPixel = (2 * distance * Math.tan((camera.fov * Math.PI / 180) / 2)) / viewportHeightPx;
+            // Perspective size depends on the depth along the view direction,
+            // not on the distance to the camera.
+            const depth = toLabel.copy(label.position).sub(camera.position).dot(viewDirection);
+            worldPerPixel = (2 * depth * Math.tan((camera.fov * Math.PI / 180) / 2)) / viewportHeightPx;
         }
         const worldHeight = label.userData.pixelHeight * worldPerPixel;
         label.scale.set(worldHeight * label.userData.aspect, worldHeight, 1);
@@ -128,7 +142,7 @@ function updateLabelScales(camera, labels, viewportHeightPx) {
 
 // Draw camera frustums in the style of rerun's 3D view: a rectangle at the
 // image plane connected back to the camera center, plus an "up" triangle.
-function drawCameras(THREE, scene, cameras, maxExtent, labels) {
+function drawCameras(THREE, scene, cameras, maxExtent, labels, labelStyle) {
     if (!cameras || cameras.length === 0) {
         return;
     }
@@ -163,7 +177,7 @@ function drawCameras(THREE, scene, cameras, maxExtent, labels) {
         scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([t0, t1, t2]), material));
 
         if (cam.name) {
-            const label = makeLabelSprite(THREE, cam.name, color);
+            const label = makeLabelSprite(THREE, cam.name, color, labelStyle);
             label.position.copy(apex);
             scene.add(label);
             labels.push(label);
@@ -202,7 +216,6 @@ export function renderTrajectories3d(containerId, trajectories, cameras, bounds)
     const cameraRef = {
         camera: makePerspectiveCamera(THREE, initialWidth, initialHeight, center, maxExtent),
     };
-    const controls = createOrbitControls(THREE, cameraRef, renderer.domElement, center, maxExtent);
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.92));
 
@@ -217,7 +230,12 @@ export function renderTrajectories3d(containerId, trajectories, cameras, bounds)
     scene.add(axes);
 
     const labels = [];
-    drawCameras(THREE, scene, cameras, maxExtent, labels);
+    const pageStyle = getComputedStyle(container);
+    const labelStyle = {
+        halo: pageStyle.getPropertyValue("--panel-muted").trim() || "#ffffff",
+        text: pageStyle.getPropertyValue("--text").trim() || "#000000",
+    };
+    drawCameras(THREE, scene, cameras, maxExtent, labels, labelStyle);
 
     trajectories.forEach((traj, index) => {
         const count = Math.min(traj.x.length, traj.y.length, traj.z.length);
@@ -238,40 +256,44 @@ export function renderTrajectories3d(containerId, trajectories, cameras, bounds)
         scene.add(new THREE.Line(geometry, material));
     });
 
-    function onResize() {
-        if (!viewer) {
+    // The scene only changes when the view does, so draw on demand instead of
+    // on every animation frame.
+    let renderQueued = false;
+    function requestRender() {
+        if (renderQueued) {
             return;
         }
+        renderQueued = true;
+        viewer.animationId = requestAnimationFrame(() => {
+            renderQueued = false;
+            updateLabelScales(THREE, cameraRef.camera, labels, renderer.domElement.clientHeight || initialHeight);
+            renderer.render(scene, cameraRef.camera);
+        });
+    }
+
+    function onResize() {
         const width = Math.max(container.clientWidth, 320);
         const height = Math.max(container.clientHeight, 320);
         resizeCamera(cameraRef.camera, width, height, maxExtent);
         renderer.setSize(width, height);
-    }
-
-    function animate() {
-        controls.update();
-        updateLabelScales(cameraRef.camera, labels, renderer.domElement.clientHeight || initialHeight);
-        renderer.render(scene, cameraRef.camera);
-        viewer.animationId = requestAnimationFrame(animate);
+        requestRender();
     }
 
     viewer = {
         animationId: 0,
-        bounds,
         cameraRef,
         center,
         container,
-        controls,
         maxExtent,
         preset: "free",
-        projection: "perspective",
-        renderer,
         resizeHandler: onResize,
-        scene,
+        renderer,
     };
+    // Positions the camera and requests the first render.
+    viewer.controls = createViewControls(THREE, cameraRef, renderer.domElement, center, maxExtent, requestRender);
     window.addEventListener("resize", onResize, { passive: true });
+    renderer.domElement.addEventListener("dblclick", () => setTrajectoryView(viewer.preset));
     setTrajectoryViewStatus("Free view, perspective");
-    animate();
 }
 
 export function setTrajectoryView(preset) {
@@ -283,7 +305,6 @@ export function setTrajectoryView(preset) {
     const width = Math.max(viewer.container.clientWidth, 320);
     const height = Math.max(viewer.container.clientHeight, 320);
     let label;
-    let projection;
 
     if (preset === "top-xy") {
         viewer.cameraRef.camera = makeOrthographicCamera(
@@ -295,7 +316,6 @@ export function setTrajectoryView(preset) {
             "top-xy",
         );
         label = "Top-view (XY), orthographic";
-        projection = "orthographic";
     } else if (preset === "side-xz") {
         viewer.cameraRef.camera = makeOrthographicCamera(
             THREE,
@@ -306,7 +326,6 @@ export function setTrajectoryView(preset) {
             "side-xz",
         );
         label = "Side-view (XZ), orthographic";
-        projection = "orthographic";
     } else if (preset === "free") {
         viewer.cameraRef.camera = makePerspectiveCamera(
             THREE,
@@ -316,15 +335,12 @@ export function setTrajectoryView(preset) {
             viewer.maxExtent,
         );
         label = "Free view, perspective";
-        projection = "perspective";
     } else {
         throw new Error(`Unknown 3D view preset: ${preset}`);
     }
 
     viewer.preset = preset;
-    viewer.projection = projection;
-    viewer.controls.resetTarget(viewer.center);
-    viewer.controls.syncFromCamera();
+    viewer.controls.reset();
     setTrajectoryViewStatus(label, preset);
 }
 
@@ -353,191 +369,224 @@ function setTrajectoryViewStatus(text, preset = "free") {
     });
 }
 
-function createOrbitControls(THREE, cameraRef, domElement, initialTarget, sceneScale) {
-    const target = initialTarget.clone();
-    const spherical = new THREE.Spherical();
-    const offset = new THREE.Vector3();
-    const panOffset = new THREE.Vector3();
-    const rotateDelta = new THREE.Vector2();
-    const damping = 0.82;
-    let state = "none";
-    let lastX = 0;
-    let lastY = 0;
+// Direct-manipulation view controls: what is under the pointer stays under the
+// pointer while panning and zooming, and nothing keeps moving after release.
+//
+//   drag                      rotate (pan in the orthographic top and side views)
+//   right-, middle-, or
+//   Shift/Ctrl/Cmd+drag       pan
+//   wheel, pinch              zoom about the pointer
+//   one finger / two fingers  rotate / pan and pinch-zoom
+function createViewControls(THREE, cameraRef, domElement, center, sceneScale, onChange) {
+    const target = new THREE.Vector3();
+    // Perspective view: the camera sits on a sphere around `target`, with the
+    // world Z axis up.
+    let azimuth = 0;
+    let elevation = 0;
+    let distance = 1;
+    // Orthographic views: a fixed viewing direction, zoomed with `camera.zoom`.
+    const orthoOffset = new THREE.Vector3();
+    const maxElevation = Math.PI / 2 - 0.01;
 
-    // THREE.Spherical assumes a Y-up world, but our cameras are Z-up (see
-    // makePerspectiveCamera). Rotate offsets into a Y-up frame before converting
-    // to/from spherical so horizontal drags orbit around the scene's up axis.
-    const yUp = new THREE.Vector3(0, 1, 0);
-    function upToYQuaternion() {
-        return new THREE.Quaternion().setFromUnitVectors(cameraRef.camera.up, yUp);
+    function viewHeight() {
+        return Math.max(domElement.clientHeight, 1);
     }
 
-    function updateSphericalFromCamera() {
-        offset.copy(cameraRef.camera.position).sub(target);
-        offset.applyQuaternion(upToYQuaternion());
-        spherical.setFromVector3(offset);
-        spherical.makeSafe();
+    function reset() {
+        const camera = cameraRef.camera;
+        target.copy(center);
+        const offset = camera.position.clone().sub(target);
+        if (camera.isOrthographicCamera) {
+            orthoOffset.copy(offset);
+        } else {
+            distance = offset.length();
+            azimuth = Math.atan2(offset.y, offset.x);
+            elevation = Math.asin(offset.z / distance);
+        }
+        apply();
+    }
+
+    function apply() {
+        const camera = cameraRef.camera;
+        if (camera.isOrthographicCamera) {
+            camera.position.copy(target).add(orthoOffset);
+        } else {
+            const horizontal = distance * Math.cos(elevation);
+            camera.position.set(
+                target.x + horizontal * Math.cos(azimuth),
+                target.y + horizontal * Math.sin(azimuth),
+                target.z + distance * Math.sin(elevation),
+            );
+        }
+        camera.lookAt(target);
+        onChange();
+    }
+
+    // World-space size of one CSS pixel in the plane through `target` that
+    // faces the camera.
+    function worldPerPixel() {
+        const camera = cameraRef.camera;
+        if (camera.isOrthographicCamera) {
+            return (camera.top - camera.bottom) / camera.zoom / viewHeight();
+        }
+        return (2 * distance * Math.tan((camera.fov * Math.PI / 180) / 2)) / viewHeight();
+    }
+
+    // Move `target` by a screen-space offset in CSS pixels (x right, y down).
+    function shiftTarget(pixelX, pixelY) {
+        const camera = cameraRef.camera;
+        const scale = worldPerPixel();
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+        target.addScaledVector(right, pixelX * scale).addScaledVector(up, -pixelY * scale);
     }
 
     function pan(pixelDx, pixelDy) {
-        const distance = Math.max(spherical.radius, sceneScale * 0.05);
-        const scale = cameraRef.camera.isOrthographicCamera
-            ? (cameraRef.camera.top - cameraRef.camera.bottom) / Math.max(domElement.clientHeight, 1)
-            : (2 * distance * Math.tan((cameraRef.camera.fov * Math.PI / 180) / 2))
-                / Math.max(domElement.clientHeight, 1);
-        const xAxis = new THREE.Vector3().setFromMatrixColumn(cameraRef.camera.matrix, 0);
-        const yAxis = new THREE.Vector3().setFromMatrixColumn(cameraRef.camera.matrix, 1);
-        panOffset.addScaledVector(xAxis, -pixelDx * scale);
-        panOffset.addScaledVector(yAxis, pixelDy * scale);
+        shiftTarget(-pixelDx, -pixelDy);
+        apply();
     }
 
     function orbit(pixelDx, pixelDy) {
-        if (cameraRef.camera.isOrthographicCamera) {
-            return;
-        }
-        rotateDelta.x -= (2 * Math.PI * pixelDx) / Math.max(domElement.clientWidth, 1);
-        rotateDelta.y -= (Math.PI * pixelDy) / Math.max(domElement.clientHeight, 1);
+        const anglePerPixel = (2 * Math.PI) / viewHeight();
+        azimuth -= pixelDx * anglePerPixel;
+        elevation = Math.max(-maxElevation, Math.min(maxElevation, elevation + pixelDy * anglePerPixel));
+        apply();
     }
 
-    function applyZoom(deltaY) {
-        const zoom = Math.exp(deltaY * 0.001);
-        if (cameraRef.camera.isOrthographicCamera) {
-            cameraRef.camera.zoom = Math.max(0.05, Math.min(50, cameraRef.camera.zoom / zoom));
-            cameraRef.camera.updateProjectionMatrix();
+    // Scale the view by `factor` (< 1 zooms in), keeping the point under the
+    // given client position fixed on screen.
+    function zoomAt(factor, clientX, clientY) {
+        const camera = cameraRef.camera;
+        const rect = domElement.getBoundingClientRect();
+        const fromCenterX = clientX - (rect.left + rect.width / 2);
+        const fromCenterY = clientY - (rect.top + rect.height / 2);
+        let applied;
+        if (camera.isOrthographicCamera) {
+            const zoom = Math.max(0.05, Math.min(200, camera.zoom / factor));
+            applied = camera.zoom / zoom;
         } else {
-            spherical.radius = Math.max(sceneScale * 0.01, spherical.radius * zoom);
+            const newDistance = Math.max(sceneScale * 0.01, Math.min(sceneScale * 50, distance * factor));
+            applied = newDistance / distance;
         }
+        // Uses the scale before zooming: the point under the pointer is this
+        // far from `target`, and must stay under the pointer afterwards.
+        shiftTarget(fromCenterX * (1 - applied), fromCenterY * (1 - applied));
+        if (camera.isOrthographicCamera) {
+            camera.zoom /= applied;
+            camera.updateProjectionMatrix();
+        } else {
+            distance *= applied;
+        }
+        apply();
+    }
+
+    const pointers = new Map();
+    let mode = "none";
+
+    function singlePointerMode(event) {
+        const wantsPan = (event.pointerType === "mouse" && event.button !== 0)
+            || event.shiftKey || event.ctrlKey || event.metaKey;
+        return wantsPan || cameraRef.camera.isOrthographicCamera ? "pan" : "orbit";
+    }
+
+    function twoPointerGeometry() {
+        const [a, b] = [...pointers.values()];
+        return {
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+            spread: Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1),
+        };
     }
 
     function onPointerDown(event) {
-        const wantsOrbit = event.button === 1 || (event.button === 0 && event.altKey && !event.shiftKey);
-        const wantsPan = (event.button === 1 && event.shiftKey)
-            || (event.button === 0 && event.altKey && event.shiftKey);
-
-        if (!wantsOrbit && !wantsPan) {
+        if (pointers.size >= 2) {
             return;
         }
-
         domElement.setPointerCapture(event.pointerId);
-        state = wantsPan ? "pan" : "rotate";
-        lastX = event.clientX;
-        lastY = event.clientY;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        mode = pointers.size === 2 ? "two-finger" : singlePointerMode(event);
+        domElement.style.cursor = "grabbing";
         event.preventDefault();
     }
 
     function onPointerMove(event) {
-        if (state === "none") {
+        const pointer = pointers.get(event.pointerId);
+        if (!pointer) {
             return;
         }
-        const dx = event.clientX - lastX;
-        const dy = event.clientY - lastY;
-        lastX = event.clientX;
-        lastY = event.clientY;
+        const before = pointers.size === 2 ? twoPointerGeometry() : null;
+        const dx = event.clientX - pointer.x;
+        const dy = event.clientY - pointer.y;
+        pointer.x = event.clientX;
+        pointer.y = event.clientY;
 
-        if (state === "pan") {
+        if (mode === "two-finger") {
+            const after = twoPointerGeometry();
+            pan(after.x - before.x, after.y - before.y);
+            zoomAt(before.spread / after.spread, after.x, after.y);
+        } else if (mode === "pan") {
             pan(dx, dy);
-        } else {
+        } else if (mode === "orbit") {
             orbit(dx, dy);
         }
         event.preventDefault();
     }
 
     function onPointerUp(event) {
+        if (!pointers.delete(event.pointerId)) {
+            return;
+        }
         if (domElement.hasPointerCapture(event.pointerId)) {
             domElement.releasePointerCapture(event.pointerId);
         }
-        state = "none";
+        if (pointers.size === 1) {
+            // One finger of a two-finger gesture remains: carry on with it.
+            mode = cameraRef.camera.isOrthographicCamera ? "pan" : "orbit";
+        } else {
+            mode = "none";
+            domElement.style.cursor = "grab";
+        }
     }
-
-    // Trackpad gestures and mouse wheels both arrive as `wheel` events. Once we
-    // have positive evidence of a trackpad we route plain two-finger drags to
-    // orbit/pan (Blender style) instead of zoom. Pinch-zoom always zooms.
-    let trackpadDetected = false;
 
     function onWheel(event) {
         event.preventDefault();
-
-        // Browsers report a trackpad pinch-zoom as a wheel event with ctrlKey
-        // set (even when Ctrl is not pressed). Treat it — and a real Ctrl+wheel
-        // — as zoom.
-        if (event.ctrlKey) {
-            trackpadDetected = true;
-            applyZoom(event.deltaY);
-            return;
+        let delta = event.deltaY;
+        if (event.deltaMode === 1) {
+            delta *= 16; // lines
+        } else if (event.deltaMode === 2) {
+            delta *= viewHeight(); // pages
         }
-
-        // Line/page-mode wheel events only come from real mouse wheels.
-        if (event.deltaMode !== 0) {
-            applyZoom(event.deltaY);
-            return;
-        }
-
-        // A horizontal component or fractional deltas only occur on trackpads.
-        if (event.deltaX !== 0 || !Number.isInteger(event.deltaY)) {
-            trackpadDetected = true;
-        }
-
-        if (!trackpadDetected) {
-            // Looks like a classic mouse wheel: keep zoom-on-scroll.
-            applyZoom(event.deltaY);
-            return;
-        }
-
-        // Trackpad two-finger drag (Blender style): orbit, or pan with Shift.
-        // Negate so the view tracks the direction of finger motion.
-        const dx = -event.deltaX;
-        const dy = -event.deltaY;
-        if (event.shiftKey || cameraRef.camera.isOrthographicCamera) {
-            pan(dx, dy);
-        } else {
-            orbit(dx, dy);
-        }
+        // A trackpad pinch arrives as a wheel event with ctrlKey set and much
+        // smaller deltas than scrolling.
+        const gain = event.ctrlKey ? 0.01 : 0.0015;
+        zoomAt(Math.exp(delta * gain), event.clientX, event.clientY);
     }
 
+    // Safari reports a trackpad pinch as gesture events instead of ctrl+wheel.
+    let gestureScale = 1;
+    function onGestureStart(event) {
+        event.preventDefault();
+        gestureScale = event.scale;
+    }
+    function onGestureChange(event) {
+        event.preventDefault();
+        zoomAt(gestureScale / event.scale, event.clientX, event.clientY);
+        gestureScale = event.scale;
+    }
+
+    domElement.style.cursor = "grab";
+    // Keep touch gestures for the view instead of scrolling the page.
+    domElement.style.touchAction = "none";
     domElement.addEventListener("contextmenu", (event) => event.preventDefault());
     domElement.addEventListener("pointerdown", onPointerDown);
     domElement.addEventListener("pointermove", onPointerMove);
     domElement.addEventListener("pointerup", onPointerUp);
     domElement.addEventListener("pointercancel", onPointerUp);
     domElement.addEventListener("wheel", onWheel, { passive: false });
+    domElement.addEventListener("gesturestart", onGestureStart);
+    domElement.addEventListener("gesturechange", onGestureChange);
 
-    updateSphericalFromCamera();
+    reset();
 
-    return {
-        resetTarget(newTarget) {
-            target.copy(newTarget);
-            panOffset.set(0, 0, 0);
-            rotateDelta.set(0, 0);
-        },
-        syncFromCamera: updateSphericalFromCamera,
-        update() {
-            if (!cameraRef.camera.isOrthographicCamera) {
-                spherical.theta += rotateDelta.x;
-                spherical.phi += rotateDelta.y;
-                spherical.makeSafe();
-            }
-            if (cameraRef.camera.isOrthographicCamera) {
-                cameraRef.camera.position.add(panOffset);
-                target.add(panOffset);
-            } else {
-                target.add(panOffset);
-                offset.setFromSpherical(spherical);
-                offset.applyQuaternion(upToYQuaternion().invert());
-                cameraRef.camera.position.copy(target).add(offset);
-            }
-            cameraRef.camera.lookAt(target);
-
-            rotateDelta.multiplyScalar(damping);
-            panOffset.multiplyScalar(damping);
-            if (Math.abs(rotateDelta.x) < 0.00001) {
-                rotateDelta.x = 0;
-            }
-            if (Math.abs(rotateDelta.y) < 0.00001) {
-                rotateDelta.y = 0;
-            }
-            if (panOffset.lengthSq() < 0.0000001) {
-                panOffset.set(0, 0, 0);
-            }
-        },
-    };
+    return { reset };
 }

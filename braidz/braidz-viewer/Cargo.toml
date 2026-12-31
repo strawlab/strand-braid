@@ -13,10 +13,14 @@ wasm-logger.workspace = true
 
 gloo-file.workspace = true
 yew.workspace = true
+nalgebra.workspace = true
+opencv-ros-camera.workspace = true
 
 wasm-bindgen.workspace = true
 js-sys.workspace = true
 zip-or-dir.workspace = true
+braid-mvg.workspace = true
+braid-types.workspace = true
 braidz-types.workspace = true
 braidz-parser.workspace = true
 wasm-bindgen-futures.workspace = true
