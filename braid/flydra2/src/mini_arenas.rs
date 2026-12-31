@@ -258,11 +258,15 @@ fn annotate_mini_arena_image(
         fmt_wtr.inner
     };
 
-    let mut usvg_opt = usvg::Options::default();
-    usvg_opt.fontdb_mut().load_system_fonts();
-
     // Now parse the SVG file.
-    let rtree = usvg::Tree::from_data(&svg_buf, &usvg_opt)?;
+    let rtree = usvg::Tree::from_data(
+        &svg_buf,
+        &usvg::Options::default(),
+        &usvg::Resolvers {
+            font: &usvg::FontdbResolver::system(),
+            ..Default::default()
+        },
+    )?;
     // Now render the SVG file to a pixmap.
     let pixmap_size = rtree.size().to_int_size();
     let mut pixmap =

@@ -7,7 +7,7 @@
 //! `MultiCamSelfCal/CoreFunctions/findinl.m`.
 
 use nalgebra::{DMatrix, Matrix3, SVD};
-use rand::Rng;
+use rand::RngExt;
 use rand::SeedableRng;
 
 use crate::utils;

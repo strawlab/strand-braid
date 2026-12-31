@@ -11,7 +11,7 @@ machine-vision-formats.workspace = true
 wide.workspace = true
 
 [dev-dependencies]
-criterion = "0.5"
+criterion.workspace = true
 
 [features]
 # Tests require std but crate itself should be no_std.

@@ -49,12 +49,7 @@ futures.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tokio-stream.workspace = true
-eframe = { version = "0.35", default-features = false, features = [
-    "default_fonts",
-    "wgpu",
-    "wayland",       # for linux
-    "x11",           # for linux
-], optional = true }
+eframe = { workspace = true, optional = true }
 json-lines.workspace = true
 
 strand-cam-storetype.workspace = true

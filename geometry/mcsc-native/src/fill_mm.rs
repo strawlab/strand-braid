@@ -70,7 +70,7 @@
 
 use eyre::Result;
 use nalgebra::{DMatrix, DVector, Matrix3, SVD};
-use rand::Rng;
+use rand::RngExt;
 use rand::SeedableRng;
 
 use crate::utils;

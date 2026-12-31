@@ -6,7 +6,7 @@ license = "MIT OR Apache-2.0"
 description = "write .braidz data files for the Braid tracking system"
 
 [dependencies]
-walkdir = "2.5"
+walkdir = "3.1.1"
 zip.workspace = true
 thiserror.workspace = true
 

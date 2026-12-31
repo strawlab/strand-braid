@@ -9,11 +9,17 @@ description = "asynchronous wrapper for the ci2 camera interface"
 [dependencies]
 futures.workspace = true
 tracing.workspace = true
-parking_lot = "0.12.5"
+parking_lot = "0.13.0"
 thread-control = "0.1.2"
 
 ci2 = { path = "../ci2" }
 machine-vision-formats.workspace = true
+
+[dev-dependencies]
+# The sim camera holds the camera lock for a whole frame period, as a real
+# camera does, and needs no hardware.
+ci2-sim.workspace = true
+eyre.workspace = true
 
 [lints]
 workspace = true

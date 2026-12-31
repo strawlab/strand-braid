@@ -9,7 +9,7 @@ description = "download files from URLs and verify their SHA-256 hash"
 [dependencies]
 ureq = "3.6.0"
 thiserror.workspace = true
-sha2 = "0.10.9"
+sha2 = "0.11.3"
 hex = "0.4.3"
 
 pending-file.workspace = true

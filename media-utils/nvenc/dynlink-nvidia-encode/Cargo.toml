@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 description = "dynamic linking for the NVIDIA Video Codec SDK (NVENC)"
 
 [dependencies]
-libloading = "0.7.3"
+libloading.workspace = true
 dynlink-cuda = { path = "../dynlink-cuda" }
 thiserror.workspace = true
 

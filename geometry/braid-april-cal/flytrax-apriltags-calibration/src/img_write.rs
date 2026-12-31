@@ -120,7 +120,7 @@ pub(crate) fn draw_cam_render_data<P: AsRef<std::path::Path>>(
     let usvg_opt = usvg::Options::default();
 
     // Now parse the SVG file.
-    let rtree = usvg::Tree::from_data(&svg_buf, &usvg_opt)?;
+    let rtree = usvg::Tree::from_data(&svg_buf, &usvg_opt, &usvg::Resolvers::default())?;
     // Now render the SVG file to a pixmap.
     let pixmap_size = rtree.size().to_int_size();
     let mut pixmap =

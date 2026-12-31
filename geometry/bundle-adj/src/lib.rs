@@ -954,7 +954,7 @@ mod test {
         nrows: usize,
         ncols: usize,
     ) -> na::OMatrix<Real, Dyn, Dyn> {
-        use rand::{SeedableRng, distributions::Distribution};
+        use rand::{SeedableRng, distr::Distribution};
 
         let normal = rand_distr::Normal::new(0.0, 1.0).expect("creating normal");
         let mut rng = rand::rngs::StdRng::seed_from_u64(123456);

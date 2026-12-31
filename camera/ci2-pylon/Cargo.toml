@@ -23,7 +23,7 @@ exe-dirs.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rlimit = "0.6"
+rlimit = "0.12.0"
 
 [lints]
 workspace = true

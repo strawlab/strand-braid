@@ -158,11 +158,12 @@ unsafe_code = "forbid"
 [workspace.dependencies]
 adskalman = "0.18"
 anyhow = "1.0.99"
+# Match the comparison traits implemented by nalgebra.
 approx = "0.5"
 async-change-tracker = "0.3.4"
 axum = "0.8.6"
 axum-token-auth = "0.3.2"
-base64 = "0.22.1"
+base64 = "0.23.1"
 bytemuck = "1.25.2"
 byteorder = "1.5"
 bytes = "1.11.1"
@@ -174,11 +175,15 @@ clap = { version = "4.5", features = ["derive", "env", "string"] }
 console_error_panic_hook = "0.1"
 cookie = "0.18.0"
 cookie_store = { version = "0.22.1", default-features = false, features = ["serde"] }
+criterion = "0.8.2"
 csv = "1.1"
 convert-image = "0.1.5"
 delaunator = "1.0"
 dlt = "0.15"
 dyn-clone = "1.0.11"
+eframe = { version = "0.38.1", default-features = false, features = [
+    "default_fonts", "wgpu", "wayland", "x11",
+] }
 eyre = "0.6.14"
 fs_extra = "1.1"
 futures = "0.3.31"
@@ -186,7 +191,7 @@ glob = "0.3.3"
 gloo-file = "0.4.0"
 gloo-events = "0.3.0"
 gloo-utils = "0.3.0"
-h264-reader = "0.8.0"
+h264-reader = "0.10.0"
 hdrhistogram = { version = "7.5.2", default-features = false, features = [
     "serialization",
 ] }
@@ -203,7 +208,7 @@ hyper-util = { version = "0.1.4", features = [
     "server-auto",
     "tokio",
 ] }
-if-addrs = "0.11.0"
+if-addrs = "0.16.0"
 image = { version = "0.25.6", default-features = false, features = [
     "bmp",
     "jpeg",
@@ -211,21 +216,22 @@ image = { version = "0.25.6", default-features = false, features = [
     "tiff",
 ] }
 include_dir = "0.7.3"
-indicatif = "0.17.1"
-itertools = "0.14"
+indicatif = "0.18.6"
+itertools = "0.16.0"
 jiff = { version = "1.0.1", features = ["serde", "js"] }
 js-sys = "0.3.77"
 json-lines = { version = "0.1.0", features = ["codec"] }
 less-avc = "0.1.6"
 levenberg-marquardt-sparse = { version = "0.2", features = ["tracing"] }
 libflate = "2.1.0"
+libloading = "0.9.1"
 log = "0.4.28"
 lstsq = "0.8"
 machine-vision-formats = { version = "0.1.8", default-features = false }
 memchr = "2.7.4"
 mime = "0.3.17"
 mp4 = { git = "https://github.com/strawlab/mp4-rust", rev = "356c587c96046fb6950feda1af336104bf2e7962" }
-mp4-atom = "0.17.1"
+mp4-atom = "0.18.0"
 nalgebra = { version = "0.35", features = ["serde-serialize"] }
 nalgebra-mvn = "0.17"
 ncollide2d = { package = "ncollide2d-updated", version = "0.38" }
@@ -236,24 +242,24 @@ num-traits = "0.2.19"
 obj = "0.10.2"
 opencv-ros-camera = { version = "0.18.0", features = ["ros-yaml"] }
 openh264 = "0.9.8"
-ordered-float = { version = "4.6", features = ["serde"] }
-parry2d-f64 = "0.30"
-parry3d-f64 = "0.30"
+ordered-float = { version = "5.5.1", features = ["serde"] }
+parry2d-f64 = "0.31.1"
+parry3d-f64 = "0.31.1"
 pin-project = "1.0.11"
 preferences-serde1 = "2.0.0"
 pretty-print-nalgebra = "0.1.0"
 pylon-shimload = "0.2"
-qrcode = { version = "0.14.1", default-features = false }
-rand = "0.9"
-rand_chacha = "0.9"
+qrcode = { version = "0.15.0", default-features = false }
+rand = "0.10.5"
+rand_chacha = "0.10.1"
 regex = "1.11"
-re_chunk = { version = "0.45.0", default-features = false }
-re_sdk = { version = "0.45.0", default-features = false }
-re_sdk_types = { version = "0.45.0", default-features = false }
-re_build_info = { version = "0.45.0", default-features = false }
-re_build_tools = { version = "0.45.0", default-features = false }
-rerun = { version = "0.45.0", default-features = false }
-resvg = "0.47"
+re_chunk = { version = "0.47.0", default-features = false }
+re_sdk = { version = "0.47.0", default-features = false }
+re_sdk_types = { version = "0.47.0", default-features = false }
+re_build_info = { version = "0.47.0", default-features = false }
+re_build_tools = { version = "0.47.0", default-features = false }
+rerun = { version = "0.47.0", default-features = false }
+resvg = "0.51.0"
 rusttype = "0.9.2"
 serde = { version = "1.0.228", default-features = false, features = ["derive"] }
 serde-saphyr = { version = "3.1.0", default-features = false, features = [
@@ -262,7 +268,7 @@ serde-saphyr = { version = "3.1.0", default-features = false, features = [
 ] }
 serde-xml-rs = "0.8"
 serde_json = "1.0.142"
-shellexpand = "2.0"
+shellexpand = "3.1.2"
 simba = { version = "0.10", default-features = false }
 stl_io = "0.11"
 stream-cancel = "0.8"
@@ -272,14 +278,14 @@ target = "2.0.0"
 tempfile = "3.20.0"
 test-log = { version = "0.2.16", default-features = false }
 thiserror = "2.0.21"
-tiff = "0.9.0"
+tiff = "0.11.3"
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-serial = { version = "5.4.3" }
 tokio-stream = { version = "0.1.17", features = ["time"] }
 tokio-util = { version = "0.7.16", features = ["codec", "net"] }
 toml = "1.2.3"
 tower = "0.5.2"
-tower-http = { version = "0.6.6", features = ["fs", "trace"] }
+tower-http = { version = "0.7.1", features = ["fs", "trace"] }
 tower-serve-static = "0.1"
 tracing = "0.1.41"
 tracing-futures = { version = "0.2.5", features = ["futures-03"] }
@@ -287,14 +293,14 @@ tracing-panic = "0.1.1"
 tracing-subscriber = { version = "0.3.20", features = ["env-filter", "time"] }
 tracing-test = { version = "0.2.5", features = ["no-env-filter"] }
 ttf-firacode = "0.1"
-usvg = { version = "0.47", default-features = false }
+usvg = { version = "0.51.0", default-features = false }
 uuid = { version = "1.18", default-features = false, features = ["serde"] }
 url = "2.5.7"
 wasm-bindgen = "0.2.100"
 web-sys = "0.3.77"
 wasm-bindgen-futures = "0.4.50"
 wasm-logger = "0.2.0"
-wide = { version = "1.7.1", default-features = false }
+wide = { version = "1.8.0", default-features = false }
 xml = "1.0"
 y4m = { git = "https://github.com/astraw/y4m", rev = "6992473b73838c84cb659387b21d2ab2ebe94766" }
 yew = { version = "0.23.0", features = ["csr"] }

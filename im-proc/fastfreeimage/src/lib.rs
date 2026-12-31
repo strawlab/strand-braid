@@ -1402,8 +1402,8 @@ pub mod ripp {
                 .zip(out_row_chunks.iter_mut())
             {
                 // Unaligned loads to SIMD
-                let a_vec = wide::u8x32::new(*a_chunk);
-                let b_vec = wide::u8x32::new(*b_chunk);
+                let a_vec = wide::u8x32::from_array(*a_chunk);
+                let b_vec = wide::u8x32::from_array(*b_chunk);
                 c_chunk.copy_from_slice(b_vec.saturating_sub(a_vec).as_array());
             }
 
@@ -1528,8 +1528,8 @@ pub mod ripp {
                     .zip(out_row_chunks.iter_mut())
                 {
                     // Unaligned loads to SIMD
-                    let a_vec = wide::u8x32::new(*a_chunk);
-                    let b_vec = wide::u8x32::new(*b_chunk);
+                    let a_vec = wide::u8x32::from_array(*a_chunk);
+                    let b_vec = wide::u8x32::from_array(*b_chunk);
                     c_chunk.copy_from_slice(absdiff_u8x32(a_vec, b_vec).as_array());
                 }
             }
@@ -1649,8 +1649,8 @@ pub mod ripp {
                     mask_row_chunks.iter().zip(&mut dest_row_chunks.iter_mut())
                 {
                     // Unaligned loads to SIMD
-                    let mask_vec = wide::u8x32::new(*mask_chunk);
-                    let dest_vec = wide::u8x32::new(*dest_chunk);
+                    let mask_vec = wide::u8x32::from_array(*mask_chunk);
+                    let dest_vec = wide::u8x32::from_array(*dest_chunk);
 
                     let result_vec = mask_vec.select(value_vec, dest_vec);
                     dest_chunk.copy_from_slice(result_vec.as_array());

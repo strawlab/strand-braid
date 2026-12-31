@@ -133,7 +133,7 @@ fn read_slice_poc_lsb(ctx: &H264ParsingContext, nals: &[Vec<u8>]) -> Result<(boo
         }
         let is_idr = unit_type == UnitType::SliceLayerWithoutPartitioningIdr;
         let mut r = nal.rbsp_bits();
-        let (slice_header, _sps, _pps) = SliceHeader::from_bits(ctx, &mut r, header)
+        let (slice_header, _sps, _pps) = SliceHeader::from_bits(ctx, &mut r, header, None)
             .map_err(|e| Error::H264Poc(format!("bad slice header: {e:?}")))?;
         let poc_lsb = match slice_header.pic_order_cnt_lsb {
             Some(PicOrderCountLsb::Frame(lsb)) => lsb as i64,

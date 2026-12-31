@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 description = "dynamic linking for the NVIDIA CUDA runtime library"
 
 [dependencies]
-libloading = "0.7.3"
+libloading.workspace = true
 thiserror.workspace = true
 
 # This crate implements an FFI boundary.
