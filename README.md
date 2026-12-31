@@ -31,6 +31,9 @@ under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Braid adds the 
 
 ## Documentation
 
+See the [draft compatibility commitment for Strand-Braid 1.x](docs/user-docs/users-guide/src/compatibility.md)
+for what to expect when upgrading scripts, configurations and recordings.
+
 | Category | Type | Path | Description |
 | :--- | :--- | :--- | :--- |
 | User | User Guide | [docs/user-docs/users-guide/src/*.md](docs/user-docs/users-guide/src) | Installation, calibration, and troubleshooting |

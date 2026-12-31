@@ -7,6 +7,7 @@
   - [Tracking three bees together in an indoor tunnel](./examples/three-bees-in-tunnel.md)
 - [Hardware selection](./hardware-selection.md)
 - [Installation](./installation.md)
+- [Compatibility in Strand-Braid 1.x](./compatibility.md)
 - [Following the Braid protocol with 1.0.0](./protocol-paper-changes.md)
 - [The LED box](./led_box.md)
 - [Configuring and Launching Braid](./braid_configuration_and_launching.md)
