@@ -94,7 +94,7 @@ impl<'a> ci2::CameraModule for &'a WrappedModule {
     }
 
     fn settings_file_extension(&self) -> &str {
-        // Sim cameras have no node map, but a value is required by the trait.
+        // The format of the text from `node_map_save()`.
         "toml"
     }
 }
@@ -161,6 +161,12 @@ pub struct WrappedCamera {
     /// Whether acquisition is paced to `fps`. Braid's software frame-rate-limit
     /// enables this; it is on by default.
     frame_rate_enabled: bool,
+    /// Exposure time, microseconds. It can be read and set like that of a real
+    /// camera, so that the settings path can be exercised, but the rendered
+    /// image does not depend on it.
+    exposure_time_usec: f64,
+    /// Gain, dB. Like `exposure_time_usec`, it has no effect on the image.
+    gain_db: f64,
     /// The pixel format frames are rendered in. Defaults to Mono8; can be set
     /// to RGB8 (e.g. via `--pixel-format RGB8`) to exercise the color
     /// recording path.
@@ -215,6 +221,8 @@ impl WrappedCamera {
             bg_warmup_frames: scenario.bg_warmup_frames,
             fps: scenario.fps,
             frame_rate_enabled: true,
+            exposure_time_usec: 1000.0,
+            gain_db: 0.0,
             pixel_format: PixFmt::Mono8,
             start: None,
             start_datetime: None,
@@ -315,8 +323,12 @@ impl ci2::Camera for WrappedCamera {
     fn node_map_load(&self, _settings: &str) -> ci2::Result<()> {
         Err(ci2::Error::FeatureNotPresent())
     }
+    /// The settings as TOML. Braid stores this text with a recording.
     fn node_map_save(&self) -> ci2::Result<String> {
-        Err(ci2::Error::FeatureNotPresent())
+        Ok(format!(
+            "exposure_time_usec = {:?}\ngain_db = {:?}\nframe_rate = {:?}\nframe_rate_enabled = {}\n",
+            self.exposure_time_usec, self.gain_db, self.fps, self.frame_rate_enabled
+        ))
     }
 
     fn width(&self) -> ci2::Result<u32> {
@@ -345,13 +357,14 @@ impl ci2::Camera for WrappedCamera {
     }
 
     fn exposure_time(&self) -> ci2::Result<f64> {
-        Err(ci2::Error::FeatureNotPresent())
+        Ok(self.exposure_time_usec)
     }
     fn exposure_time_range(&self) -> ci2::Result<(f64, f64)> {
-        Err(ci2::Error::FeatureNotPresent())
+        Ok((10.0, 100_000.0))
     }
-    fn set_exposure_time(&mut self, _: f64) -> ci2::Result<()> {
-        Err(ci2::Error::FeatureNotPresent())
+    fn set_exposure_time(&mut self, value: f64) -> ci2::Result<()> {
+        self.exposure_time_usec = value;
+        Ok(())
     }
     fn exposure_auto(&self) -> ci2::Result<AutoMode> {
         Err(ci2::Error::FeatureNotPresent())
@@ -361,13 +374,14 @@ impl ci2::Camera for WrappedCamera {
     }
 
     fn gain(&self) -> ci2::Result<f64> {
-        Err(ci2::Error::FeatureNotPresent())
+        Ok(self.gain_db)
     }
     fn gain_range(&self) -> ci2::Result<(f64, f64)> {
-        Err(ci2::Error::FeatureNotPresent())
+        Ok((0.0, 30.0))
     }
-    fn set_gain(&mut self, _: f64) -> ci2::Result<()> {
-        Err(ci2::Error::FeatureNotPresent())
+    fn set_gain(&mut self, value: f64) -> ci2::Result<()> {
+        self.gain_db = value;
+        Ok(())
     }
     fn gain_auto(&self) -> ci2::Result<AutoMode> {
         Err(ci2::Error::FeatureNotPresent())
