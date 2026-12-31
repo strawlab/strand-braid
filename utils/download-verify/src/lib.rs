@@ -50,6 +50,12 @@ static CURRENT_DOWNLOADS: LazyLock<CurrentDownloads> = LazyLock::new(Default::de
 /// simply read the file after the first thread has downloaded and validated it,
 /// rather than downloading it again.
 ///
+/// The same holds for multiple processes, such as two test runs started at
+/// the same time, or the tests of one crate under a runner which gives each
+/// test a process of its own. They are serialized by a lock on `<dest>.lock`,
+/// an empty file which is removed once `dest` is in place. It stays after a
+/// download that failed.
+///
 /// The current implementation does not turn the destination into an absolute
 /// path, so it is possible that two threads could specify the same destination
 /// with different relative paths and thus both download the same file. However,
@@ -83,64 +89,36 @@ pub fn download_verify<P: AsRef<Path>>(url: &str, dest: P, hash: &Hash) -> Resul
         // In this scope we acquire the mutex on the download.
         let _file_guard = file_mutex.lock().unwrap();
 
-        // If the file already exists,
         if dest.exists() {
-            // Validate the existing file. Read chunk-by-chunk and update hash.
-            let mut hasher = sha2::Sha256::new();
-            let mut rdr = std::fs::File::open(&dest)?;
-            loop {
-                let mut chunk = [0u8; CHUNK_SIZE];
-                let n = rdr.read(&mut chunk)?;
-                if n == 0 {
-                    break;
-                }
-                let slice = &chunk[..n];
-                hasher.update(slice);
-            }
-            validate(hasher.finalize().as_slice(), hash)?;
+            validate_file(&dest, hash)?;
         } else {
-            // If the file does not exist, download the contents,
-            let agent: ureq::Agent = ureq::Agent::config_builder()
-                .timeout_connect(Some(std::time::Duration::from_secs(10))) // max 10 seconds
-                .build()
-                .into();
-            let response = agent.get(url).call().map_err(|source| DlError::UreqError {
-                source,
-                url: url.into(),
-            })?;
-
-            let mut rdr = response.into_body().into_reader();
-            // Download to a file beside the destination, which is deleted
-            // again unless the checksum turns out right. Only then is it moved
-            // to `dest`, so `dest` is never a partial or wrong file, whatever
-            // interrupts this.
             if let Some(dest_dir) = dest.parent() {
                 // create the dir, if it does not already exist.
                 std::fs::create_dir_all(dest_dir)?;
             }
-            let (mut fd, pending) = pending_file::PendingFile::create(dest)?;
-            let mut hasher = sha2::Sha256::new();
-            // Read the response chunk-by-chunk and save to disk at the same
-            // time, so that we don't have to hold the entire file in memory.
-            // Compute the checksum along the way.
-            loop {
-                let mut chunk = [0u8; CHUNK_SIZE];
-                let n = rdr.read(&mut chunk)?;
-                if n == 0 {
-                    break;
-                }
-                let slice = &chunk[..n];
-                hasher.update(slice);
-                fd.write_all(slice)?;
+            // The mutex serializes the threads of this process. This lock
+            // serializes processes: all but the first wait here while the
+            // first downloads, and then find the file in place.
+            let lock_path = lock_path(&dest);
+            let lock = std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(&lock_path)?;
+            // Not every filesystem can lock. Then processes are not
+            // serialized, as they were not before there was a lock.
+            let _ = lock.lock();
+            if dest.exists() {
+                validate_file(&dest, hash)?;
+            } else {
+                download(url, &dest, hash)?;
             }
-
-            // validate the response,
-            validate(hasher.finalize().as_slice(), hash)?;
-
-            // and only then put the file in place.
-            fd.sync_all()?;
-            drop(fd);
-            pending.commit()?;
+            // Removing the lock file lets a process which already has it open
+            // lock a file that is no longer at `lock_path`, beside a process
+            // which locks a new one. Both find `dest` in place, which is the
+            // only time the lock file is removed, so neither downloads. This
+            // is why the lock file stays if the download failed.
+            let _ = std::fs::remove_file(&lock_path);
         }
     }
 
@@ -151,6 +129,71 @@ pub fn download_verify<P: AsRef<Path>>(url: &str, dest: P, hash: &Hash) -> Resul
         guard.remove(&key)
     };
 
+    Ok(())
+}
+
+/// The file which is locked while `dest` is downloaded: `dest` with `.lock`
+/// appended.
+fn lock_path(dest: &Path) -> PathBuf {
+    let mut name = dest.as_os_str().to_os_string();
+    name.push(".lock");
+    PathBuf::from(name)
+}
+
+/// Validate the file at `dest`, reading it chunk-by-chunk.
+fn validate_file(dest: &Path, hash: &Hash) -> Result<(), DlError> {
+    let mut hasher = sha2::Sha256::new();
+    let mut rdr = std::fs::File::open(dest)?;
+    loop {
+        let mut chunk = [0u8; CHUNK_SIZE];
+        let n = rdr.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        let slice = &chunk[..n];
+        hasher.update(slice);
+    }
+    validate(hasher.finalize().as_slice(), hash)
+}
+
+/// Download `url` to `dest`, which appears only if the checksum is right.
+fn download(url: &str, dest: &Path, hash: &Hash) -> Result<(), DlError> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(std::time::Duration::from_secs(10))) // max 10 seconds
+        .build()
+        .into();
+    let response = agent.get(url).call().map_err(|source| DlError::UreqError {
+        source,
+        url: url.into(),
+    })?;
+
+    let mut rdr = response.into_body().into_reader();
+    // Download to a file beside the destination, which is deleted again unless
+    // the checksum turns out right. Only then is it moved to `dest`, so `dest`
+    // is never a partial or wrong file, whatever interrupts this.
+    let (mut fd, pending) = pending_file::PendingFile::create(dest)?;
+    let mut hasher = sha2::Sha256::new();
+    // Read the response chunk-by-chunk and save to disk at the same time, so
+    // that we don't have to hold the entire file in memory. Compute the
+    // checksum along the way.
+    loop {
+        let mut chunk = [0u8; CHUNK_SIZE];
+        let n = rdr.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        let slice = &chunk[..n];
+        hasher.update(slice);
+        fd.write_all(slice)?;
+    }
+
+    // validate the response,
+    validate(hasher.finalize().as_slice(), hash)?;
+
+    // and only then put the file in place.
+    fd.sync_all()?;
+    drop(fd);
+    pending.commit()?;
     Ok(())
 }
 
@@ -175,30 +218,48 @@ fn validate(digest: &[u8], hash: &Hash) -> Result<(), DlError> {
 mod tests {
     use std::io::{Read, Write};
 
-    /// Serve `body` to one HTTP request on a local port and return its URL.
-    fn serve_once(name: &str, body: &'static [u8]) -> String {
+    /// Serve `body` to every HTTP request on a local port, each after `delay`.
+    /// Returns the URL and the number of requests so far.
+    fn serve(
+        name: &str,
+        body: &'static [u8],
+        delay: std::time::Duration,
+    ) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/{name}", listener.local_addr().unwrap());
+        let n_requests = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = n_requests.clone();
         std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut request = Vec::new();
-            let mut buf = [0u8; 1024];
-            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
-                let n = stream.read(&mut buf).unwrap();
-                if n == 0 {
-                    break;
-                }
-                request.extend_from_slice(&buf[..n]);
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                std::thread::spawn(move || {
+                    let mut request = Vec::new();
+                    let mut buf = [0u8; 1024];
+                    while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                        let n = stream.read(&mut buf).unwrap();
+                        if n == 0 {
+                            break;
+                        }
+                        request.extend_from_slice(&buf[..n]);
+                    }
+                    std::thread::sleep(delay);
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    )
+                    .unwrap();
+                    stream.write_all(body).unwrap();
+                });
             }
-            write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                body.len()
-            )
-            .unwrap();
-            stream.write_all(body).unwrap();
         });
-        url
+        (url, n_requests)
+    }
+
+    /// Serve `body` on a local port and return its URL.
+    fn serve_once(name: &str, body: &'static [u8]) -> String {
+        serve(name, body, std::time::Duration::ZERO).0
     }
 
     fn names_in(dir: &std::path::Path) -> std::io::Result<Vec<std::ffi::OsString>> {
@@ -228,7 +289,8 @@ mod tests {
     }
 
     /// A download with the wrong checksum never appears at the destination,
-    /// where the next run would trip over it, and is not left beside it.
+    /// where the next run would trip over it, and is not left beside it. Only
+    /// the empty lock file stays.
     #[test]
     fn a_download_with_the_wrong_checksum_leaves_nothing() -> Result<(), crate::DlError> {
         let dir = tempfile::tempdir()?;
@@ -239,8 +301,60 @@ mod tests {
             &crate::Hash::Sha256(HELLO_SHA256.into()),
         );
         assert!(result.is_err());
-        assert!(names_in(dir.path())?.is_empty());
+        assert_eq!(names_in(dir.path())?, ["hello.txt.lock"]);
+        assert_eq!(
+            std::fs::metadata(dir.path().join("hello.txt.lock"))?.len(),
+            0
+        );
         Ok(())
+    }
+
+    const CHILD_URL_ENV: &str = "DOWNLOAD_VERIFY_TEST_URL";
+    const CHILD_DEST_ENV: &str = "DOWNLOAD_VERIFY_TEST_DEST";
+
+    /// Processes which want the same file at the same time all get it from a
+    /// single download.
+    #[test]
+    fn processes_share_one_download() -> Result<(), crate::DlError> {
+        let dir = tempfile::tempdir()?;
+        let dest = dir.path().join("hello.txt");
+        // Slow enough that every process has started before the first is done.
+        let (url, n_requests) = serve("shared", b"hello", std::time::Duration::from_secs(1));
+        let children = (0..4)
+            .map(|_| {
+                std::process::Command::new(std::env::current_exe()?)
+                    .args(["--exact", "tests::download_child", "--ignored"])
+                    .env(CHILD_URL_ENV, &url)
+                    .env(CHILD_DEST_ENV, &dest)
+                    .stdout(std::process::Stdio::piped())
+                    .spawn()
+            })
+            .collect::<std::io::Result<Vec<_>>>()?;
+        for child in children {
+            let output = child.wait_with_output()?;
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stdout)
+            );
+        }
+        assert_eq!(n_requests.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(std::fs::read(&dest)?, b"hello");
+        assert_eq!(names_in(dir.path())?, ["hello.txt"]);
+        Ok(())
+    }
+
+    /// Helper process for [`processes_share_one_download`], which runs this
+    /// test binary again for it. Ignored so that it runs only then.
+    #[test]
+    #[ignore = "helper process for processes_share_one_download"]
+    fn download_child() -> Result<(), crate::DlError> {
+        let (Ok(url), Ok(dest)) = (std::env::var(CHILD_URL_ENV), std::env::var(CHILD_DEST_ENV))
+        else {
+            // Run by `--include-ignored` rather than by its test.
+            return Ok(());
+        };
+        crate::download_verify(&url, dest, &crate::Hash::Sha256(HELLO_SHA256.into()))
     }
 
     #[test]
