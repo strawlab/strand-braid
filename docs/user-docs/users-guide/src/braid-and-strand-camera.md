@@ -8,6 +8,10 @@ To set up your own experiment, start with [hardware selection](./hardware-select
 and [installation](./installation.md). For a multicamera system, continue
 with [Configuring and Launching Braid](./braid_configuration_and_launching.md).
 
+If you’re following the [published protocol](https://doi.org/10.21769/BioProtoc.5901),
+check the [changes for 1.0.0](./protocol-paper-changes.md) before installing
+the camera software in step B2.
+
 ## What is Strand Camera?
 
 **[Strand Camera](https://strawlab.org/strand-cam/)** is a single-camera application for live video acquisition,

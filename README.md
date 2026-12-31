@@ -52,9 +52,11 @@ under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Braid adds the 
 If you use Braid, please cite the protocol paper and report the software
 version you used.
 
-* Harrap MJM, Straw AD (2026). [Low-Latency Multicamera 3D Tracking of
-  Insects With Braid](https://doi.org/10.21769/BioProtoc.5901).
-  *Bio-protocol* **16**(24), e5901.
+Harrap MJM, Straw AD. Low-Latency Multicamera 3D Tracking of Insects With Braid.
+Bio-protocol 16(24), e5901 [doi:10.21769/BioProtoc.5901](https://doi.org/10.21769/BioProtoc.5901)
+
+See [Following the Braid protocol with 1.0.0](docs/user-docs/users-guide/src/protocol-paper-changes.md)
+for changes by protocol step, including the required pylon and Rerun versions.
 
 Straw et al. describe the methods behind Flydra, Braid’s predecessor.
 

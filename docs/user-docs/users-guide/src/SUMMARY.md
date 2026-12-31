@@ -7,7 +7,7 @@
   - [Tracking three bees together in an indoor tunnel](./examples/three-bees-in-tunnel.md)
 - [Hardware selection](./hardware-selection.md)
 - [Installation](./installation.md)
-- [Changes since the protocol paper](./protocol-paper-changes.md)
+- [Following the Braid protocol with 1.0.0](./protocol-paper-changes.md)
 - [The LED box](./led_box.md)
 - [Configuring and Launching Braid](./braid_configuration_and_launching.md)
 - [BRAIDZ files and Analysis Scripts](./braidz-files.md)

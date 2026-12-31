@@ -1,46 +1,47 @@
-# Changes since the protocol paper
+# Following the Braid protocol with 1.0.0
 
-[Harrap and Straw (2026)](https://doi.org/10.21769/BioProtoc.5901) published
-*Low-Latency Multicamera 3D Tracking of Insects With Braid*
-in *Bio-protocol* 16(24), e5901. The paper and its
-[data and downloads](https://doi.org/10.5281/zenodo.24309102) describe
-Strand-Braid **1.0.0-rc.6**. This page explains how to follow the protocol
-with **1.0.0**. It also corrects the Rerun version and launch instructions
-for readers using the [original rc.6 release](https://github.com/strawlab/strand-braid/releases/tag/1.0.0-rc.6).
+Harrap MJM, Straw AD. Low-Latency Multicamera 3D Tracking of Insects With Braid.
+Bio-protocol 16(24), e5901 [doi:10.21769/BioProtoc.5901](https://doi.org/10.21769/BioProtoc.5901)
 
-## Summary
+The paper and its [downloads](https://doi.org/10.5281/zenodo.24309102) use
+[Strand-Braid 1.0.0-rc.6](https://github.com/strawlab/strand-braid/releases/tag/1.0.0-rc.6).
+Use the paper’s step numbers below to adapt the procedure for **1.0.0**.
+Two corrections also apply to rc.6. Use Rerun 0.33 with that release and
+set `RERUN_VIEWER_URL` before starting Braid for live visualization.
 
-| Step | What is different |
+## Changes by protocol step
+
+| Step | What to do with 1.0.0 |
 | :--- | :--- |
-| C1–C3 | File names carry the new version number. |
-| B5, I6, L3, M3 | Use Rerun 0.45 with Strand-Braid 1.0.0 or Rerun 0.33 with 1.0.0-rc.6. |
-| F3b, Troubleshooting 3 | Strand Camera checks the PTP clock at startup. With `ptpd`, as in the paper, there is nothing to change. |
-| F3d | The terminal shows no QR code. Use the `Predicted URL:` line in the log or `http://127.0.0.1:1234/`. |
-| K9, K10, O2 | A file has a temporary `.partial` name while it is written. |
-| L3a | Correction to the paper, for all versions: set `RERUN_VIEWER_URL` *before* launching Braid. |
+| B2 | Install pylon 26.11.2 for the bundled Basler camera library. |
+| B5, I6, L3, M3 | Use Rerun 0.45 for calibration, live viewing and exported recordings. |
+| C1–C3 | Use the 1.0.0 package names below. |
+| F1, F3b, Troubleshooting 3 | Keep the default UTC offset for `ptpd`. Strand Camera now checks synchronization at startup. |
+| F3d | Open a `Predicted URL:` from the log. The terminal no longer shows a QR code. |
+| K2, L3a | For live viewing, set `RERUN_VIEWER_URL` in the terminal before launching Braid in K2. |
+| K9, K10 | Wait for the final filename before opening a recording. Check the log if a file retains its `.partial` suffix. |
+| O2, O4 | Check for an existing output directory before retracking. See the failure handling below. |
 
-The protocol's downloads (`config.TOML`, `retrack_paras.toml`, the Basler
-`.pfs` file and the AprilTag coordinates) work unchanged with 1.0.0,
-and so do the line numbers which the paper gives for `config.TOML`.
+The protocol’s `config.TOML`, `retrack_paras.toml` and AprilTag coordinates
+use the same formats in 1.0.0. The line numbers in the paper refer to the
+downloaded `config.TOML`.
 
 ## Step by step
 
-### C. Install Strand-Braid
+### B2. Basler camera software
 
-For Strand-Braid 1.0.0 on Ubuntu 24.04, look for
-`strand-braid-ubuntu-2404-1.0.0.zip` on the
-[releases page](https://github.com/strawlab/strand-braid/releases).
-For step C3, run this command from the extracted directory.
+In B2a–d, replace the paper’s pylon 7.3.0 installer with the **26.11.2**
+Linux x86-64 Debian installer from Basler. Follow its installation
+instructions. The command in B2c names packages from the old installer.
+Then check each camera in pylon Viewer as in B2e–h and close the viewer.
 
-```sh
-sudo apt install ./strand-braid_1.0.0-1_amd64.deb
-```
+If you set `PYLON_CABI` for rc.6, run `unset PYLON_CABI` in the terminal
+where you will launch Braid to use the bundled library. For other runtime
+versions, see [matching the library to pylon](./installation.md#selecting-or-upgrading-the-pylon-version-basler-cameras).
 
-The **Downloads** table at the top of the release notes lists the packages.
-Beside each `.zip` is a checksum file, with which the download can be checked
-(see [Installation](./installation.md#checking-a-download)). There is now also
-a package for Debian 13 (Trixie), and experimental portable packages for
-Windows and macOS. The protocol was written and tested on Ubuntu 24.04 only.
+Check the Basler `.pfs` file used in F1d. With pylon 26, enabling chunk mode
+can leave GigE images without timestamps. If Strand Camera reports missing
+timestamps, set `ChunkModeActive` to `0` in that file and restart Braid.
 
 ### B5, I6, L3, M3. Rerun
 
@@ -64,6 +65,28 @@ pip install "rerun-sdk==0.45.*"
 The programs which write `.rrd` files log the Rerun version they are built
 with. Double-clicking a `.braidz` file (step M2) opens the viewer built into
 Strand-Braid, `rerun-braidz-viewer`, which is always the right version.
+
+### C. Install Strand-Braid
+
+For Strand-Braid 1.0.0 on Ubuntu 24.04, look for
+`strand-braid-ubuntu-2404-1.0.0.zip` on the
+[releases page](https://github.com/strawlab/strand-braid/releases).
+For step C3, run this command from the extracted directory.
+
+```sh
+sudo apt install ./strand-braid_1.0.0-1_amd64.deb
+```
+
+The **Downloads** table at the top of the release notes lists the packages.
+Beside each `.zip` is a checksum file, with which the download can be checked
+(see [Installation](./installation.md#checking-a-download)). There is now also
+a package for Debian 13 (Trixie), and experimental portable packages for
+Windows and macOS. The protocol was written and tested on Ubuntu 24.04 only.
+
+### D3 and E1. Identifying cameras
+
+As in rc.6, `strand-cam --list-cameras` lists the system camera names.
+In 1.0.0, add `--json` to read the list from a script.
 
 ### F1. The Braid configuration file
 
@@ -147,17 +170,23 @@ recording is `<name>.mp4.partial` until the recording is stopped, and then
 gets its final name, as described in step K9. A `.braidz` file is likewise
 assembled under a `.partial` name and renamed when complete. If recording is
 interrupted (e.g. Braid is killed), what was recorded stays under the
-`.partial` name. A file without `.partial` is always complete.
+`.partial` name. The rename marks the end of writing.
+It does not establish that every expected frame was captured.
 
-### L3a. Live view in Rerun: correction to the paper
+When recording from Braid, wait for synchronization before starting.
+New MP4 files identify the timestamp clock in `timestamp_source`.
+If the clock changes during a recording, Strand Camera stops recording
+and logs an error. See [matching video frames to tracking data](./processing-saved-videos.md#matching-video-frames-to-tracking-data).
+
+### K2 and L3a. Starting live visualization
 
 The paper says to set `RERUN_VIEWER_URL` "before tracking a focal bee (before
 step K5)". Braid reads it only when it starts, so it must be set in the
-terminal in which Braid is then launched (step K2):
+terminal in which Braid is then launched (step K2).
 
-```ignore
+```sh
 export RERUN_VIEWER_URL="rerun+http://127.0.0.1:9876/proxy"
-braid run <config.toml>
+braid run config.TOML
 ```
 
 Start Rerun (step L3b) before or after, in another terminal. This applies to
@@ -186,17 +215,7 @@ and small differences:
 - The `pybraidz-chunked-iter` Python package requires Python 3.10 or newer.
   The protocol uses Python 3.13.
 
-## What else is new
+## Other changes
 
-The headline changes of each release are at the top of its section in
-[`CHANGELOG.md`](https://github.com/strawlab/strand-braid/blob/main/CHANGELOG.md).
-Changes in 1.0.0 include
-
-- time zone names saved with recordings, and times of day shown in them by
-  `braidz-cli`
-- concave `valid_region` polygons masked as drawn
-- `strand-convert --encoder ffmpeg`, and lossless RGB in MP4 files
-- `strand-cam --list-cameras --json`, which prints the connected cameras as
-  JSON (`--list-cameras` alone, which already existed in 1.0.0-rc.6, lists
-  the system camera names of all connected cameras and is a quicker
-  alternative to steps D3 and E1)
+For release highlights and the full list of changes, see the
+[changelog](https://github.com/strawlab/strand-braid/blob/main/CHANGELOG.md).
