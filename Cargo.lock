@@ -963,7 +963,7 @@ dependencies = [
 
 [[package]]
 name = "braid"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "braid-config-data",
  "clap",
@@ -1107,7 +1107,7 @@ dependencies = [
 
 [[package]]
 name = "braid-offline"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "braid-config-data",
  "braid-mvg",
@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "braid-process-video"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "braid-config-data",
@@ -1193,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "braid-run"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "async-change-tracker",
  "axum",
@@ -1332,7 +1332,7 @@ dependencies = [
 
 [[package]]
 name = "braid_frontend"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "ads-webasm",
  "anyhow",
@@ -1365,7 +1365,7 @@ dependencies = [
 
 [[package]]
 name = "braidz-cli"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "braid-types",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "braidz-export-rrd"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "braidz-parser",
  "braidz-rerun",
@@ -3359,7 +3359,7 @@ dependencies = [
 
 [[package]]
 name = "ffmpeg-rewriter-doctor"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "camino",
  "clap",
@@ -3645,7 +3645,7 @@ dependencies = [
 
 [[package]]
 name = "flytrax-csv-to-braidz"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "braid-apriltag-types",
  "braid-offline",
@@ -3694,7 +3694,7 @@ dependencies = [
 
 [[package]]
 name = "fmf-cli"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4592,7 +4592,7 @@ dependencies = [
 
 [[package]]
 name = "gocal"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "camino",
  "clap",
@@ -6220,7 +6220,7 @@ dependencies = [
 
 [[package]]
 name = "mp4-bframe-doctor"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "camino",
  "clap",
@@ -6239,7 +6239,7 @@ dependencies = [
 
 [[package]]
 name = "mp4-misp-inserter"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "camino",
  "clap",
@@ -9264,7 +9264,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
 name = "rerun-braidz-viewer"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "braidz-parser",
  "braidz-rerun",
@@ -9840,7 +9840,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "show-timestamps"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "camino",
  "clap",
@@ -10128,7 +10128,7 @@ dependencies = [
 
 [[package]]
 name = "strand-cam"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "ads-apriltag",
  "approx",
@@ -10221,7 +10221,7 @@ dependencies = [
 
 [[package]]
 name = "strand-cam-bui-components"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "ads-webasm",
  "gloo-events 0.3.1",
@@ -10265,7 +10265,7 @@ version = "0.1.0"
 
 [[package]]
 name = "strand-cam-frontend-yew"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "ads-webasm",
  "console_error_panic_hook",
@@ -10292,7 +10292,7 @@ dependencies = [
 
 [[package]]
 name = "strand-cam-gui"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "eyre",
  "strand-cam",
@@ -10372,7 +10372,7 @@ dependencies = [
 
 [[package]]
 name = "strand-convert"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "clap",
  "convert-image",
@@ -10458,7 +10458,7 @@ dependencies = [
 
 [[package]]
 name = "strand-version-check"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "bytes",
  "http-body-util",
@@ -12762,7 +12762,7 @@ dependencies = [
 
 [[package]]
 name = "write-debian-changelog"
-version = "1.0.0-rc.6"
+version = "1.0.0"
 dependencies = [
  "jiff 1.1.1",
 ]
