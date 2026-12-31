@@ -434,10 +434,8 @@ fn add_3d_traj_dom_elements(ctx: &Context<Model>, fd: &ValidBraidzFile) -> Html 
         <section class="panel">
             <div class="panel-heading">
                 <h2>{"3D Trajectories"}</h2>
-                <p>{"Blender-style navigation. Trackpad: two-finger drag orbits, \
-                     Shift+two-finger drag pans, pinch zooms. Mouse: middle-drag orbit, \
-                     Shift+middle-drag pan, wheel zoom (Alt+left-drag also orbits, \
-                     Shift+Alt+left-drag pans)."}</p>
+                <p>{"Drag to rotate, right-drag or Shift+drag to pan, scroll or pinch to zoom, \
+                     double-click to reset. In the top and side views, dragging pans."}</p>
             </div>
             if let Some(note) = note {
                 <p class="table-note">{note}</p>
