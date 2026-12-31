@@ -10,7 +10,7 @@ authors = [
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-bitstream-io = "1.5.0"
+bitstream-io = "4.11.0"
 jiff.workspace = true
 
 [dev-dependencies]
