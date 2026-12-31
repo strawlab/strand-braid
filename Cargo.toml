@@ -223,6 +223,7 @@ json-lines = { version = "0.1.0", features = ["codec"] }
 less-avc = "0.1.6"
 levenberg-marquardt-sparse = { version = "0.2", features = ["tracing"] }
 libflate = "2.1.0"
+libloading = "0.9.1"
 log = "0.4.28"
 lstsq = "0.8"
 machine-vision-formats = { version = "0.1.8", default-features = false }
