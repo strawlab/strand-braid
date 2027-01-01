@@ -89,8 +89,8 @@ camera to emit frames on a shared periodic schedule.
 trigger_type = "PtpSync"
 # The frame period in microseconds. 25000 µs = 25 ms = 40 fps.
 periodic_signal_period_usec = 25000.0
-# How many seconds the PTP grandmaster's timescale runs ahead of UTC.
-# 0 (the default) for ptpd; see below.
+# How many seconds PTP time is ahead of UTC.
+# 0 (the default) if the grandmaster sends UTC; see below.
 # utc_offset_secs = 0
 ```
 
@@ -105,25 +105,29 @@ interval between triggers, in microseconds. For example `25000.0` gives 40 fps,
 > desynchronize. Set the exposure time below the period (e.g. for 40 fps / 25 ms,
 > use an exposure well under 25 ms).
 
-**The grandmaster's timescale must be UTC or TAI.** The cameras timestamp each
-frame with PTP time, and Braid converts that to UTC for the `timestamp` columns
-of the `.braidz` file. PTP has two timescales, and the grandmaster announces
-which one it uses:
+**Set `utc_offset_secs` to fit what the grandmaster sends.** The cameras stamp
+each frame with PTP time, which is the time of the grandmaster, and Braid
+converts it to UTC for the `timestamp` columns of the `.braidz` file. PTP time
+is not always UTC and not always TAI:
 
-- The *ARB* (arbitrary) timescale can have any epoch. `ptpd` in `masteronly`
-  mode, and `ptp4l` with software timestamping, send the host computer's clock,
-  which is UTC. Leave `utc_offset_secs` at its default, 0.
-- The *PTP* timescale is TAI, which runs ahead of UTC by 37 seconds (since
-  2017). Hardware grandmasters, and `ptp4l` steering a network card's clock
-  with `phc2sys`, use it. Set `utc_offset_secs = 37`, and change it if a leap
-  second is ever added or removed (leap seconds are due to be abolished by
-  2035).
+- If the grandmaster sends UTC, leave `utc_offset_secs` at its default, 0.
+  `ptpd` with its preset `masteronly` sends UTC, and so does `ptp4l` with
+  software time stamping.
+- If the grandmaster sends TAI, set `utc_offset_secs = 37`. TAI has been 37
+  seconds ahead of UTC since 2017, and a leap second would change this number.
+  Hardware grandmasters normally send TAI, and so does `ptp4l` with hardware
+  time stamping.
+
+The reference for this is
+[PTP time, UTC and TAI](https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.PtpSyncConfig.html#ptp-time-utc-and-tai)
+in the API documentation. It also covers the names that IEEE 1588 uses, what
+is saved in the files, recordings from older versions and leap seconds.
 
 When it starts, each Strand Camera compares its camera's PTP time with the
 computer's clock, and stops with an error naming the correct setting if
 `utc_offset_secs` does not match (see
 [Troubleshooting](./troubleshooting.md#ptp-synchronization-problems)). To see
-which timescale a grandmaster uses, run the following (`pmc` is part of
+what a grandmaster announces, run the following (`pmc` is part of
 linuxptp) on a computer on the camera network, replacing `eth0` with its
 interface there:
 
@@ -131,9 +135,12 @@ interface there:
 sudo pmc -4 -i eth0 -b 1 'GET TIME_PROPERTIES_DATA_SET'
 ```
 
-In the reply, `ptpTimescale 1` means TAI and `ptpTimescale 0` means ARB. The
-offset used is saved as `ptp_utc_offset_secs` in the `braid_metadata.yml` of
-each recording.
+In the reply, `ptpTimescale 1` means that the grandmaster announces TAI.
+`ptpTimescale 0` means that it starts counting where it chooses; with `ptpd` and
+`ptp4l` this normally means UTC. What a grandmaster announces is not always
+what it sends, and the check at startup measures what it sends. The offset
+used is saved as
+`ptp_utc_offset_secs` in the `braid_metadata.yml` of each recording.
 
 Setting up `ptpd` and the network (jumbo frames, the correct interface, the host
 as PTP master) is an operating-system task performed once; see the

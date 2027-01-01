@@ -887,10 +887,10 @@ fn test_camera_list() {
 mod tests {
     use super::*;
 
-    /// On a timescale ahead of UTC, the launch time must be ahead by the same
-    /// amount, so that synced frame numbers still count from launch.
+    /// When PTP time is ahead of UTC, the launch time must be ahead by the
+    /// same amount, so that synced frame numbers still count from launch.
     #[test]
-    fn launch_time_is_on_the_ptp_timescale() {
+    fn launch_time_is_in_ptp_time() {
         let launch_time_ptp = |utc_offset_secs| {
             let ptp_sync = PtpSyncConfig {
                 periodic_signal_period_usec: Some(10_000.0),
@@ -907,9 +907,9 @@ mod tests {
             .launch_time_ptp
             .get()
         };
-        let arb_utc = launch_time_ptp(0);
+        let utc = launch_time_ptp(0);
         let tai = launch_time_ptp(37);
-        let ahead_nanos = tai - arb_utc;
+        let ahead_nanos = tai - utc;
         // Both launch times are rounded to the 10 ms period and were taken a
         // moment apart.
         assert!(

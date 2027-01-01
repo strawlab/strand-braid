@@ -71,7 +71,7 @@ impl BraidMetadataBuilder {
         })
     }
 
-    /// Record how far ahead of UTC the PTP timescale was taken to be (see
+    /// Record how many seconds PTP time was taken to be ahead of UTC (see
     /// [BraidMetadata::ptp_utc_offset_secs]).
     pub fn ptp_utc_offset_secs(self, ptp_utc_offset_secs: Option<i32>) -> BraidMetadataBuilder {
         match self {

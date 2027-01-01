@@ -1893,8 +1893,8 @@ where
         // counting from when it started, until it has heard the grandmaster.
         // Its offset from "the master" (itself) is then zero, so the
         // convergence loop passes while its PTP time is not yet the
-        // grandmaster's. A wrong timescale is therefore reported only if it
-        // persists for `PTP_TIMESCALE_SETTLE`.
+        // grandmaster's. A PTP time which does not fit `utc_offset_secs` is
+        // therefore reported only if it persists for `PTP_TIMESCALE_SETTLE`.
         let settle_deadline = std::time::Instant::now() + PTP_TIMESCALE_SETTLE;
         loop {
             loop {
@@ -2877,21 +2877,22 @@ where
 }
 
 /// The whole-second offsets of PTP time ahead of UTC that are taken to mean
-/// the PTP timescale (TAI).
+/// that the grandmaster sends TAI.
 ///
 /// TAI−UTC has been 37 s since 2017-01-01. A leap second would change it by
-/// one, so it is not hardcoded.
+/// one, so it is not hardcoded. See
+/// [PTP time, UTC and TAI](braid_types::PtpSyncConfig#ptp-time-utc-and-tai).
 const PLAUSIBLE_TAI_MINUS_UTC_SECS: std::ops::RangeInclusive<i32> = 30..=45;
 
 /// How far the camera's PTP time, converted to UTC, may be from the host's
 /// clock at startup.
 ///
-/// Normal disagreement between clocks is milliseconds; timescale mistakes are
-/// whole seconds.
+/// Normal disagreement between clocks is milliseconds; a wrong
+/// `utc_offset_secs` is off by whole seconds.
 const PTP_UTC_OFFSET_TOLERANCE_SECS: f64 = 0.5;
 
-/// How long the camera's PTP time may disagree with the configured timescale
-/// at startup before Strand Camera stops with an error.
+/// How long the camera's PTP time may disagree with the configured
+/// `utc_offset_secs` at startup before Strand Camera stops with an error.
 ///
 /// After power-on, a camera follows its own clock until it has heard the
 /// grandmaster's announce messages and synchronized to it, which takes
@@ -2903,8 +2904,10 @@ const PTP_TIMESCALE_SETTLE: std::time::Duration = std::time::Duration::from_secs
 ///
 /// It should be `utc_offset_secs` (see [ptp_utc_offset_verdict]). Braid turns
 /// PTP time into UTC with `utc_offset_secs`. If that is wrong, every saved
-/// timestamp is wrong by a constant (37 s for a TAI grandmaster taken as UTC).
-/// If PTP time is behind the host clock, no frame can be synchronized at all.
+/// timestamp is wrong by a constant (37 s when a grandmaster sends TAI and
+/// this is taken as UTC). If PTP time is behind the host clock, no frame can
+/// be synchronized at all. See
+/// [PTP time, UTC and TAI](braid_types::PtpSyncConfig#ptp-time-utc-and-tai).
 fn measure_ptp_utc_offset_secs<C>(cam: &C) -> Result<f64>
 where
     C: ci2::Camera,
@@ -2931,19 +2934,19 @@ fn ptp_utc_offset_verdict(measured_offset_secs: f64, utc_offset_secs: i32) -> Re
     }
     let prefix = format!(
         "PTP time is {measured_offset_secs:.3} seconds ahead of this computer's clock, \
-        but the PtpSync trigger configuration says the PTP timescale is \
+        but the PtpSync trigger configuration says that PTP time is \
         {utc_offset_secs} seconds ahead of UTC (utc_offset_secs = {utc_offset_secs})."
     );
-    // Timescales differ by whole seconds. (`as` saturates far out of range.)
+    // UTC and TAI differ by whole seconds. (`as` saturates far out of range.)
     let nearest_secs = measured_offset_secs.round() as i32;
     let advice = if nearest_secs == 0 {
-        "The PTP grandmaster sends UTC (the ARB timescale, as ptpd does). \
+        "The PTP grandmaster sends UTC. \
         Set `utc_offset_secs = 0` (or remove it) in the [trigger] section of the Braid \
         configuration."
             .to_string()
     } else if PLAUSIBLE_TAI_MINUS_UTC_SECS.contains(&nearest_secs) {
         format!(
-            "The PTP grandmaster uses the PTP timescale, which is TAI, now \
+            "The PTP grandmaster sends TAI, which is now \
             {nearest_secs} seconds ahead of UTC. Set `utc_offset_secs = {nearest_secs}` in \
             the [trigger] section of the Braid configuration."
         )
@@ -3117,7 +3120,7 @@ mod tests {
     }
 
     #[test]
-    fn ptp_utc_offset_verdict_accepts_configured_timescale() {
+    fn ptp_utc_offset_verdict_accepts_configured_offset() {
         assert!(ptp_utc_offset_verdict(0.010, 0).is_ok());
         assert!(ptp_utc_offset_verdict(-0.010, 0).is_ok());
         assert!(ptp_utc_offset_verdict(37.002, 37).is_ok());
@@ -3146,7 +3149,7 @@ mod tests {
             "{leap_second}"
         );
 
-        // A whole number of seconds far from TAI−UTC is not a timescale.
+        // A whole number of seconds far from TAI−UTC is neither UTC nor TAI.
         let not_tai = ptp_utc_offset_verdict(20.0, 0).unwrap_err().to_string();
         assert!(not_tai.contains("neither UTC nor TAI"), "{not_tai}");
 

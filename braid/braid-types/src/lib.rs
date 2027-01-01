@@ -276,22 +276,15 @@ pub struct RemoteCameraInfoResponse {
     pub trig_config: TriggerType,
 }
 
-/// A reading of a PTP (Precision Time Protocol, IEEE 1588) clock: nanoseconds
-/// since the epoch of the grandmaster's timescale.
+/// PTP time: a reading of a PTP (Precision Time Protocol, IEEE 1588) clock,
+/// in nanoseconds.
 ///
-/// This is *not* a UTC time. IEEE 1588 defines two timescales, and the
-/// grandmaster announces which one it uses:
+/// PTP time is the time of the grandmaster. It can be UTC, TAI or neither, so
+/// it must not be taken for either. See
+/// [PTP time, UTC and TAI](PtpSyncConfig#ptp-time-utc-and-tai).
 ///
-/// - The PTP timescale counts from 1970-01-01 00:00:00 TAI, so it runs ahead
-///   of UTC by the TAI−UTC offset (37 seconds since 2017), and it does not
-///   jump at leap seconds. Hardware grandmasters, and `ptp4l` steering a
-///   hardware clock with `phc2sys`, use it.
-/// - The ARB (arbitrary) timescale uses whatever epoch the grandmaster chose.
-///   `ptpd` in `masteronly` mode and `ptp4l` with software timestamping send
-///   the host's system clock, i.e. UTC.
-///
-/// Use [PtpStamp::to_utc] and [PtpStamp::from_utc], with the offset of the
-/// grandmaster's timescale ahead of UTC, to convert to and from UTC.
+/// Use [PtpStamp::to_utc] and [PtpStamp::from_utc], with the number of
+/// seconds PTP time is ahead of UTC, to convert to and from UTC.
 ///
 /// Cameras report this as a 64-bit count of nanoseconds. (On the wire, a PTP
 /// timestamp is 48 bits of seconds and 32 bits of nanoseconds.)
@@ -299,7 +292,7 @@ pub struct RemoteCameraInfoResponse {
 pub struct PtpStamp(u64);
 
 impl PtpStamp {
-    /// Create a new PtpStamp from nanoseconds since the timescale's epoch.
+    /// Create a new PtpStamp from a PTP time in nanoseconds.
     pub fn new(val: u64) -> Self {
         PtpStamp(val)
     }
@@ -318,7 +311,7 @@ impl PtpStamp {
         }
     }
 
-    /// The PTP time at the instant `dt`, on a timescale `utc_offset_secs`
+    /// The PTP time at the instant `dt`, where PTP time is `utc_offset_secs`
     /// seconds ahead of UTC.
     pub fn from_utc<T>(dt: &T, utc_offset_secs: i32) -> Result<Self, &'static str>
     where
@@ -333,13 +326,11 @@ impl PtpStamp {
             .checked_add(i64::from(utc_offset_secs) * 1_000_000_000)
             .ok_or("PTP time out of range")?;
         Ok(Self(
-            nanos
-                .try_into()
-                .map_err(|_| "PTP time precedes the timescale epoch")?,
+            nanos.try_into().map_err(|_| "PTP time would be negative")?,
         ))
     }
 
-    /// The UTC instant of this PTP time, on a timescale `utc_offset_secs`
+    /// The UTC instant of this PTP time, where PTP time is `utc_offset_secs`
     /// seconds ahead of UTC.
     pub fn to_utc(&self, utc_offset_secs: i32) -> Result<jiff::Timestamp, &'static str> {
         let nanos: i64 = self
@@ -1449,7 +1440,8 @@ pub struct FlydraRawUdpPacket {
     /// frame timestamp of camnode program sampling system clock
     #[serde(with = "crate::timestamp_f64")]
     pub cam_received_time: FlydraFloatTimestampLocal<HostClock>,
-    /// timestamp from the camera
+    /// Timestamp from the camera, as the camera gave it. See
+    /// [Data2dDistortedRow::device_timestamp].
     pub device_timestamp: Option<u64>,
     /// frame number from the camera
     pub block_id: Option<u64>,
@@ -1559,7 +1551,115 @@ const fn default_query_dt() -> std::time::Duration {
     std::time::Duration::from_millis(1500)
 }
 
-/// Configuration for PTP (Precision Time Protocol) synchronization.
+/// Configuration for PTP (Precision Time Protocol, IEEE 1588) synchronization.
+///
+/// # PTP time, UTC and TAI
+///
+/// This section is the reference for how Strand Camera and Braid treat PTP
+/// time. The other documentation gives only what it needs and refers here.
+///
+/// ## PTP time is the time of the grandmaster
+///
+/// With PTP, the clocks of the cameras follow one clock on the network, the
+/// grandmaster. A camera stamps each frame with its clock, as a number of
+/// nanoseconds ([PtpStamp]). This number is *PTP time*. What it means depends
+/// on the grandmaster. It is not always TAI, and it is not always UTC.
+///
+/// UTC as a number is Unix time here: the seconds since 1970-01-01 00:00:00
+/// UTC, not counting leap seconds. TAI (International Atomic Time) has no
+/// leap seconds. A clock on TAI is ahead of a clock on UTC by a whole number
+/// of seconds, which every leap second changes by one. It has been 37 seconds
+/// since 2017-01-01. The IERS publishes it in its Bulletin C.
+///
+/// | The grandmaster sends | PTP time − UTC | `utc_offset_secs` |
+/// | :--- | :--- | :--- |
+/// | UTC | 0 | 0 (the default) |
+/// | TAI | 37 seconds | 37 |
+/// | something else | another amount | Braid is not made for this |
+///
+/// What a grandmaster sends depends on the program and on its settings:
+///
+/// - `ptpd` depends on its preset (this is from the source of version 2.3.1).
+///   With `masteronly` it sends the system clock of its computer, which is
+///   UTC. With `masterslave` it adds TAI − UTC to the system clock if the
+///   kernel or a leap seconds file gives it that number, and so sends TAI;
+///   if neither does, it sends UTC. With either preset it adds its setting
+///   `ptpengine:utc_offset` if that is set and `ptpengine:utc_offset_valid`
+///   says that it is valid.
+/// - `ptp4l` of linuxptp with software time stamping also sends the system
+///   clock, so UTC. With hardware time stamping it sends the clock of the
+///   network card, which `phc2sys` has to keep on TAI.
+/// - A hardware grandmaster normally sends TAI.
+/// - A camera can become grandmaster while it hears no other. A Basler camera
+///   then counts from when it was powered on.
+///
+/// ## The names of IEEE 1588
+///
+/// The standard has two *timescales*. The one it names `PTP` is TAI: it
+/// starts at 1970-01-01 00:00:00 TAI. The one it names `ARB` (arbitrary)
+/// starts wherever the grandmaster chooses, and a grandmaster which sends UTC
+/// announces this one. "The PTP timescale" therefore means TAI, but reads as
+/// if it meant the time of any PTP clock. This documentation does not use
+/// the two names outside this section. It says *PTP time* for whatever the
+/// grandmaster sends, and *UTC* or *TAI* for what that is.
+///
+/// ## Braid has to be told which it is
+///
+/// A grandmaster announces its timescale on the network, but Braid gets only
+/// the number from the camera. The Basler ace 2 (a2A1920-51gcBAS, firmware
+/// 2.4.0) has no feature that tells what was announced.
+/// [utc_offset_secs](Self::utc_offset_secs) therefore says how many seconds
+/// PTP time is ahead of UTC. It is one constant for a whole run, and every
+/// conversion uses it ([PtpStamp::to_utc], [PtpStamp::from_utc]):
+///
+/// ```text
+/// UTC = PTP time − utc_offset_secs
+/// ```
+///
+/// ## The setting is checked at startup
+///
+/// When Strand Camera starts with `PtpSync` triggering, it compares the PTP
+/// time of its camera with the clock of its computer, which must itself be
+/// right. PTP time has to be `utc_offset_secs` ahead, to within half a
+/// second. If it is not, Strand Camera waits up to 60 seconds for it to
+/// become so, because a camera which was just powered on needs some seconds
+/// to follow the grandmaster. After that it stops with an error, which gives
+/// the difference it measured and the setting that fits: 0 for UTC, or the
+/// difference itself if that is from 30 to 45 seconds, which is taken for
+/// TAI. For any other difference it says that the grandmaster sends neither.
+///
+/// The check only compares. It passes with any `utc_offset_secs` that fits
+/// the difference, also one which is neither 0 nor TAI − UTC.
+///
+/// ## What is saved
+///
+/// Braid converts PTP time to UTC before it saves a time. In a `.braidz`
+/// file the `timestamp` columns are UTC, and so are the frame times of an MP4
+/// file which Strand Camera records under Braid. The `device_timestamp`
+/// column of `data2d_distorted` is PTP time as the camera gave it, not
+/// converted. `ptp_utc_offset_secs` in `braid_metadata.yml` is the
+/// `utc_offset_secs` that was used.
+///
+/// Strand-Braid 1.0.0-rc.6 and earlier had no such setting and took PTP time
+/// for UTC. Their files have no `ptp_utc_offset_secs`. If the grandmaster of
+/// such a recording sent TAI, its `timestamp` values are 37 seconds ahead of
+/// UTC.
+///
+/// ## Leap seconds
+///
+/// `utc_offset_secs` is one constant for a run. A leap second during a run is
+/// therefore not handled, and no such run has been tried. After a leap
+/// second, TAI − UTC is another number. For a grandmaster which sends TAI,
+/// set `utc_offset_secs` to it: the error of the startup check names it.
+///
+/// ## Finding out what a grandmaster sends
+///
+/// The startup check measures it, and this is the test that counts. What a
+/// grandmaster announces need not be what it sends: `ptp4l` with hardware
+/// time stamping announces TAI whether or not `phc2sys` keeps the clock of
+/// the network card there, and `ptpd` with its preset `masterslave` announces
+/// TAI also when it sends UTC. To ask a grandmaster what it announces, see
+/// [PtpSync in the User's Guide](https://strawlab.github.io/strand-braid/braid_configuration_and_launching.html#ptpsync--gige-cameras-synchronized-over-the-network-with-ptp).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PtpSyncConfig {
@@ -1567,12 +1667,10 @@ pub struct PtpSyncConfig {
     ///
     /// If this is set, it is transmitted to the cameras.
     pub periodic_signal_period_usec: Option<f64>,
-    /// How many seconds the grandmaster's timescale runs ahead of UTC.
+    /// How many seconds PTP time is ahead of UTC: 0 (the default) when the
+    /// grandmaster sends UTC, 37 when it sends TAI.
     ///
-    /// 0 (the default) when the grandmaster sends UTC on the ARB timescale,
-    /// as `ptpd` in `masteronly` mode and `ptp4l` with software timestamping
-    /// do. 37 (the TAI−UTC offset since 2017) when it uses the PTP
-    /// timescale, as hardware grandmasters do. See [PtpStamp].
+    /// See [PTP time, UTC and TAI](Self#ptp-time-utc-and-tai).
     #[serde(default)]
     pub utc_offset_secs: i32,
 }
@@ -1659,7 +1757,11 @@ pub struct Data2dDistortedRow {
     #[serde(with = "crate::timestamp_f64")]
     /// Timestamp when the camera received the frame.
     pub cam_received_timestamp: FlydraFloatTimestampLocal<HostClock>,
-    /// Timestamp from the camera.
+    /// Timestamp from the camera, as the camera gave it.
+    ///
+    /// With `PtpSync` triggering this is PTP time in nanoseconds, which is
+    /// not always UTC: see
+    /// [PTP time, UTC and TAI](PtpSyncConfig#ptp-time-utc-and-tai).
     pub device_timestamp: Option<u64>,
     /// Frame number from the camera.
     ///
@@ -1717,7 +1819,11 @@ pub struct Data2dDistortedRowF32 {
     #[serde(with = "crate::timestamp_f64")]
     /// Timestamp when the camera received the frame.
     pub cam_received_timestamp: FlydraFloatTimestampLocal<HostClock>,
-    /// timestamp from the camera
+    /// Timestamp from the camera, as the camera gave it.
+    ///
+    /// With `PtpSync` triggering this is PTP time in nanoseconds, which is
+    /// not always UTC: see
+    /// [PTP time, UTC and TAI](PtpSyncConfig#ptp-time-utc-and-tai).
     pub device_timestamp: Option<u64>,
     /// Frame number from the camera.
     ///

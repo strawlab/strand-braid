@@ -57,10 +57,12 @@ pub struct BraidMetadata {
     /// `None` in files saved before this field existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saving_time: Option<jiff::Timestamp>,
-    /// With `PtpSync` triggering, how many seconds the PTP timescale was taken
-    /// to run ahead of UTC when the `timestamp` columns were computed from the
-    /// cameras' `device_timestamp` values. 37 for a grandmaster on the PTP
-    /// (TAI) timescale, 0 for one sending UTC.
+    /// With `PtpSync` triggering, how many seconds PTP time was taken to be
+    /// ahead of UTC when the `timestamp` columns were computed from the
+    /// cameras' `device_timestamp` values: the
+    /// [utc_offset_secs](braid_types::PtpSyncConfig::utc_offset_secs) of the
+    /// run. See
+    /// [PTP time, UTC and TAI](braid_types::PtpSyncConfig#ptp-time-utc-and-tai).
     ///
     /// `None` without `PtpSync` triggering, and in files saved before this
     /// field existed; `PtpSync` recordings among those took the offset as 0.

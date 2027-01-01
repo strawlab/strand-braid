@@ -169,13 +169,14 @@
   `PYLON_CABI` environment variable had to be set for those packages. An
   explicit `PYLON_CABI` still takes precedence.
 * `PtpSync` triggering takes a `utc_offset_secs` setting: how many seconds the
-  PTP grandmaster's timescale runs ahead of UTC. The default, 0, is right for
-  `ptpd` and for `ptp4l` with software timestamping, which send UTC; use 37 for
-  a grandmaster on the PTP timescale (TAI), such as a hardware grandmaster.
-  Previously the cameras' PTP time was always taken as UTC, so with a TAI
-  grandmaster every trigger timestamp was 37 s late and reconstruction latency
-  went unrecorded. The offset used is saved as `ptp_utc_offset_secs` in
-  `braid_metadata.yml`.
+  cameras' PTP time, which is the time of the PTP grandmaster, is ahead of UTC.
+  The default, 0, is right for a grandmaster that sends UTC, such as `ptpd`
+  with its preset `masteronly` or `ptp4l` with software time stamping; use 37
+  for a grandmaster that sends TAI, as hardware grandmasters normally do. Previously the cameras' PTP time was always taken as
+  UTC, so with a grandmaster that sends TAI every trigger timestamp was 37 s
+  late and reconstruction latency went unrecorded. The offset used is saved as
+  `ptp_utc_offset_secs` in `braid_metadata.yml`. See
+  [PTP time, UTC and TAI](https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.PtpSyncConfig.html#ptp-time-utc-and-tai).
 * With `PtpSync` triggering, Strand Camera checks at startup that its camera's
   PTP time is `utc_offset_secs` ahead of the computer's clock, and otherwise
   stops with an error naming the setting to use. A grandmaster that sends
@@ -388,7 +389,7 @@
   not accept.
 * `braid_types::PtpStamp` no longer converts to and from `chrono::DateTime`
   with `TryFrom`, which assumed UTC. Use `PtpStamp::to_utc` and
-  `PtpStamp::from_utc`, which take the timescale's offset from UTC.
+  `PtpStamp::from_utc`, which take the seconds PTP time is ahead of UTC.
   `flydra2::ConnectedCamerasManager::new` and `::new_single_cam` take the
   `PtpSyncConfig` instead of just its period.
 * Removed the `flydra-pt-detect-cfg` crate. Its only export,

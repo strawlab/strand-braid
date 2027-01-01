@@ -75,15 +75,18 @@ waits up to 60 seconds for the mismatch to go away, logging "waiting 1 second
 in case the camera has not yet synchronized to the grandmaster", and stops only
 if it persists.
 
-- About 37 seconds ahead: the grandmaster uses the PTP timescale (TAI). Set
-  `utc_offset_secs` to the whole number of seconds the error names: 37, the
-  TAI−UTC offset since 2017, unless a leap second has changed it since.
+- About 37 seconds ahead: the grandmaster sends TAI. Set `utc_offset_secs` to
+  the whole number of seconds the error names: 37, which TAI has been ahead of
+  UTC since 2017, unless a leap second has changed it since.
 - About 0 seconds ahead: the grandmaster sends UTC. Set `utc_offset_secs = 0`,
   or remove it.
 - Anything else: the grandmaster sends neither. Usually the PTP daemon is not
   running and one of the cameras has become grandmaster, counting from when it
   was powered on; check the daemon as described above. Otherwise, check that
   this computer's clock is synchronized (`timedatectl`).
+
+The reference for PTP time in Braid is
+[PTP time, UTC and TAI](https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.PtpSyncConfig.html#ptp-time-utc-and-tai).
 
 **Camera clocks drifting on first launch.** On the first launch after cameras
 have been powered on it can take several seconds for PTP to bring all camera
