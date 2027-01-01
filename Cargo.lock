@@ -1538,7 +1538,6 @@ dependencies = [
  "dlt",
  "download-verify",
  "flydra-mvg",
- "glam 0.30.10",
  "nalgebra 0.35.0",
  "opencv-ros-camera",
  "serde",
