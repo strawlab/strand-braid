@@ -521,7 +521,7 @@ slow-tests:
   when: manual
   script:
     - _packaging/setup-ubuntu-apt-proxy.sh
-    - apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git pkg-config libclang-dev curl build-essential libvpx-dev zip
+    - apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git pkg-config libclang-dev curl build-essential libvpx-dev zip ffmpeg
     - cc --version
 
     - export CARGO_HOME="$CI_PROJECT_DIR/.cargo-proj"
