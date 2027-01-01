@@ -290,23 +290,16 @@ fn run_sqpnp<'a>(
     points: &'a [AprilTagCorrespondingPoint<f64>],
     intrinsics: &NamedIntrinsicParameters<f64>,
 ) -> Result<CamSolution<'a>, MyError> {
-    use glam::f32::{Vec2, Vec3};
-
-    let p2ds: Vec<(f64, f64)> = points
+    let p2ds: Vec<_> = points
         .iter()
-        .map(|p| normalize_point(&intrinsics.intrinsics, (p.image_point[0], p.image_point[1])))
+        .map(|p| {
+            let (x, y) = normalize_point(&intrinsics.intrinsics, p.image_point.into());
+            [x as f32, y as f32].into()
+        })
         .collect();
-    let p2ds: Vec<Vec2> = p2ds
+    let p3ds: Vec<_> = points
         .iter()
-        .map(|p| Vec2::new(p.0 as f32, p.1 as f32))
-        .collect();
-    let p3ds: Vec<(f64, f64, f64)> = points
-        .iter()
-        .map(|p| (p.object_point[0], p.object_point[1], p.object_point[2]))
-        .collect();
-    let p3ds: Vec<Vec3> = p3ds
-        .iter()
-        .map(|p| Vec3::new(p.0 as f32, p.1 as f32, p.2 as f32))
+        .map(|p| p.object_point.map(|x| x as f32).into())
         .collect();
 
     let mut solver = sqpnp::Solver::<sqpnp::DefaultParameters>::new();
