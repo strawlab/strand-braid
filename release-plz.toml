@@ -12,6 +12,8 @@ semver_check = true
 [[package]]
 name = "braid-mvg"
 release = true
+# Reserve GitHub's Latest badge for Strand-Braid application releases.
+git_release_latest = false
 
 [changelog]
 header = """# Changelog
