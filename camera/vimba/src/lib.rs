@@ -6,8 +6,8 @@ use std::{convert::TryInto, pin::Pin};
 use machine_vision_formats as formats;
 
 use vmbc_sys::{
-    VmbCameraInfo_t, VmbErrorType, VmbFeaturePersistSettings_t, VmbFrame_t, VmbFrameCallback,
-    VmbFrameStatusType, VmbHandle_t, VmbVersionInfo_t,
+    VmbCameraInfo_t, VmbErrorType, VmbFeaturePersistSettings_t, VmbFilePathChar_t, VmbFrame_t,
+    VmbFrameCallback, VmbFrameStatusType, VmbHandle_t, VmbVersionInfo_t,
 };
 
 fn err_str(err: i32) -> &'static str {
@@ -102,6 +102,8 @@ pub enum Error {
     UnknownPixelFormat { fmt: String },
     #[error("unknown pixel format code 0x{code:X}")]
     UnknownPixelFormatCode { code: u32 },
+    #[error("Vimba settings path contains a NUL character")]
+    NulInSettingsPath,
     #[error("invalid call")]
     InvalidCall {},
     #[cfg(target_os = "windows")]
@@ -668,13 +670,12 @@ impl<'lib> Camera<'lib> {
         out_path: P,
         p_settings: &VmbFeaturePersistSettings_t,
     ) -> Result<()> {
-        let mut buf = path_to_bytes(out_path);
-        buf.push(0);
+        let buf = settings_path(out_path.as_ref())?;
         let sz = std::mem::size_of::<VmbFeaturePersistSettings_t>();
         let sz = sz.try_into().unwrap(); // convert to u32 from usize
         vimba_call!(self.vimba_lib.VmbSettingsSave(
             self.handle,
-            buf.as_ptr() as *const i8,
+            buf.as_ptr(),
             p_settings as *const _,
             sz
         ))?;
@@ -686,13 +687,12 @@ impl<'lib> Camera<'lib> {
         in_path: P,
         p_settings: &VmbFeaturePersistSettings_t,
     ) -> Result<()> {
-        let mut buf = path_to_bytes(in_path);
-        buf.push(0);
+        let buf = settings_path(in_path.as_ref())?;
         let sz = std::mem::size_of::<VmbFeaturePersistSettings_t>();
         let sz = sz.try_into().unwrap(); // convert to u32 from usize
         vimba_call!(self.vimba_lib.VmbSettingsLoad(
             self.handle,
-            buf.as_ptr() as *const i8,
+            buf.as_ptr(),
             p_settings as *const _,
             sz
         ))?;
@@ -964,26 +964,55 @@ pub fn pixel_format_to_str(pixfmt: formats::pixel_format::PixFmt) -> Result<&'st
 //     }
 // }
 
-/// Convert path to bytes
-///
-/// From https://stackoverflow.com/a/57667836/1633026
-#[cfg(unix)]
-fn path_to_bytes<P: AsRef<std::path::Path>>(path: P) -> Vec<u8> {
-    use std::os::unix::ffi::OsStrExt;
-    path.as_ref().as_os_str().as_bytes().to_vec()
+/// VmbC expects a NUL-terminated wchar_t path on Windows and char elsewhere.
+fn settings_path(path: &std::path::Path) -> Result<Vec<VmbFilePathChar_t>> {
+    #[cfg(windows)]
+    let mut buf: Vec<_> = {
+        use std::os::windows::ffi::OsStrExt;
+        path.as_os_str().encode_wide().collect()
+    };
+    #[cfg(unix)]
+    let mut buf: Vec<_> = {
+        use std::os::unix::ffi::OsStrExt;
+        path.as_os_str()
+            .as_bytes()
+            .iter()
+            .map(|&b| b as VmbFilePathChar_t)
+            .collect()
+    };
+    if buf.contains(&0) {
+        return Err(Error::NulInSettingsPath);
+    }
+    buf.push(0);
+    Ok(buf)
 }
 
-/// Convert path to bytes
-///
-/// From https://stackoverflow.com/a/57667836/1633026
-#[cfg(not(unix))]
-fn path_to_bytes<P: AsRef<std::path::Path>>(path: P) -> Vec<u8> {
-    // On Windows, could use std::os::windows::ffi::OsStrExt to encode_wide(),
-    // but you end up with a Vec<u16> instead of a Vec<u8>, so that doesn't
-    // really help. This is probably wrong for paths with non ascii characters,
-    // but the Vimba docs don't specify what encoding is used, so it is hard to
-    // know the right thing to do.
-    path.as_ref().to_string_lossy().to_string().into_bytes()
+#[test]
+fn settings_path_rejects_embedded_nul() {
+    assert!(matches!(
+        settings_path(std::path::Path::new("camera\0.xml")),
+        Err(Error::NulInSettingsPath)
+    ));
+}
+
+#[cfg(windows)]
+#[test]
+fn settings_path_is_nul_terminated_utf16() {
+    let path = "測定📷.xml";
+    let expected: Vec<_> = path.encode_utf16().chain([0]).collect();
+    assert_eq!(settings_path(std::path::Path::new(path)).unwrap(), expected);
+}
+
+#[cfg(unix)]
+#[test]
+fn settings_path_preserves_non_utf8_bytes() {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::OsStr::from_bytes(b"camera-\xff.xml");
+    let buf = settings_path(std::path::Path::new(path)).unwrap();
+    assert_eq!(
+        buf.iter().map(|&b| b as u8).collect::<Vec<_>>(),
+        b"camera-\xff.xml\0"
+    );
 }
 
 #[test]
