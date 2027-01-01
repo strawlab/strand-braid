@@ -163,7 +163,7 @@ jobs:
             braid-offline-retrack compute-flydra1-compat braid-process-video \
             flytrax-csv-to-braidz braidz-mcsc fmf gocal cal-to-xml \
             align-calibration braid-april-cal-cli braidz-export-rrd \
-            rerun-braidz-viewer braidz-cli strand-convert show-timestamps \
+            rerun-braidz-viewer rerun-importer-braidz braidz-cli strand-convert show-timestamps \
             ffmpeg-rewriter-doctor mp4-bframe-doctor mp4-misp-inserter; do
             cp "target/release/$bin" build/
           done

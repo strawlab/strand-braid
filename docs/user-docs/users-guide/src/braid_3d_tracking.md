@@ -110,7 +110,8 @@ instant.
 ## Visualizing live tracking with Rerun
 
 [Rerun](https://rerun.io/) can display the current tracking state in real time
-as Braid runs. Start the Rerun viewer in one terminal:
+as Braid runs. After [installing Rerun](./installation.md#installing-rerun),
+start the viewer in one terminal:
 
 ```sh
 rerun

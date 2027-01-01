@@ -5,18 +5,15 @@
 use braid_mvg::rerun_io::AsRerunTransform3D;
 use braid_types::CamNum;
 use braidz_types::camera_name_from_filename;
-use eyre::{OptionExt, WrapErr};
+use eyre::OptionExt;
 use frame_source::{ImageData, Timestamp};
 use mp4_writer::Mp4Writer;
-use re_sdk::external::re_types_core::external::anyhow;
 use re_sdk_types::{
-    archetypes::{EncodedImage, Pinhole, Points2D, Points3D},
-    components::PinholeProjection,
+    archetypes::{EncodedImage, Pinhole, Points2D, Points3D, TextLog},
+    components::{PinholeProjection, TextLogLevel},
 };
 use std::io::{Read, Seek};
 use strand_dynamic_frame::DynamicFrameOwned;
-
-use re_sdk::external::re_importer;
 
 use std::collections::BTreeMap;
 
@@ -95,15 +92,35 @@ impl OfflineBraidzRerunLogger {
         self.rec
     }
 
+    // Rerun only shows stderr from successful external importers at debug
+    // level. Keep conversion diagnostics with the data in the viewer and RRD.
+    fn warn(&self, message: String) -> eyre::Result<()> {
+        tracing::warn!("{message}");
+        self.rec.log(
+            "braidz/diagnostics",
+            &TextLog::new(message).with_level(TextLogLevel::WARN),
+        )?;
+        Ok(())
+    }
+
+    fn error(&self, message: String) -> eyre::Result<()> {
+        tracing::error!("{message}");
+        self.rec.log(
+            "braidz/diagnostics",
+            &TextLog::new(message).with_level(TextLogLevel::ERROR),
+        )?;
+        Ok(())
+    }
+
     pub fn add_camera_info(&mut self, cam_info: &braidz_types::CamInfo) -> eyre::Result<()> {
         for (cam_name, camn) in cam_info.camid2camn.iter() {
             let base_path = format!("{CAMERA_BASE_PATH}/{cam_name}");
             let raw_path = format!("{base_path}/raw");
 
             {
-                tracing::warn!(
+                self.warn(format!(
                     "Creating wrong pinhole transform for camera {cam_name} to enable better auto-view in rerun."
-                );
+                ))?;
                 let pinhole =
                     Pinhole::new(PinholeProjection::from_focal_length_and_principal_point(
                         (1.0, 1.0),
@@ -165,12 +182,13 @@ impl OfflineBraidzRerunLogger {
             Err(braid_mvg::MvgError::RerunUnsupportedIntrinsics) => {
                 let lin_path = format!("{base_path}/lin"); // undistorted = linear
                 if !self.did_show_2499_warning {
-                    tracing::warn!(
+                    self.warn(
                         "You have one or more cameras with distortion. While \
                         https://github.com/rerun-io/rerun/issues/2499 is not \
                         resolved, camera images, models, and coordinates will \
                         be linearized (undistorted)."
-                    );
+                            .into(),
+                    )?;
                     self.did_show_2499_warning = true;
                 }
                 // Linearize camera model, which drops distortions. (Potential
@@ -329,11 +347,11 @@ impl OfflineBraidzRerunLogger {
                 // to stop drawing previous detections now.
                 if let Some(prior_frame) = self.last_data2d.remove(&ent_path) {
                     if row.frame != prior_frame + 1 {
-                        tracing::warn!(
+                        self.warn(format!(
                             "skipped frames for {path_base}. Expected {}, found {}",
                             prior_frame + 1,
                             row.frame
-                        );
+                        ))?;
                     }
                     self.rec.log(ent_path, &Points2D::new(EMPTY_POSITION))?;
                 }
@@ -358,11 +376,11 @@ impl OfflineBraidzRerunLogger {
                 // to stop drawing previous detections now.
                 if let Some(prior_frame) = self.last_data2d.remove(&ent_path) {
                     if row.frame != prior_frame + 1 {
-                        tracing::warn!(
+                        self.warn(format!(
                             "skipped frames for {path_base}. Expected {}, found {}",
                             prior_frame + 1,
                             row.frame
-                        );
+                        ))?;
                     }
                     self.rec.log(ent_path, &Points2D::new(EMPTY_POSITION))?;
                 }
@@ -512,13 +530,15 @@ pub fn braidz_into_rec<R: Read + Seek>(
     // Process camera calibrations
     if let Some(cal) = &archive.calibration_info {
         if cal.water.is_some() {
-            tracing::error!("omitting water");
+            rrd_logger.error("Water refraction is omitted from the visualization".into())?;
         }
         for (cam_name, cam) in cal.cameras.cams_by_name().iter() {
             match rrd_logger.add_camera_calibration(cam_name, cam) {
                 Ok(()) => {}
                 Err(e) => {
-                    tracing::error!("Could not add calibration for camera \"{cam_name}\": {e}");
+                    rrd_logger.error(format!(
+                        "Could not add calibration for camera \"{cam_name}\": {e}"
+                    ))?;
                 }
             }
         }
@@ -528,10 +548,13 @@ pub fn braidz_into_rec<R: Read + Seek>(
 
     // Do braid timestamps exist? Assume first row is representative of entire
     // dataset.
-    let row0 = archive.iter_data2d_distorted()?.next().unwrap()?;
+    let row0 = archive
+        .iter_data2d_distorted()?
+        .next()
+        .ok_or_eyre("No rows in data2d_distorted")??;
     let has_braid_timestamps = row0.timestamp.is_some();
     if !has_braid_timestamps {
-        tracing::warn!("No braid timestamps in 2D data");
+        rrd_logger.warn("No braid timestamps in 2D data".into())?;
     }
 
     // Process 2D point detections
@@ -569,99 +592,4 @@ fn argmin(arr: &[f64]) -> Option<usize> {
 fn test_argmin() {
     assert_eq!(argmin(&[1.0, -1.0, 10.0]), Some(1));
     assert_eq!(argmin(&[]), None);
-}
-
-/// A custom [`re_importer::Importer`] that loads a .braidz file.
-pub struct BraidzLoader;
-
-const NAME: &str = "strawlab.rerun.importers.braidz";
-impl re_importer::Importer for BraidzLoader {
-    fn name(&self) -> re_importer::ImporterName {
-        NAME.into()
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn import_from_path(
-        &self,
-        settings: &re_importer::ImporterSettings,
-        filepath: std::path::PathBuf,
-        tx: re_sdk::external::crossbeam::channel::Sender<re_importer::ImportedData>,
-    ) -> Result<(), re_importer::ImporterError> {
-        self.ensure_path(&filepath)?;
-
-        let archive =
-            anyhow::Context::with_context(braidz_parser::braidz_parse_path(&filepath), || {
-                format!("Parsing file {}", filepath.display())
-            })?;
-
-        self.load_from_archive(archive, settings, tx)
-    }
-
-    fn import_from_file_contents(
-        &self,
-        settings: &re_importer::ImporterSettings,
-        filepath: std::path::PathBuf,
-        contents: std::borrow::Cow<'_, [u8]>,
-        tx: re_sdk::external::crossbeam::channel::Sender<re_importer::ImportedData>,
-    ) -> Result<(), re_importer::ImporterError> {
-        self.ensure_path(&filepath)?;
-        let rdr = std::io::Cursor::new(contents);
-        let display_name = format!("{}", filepath.display());
-
-        let archive = braidz_parser::braidz_parse_reader(rdr, display_name)
-            .with_context(|| format!("Parsing file {}", filepath.display()))
-            .map_err(e2a)?;
-
-        self.load_from_archive(archive, settings, tx)
-    }
-}
-
-impl BraidzLoader {
-    fn ensure_path(&self, filepath: &std::path::Path) -> Result<(), re_importer::ImporterError> {
-        if filepath.is_dir() {
-            return Err(re_importer::ImporterError::Incompatible(
-                filepath.to_path_buf(),
-            ));
-        }
-        let extension = filepath.extension();
-        if extension.map(|x| x.to_str()) != Some(Some("braidz")) {
-            return Err(re_importer::ImporterError::Incompatible(
-                filepath.to_path_buf(),
-            ));
-        }
-
-        Ok(())
-    }
-    fn load_from_archive<R: Read + Seek>(
-        &self,
-        archive: braidz_parser::BraidzArchive<R>,
-        _settings: &re_importer::ImporterSettings,
-        tx: re_sdk::external::crossbeam::channel::Sender<re_importer::ImportedData>,
-    ) -> Result<(), re_importer::ImporterError> {
-        // Should we do something with settings like get the store_id?
-
-        // Initiate recording to memory store
-        let rec = re_sdk::RecordingStreamBuilder::new(env!("CARGO_PKG_NAME"))
-            .buffered()
-            .map_err(|e| anyhow::anyhow!("failed to create RecordingStream: {e}"))?;
-        let memory_store = rec.memory();
-
-        braidz_into_rec(archive, rec, false).map_err(e2a)?;
-
-        // Send the messages in the memory store.
-        for msg in memory_store.take().into_iter() {
-            let data = re_importer::ImportedData::LogMsg {
-                importer_name: NAME.into(),
-                msg,
-            };
-            if tx.send(data).is_err() {
-                break; // The other end has decided to hang up, not our problem.
-            }
-        }
-        Ok(())
-    }
-}
-
-fn e2a(err: eyre::Report) -> anyhow::Error {
-    anyhow::anyhow!("eyre::Report {err}")
 }

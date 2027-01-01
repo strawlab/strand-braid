@@ -51,6 +51,11 @@ After that the programs run normally.
 
 ## Running
 
+For optional Rerun visualization, download the rerun-cli binary from
+https://github.com/rerun-io/rerun/releases/tag/0.47.0
+and install it as `rerun` on your PATH. See the installation instructions at
+https://strawlab.github.io/strand-braid/installation.html#installing-rerun
+
 Everything is run from the Terminal. Open Terminal in the unzipped folder and
 run, for example:
 

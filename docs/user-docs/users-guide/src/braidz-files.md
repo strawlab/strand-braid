@@ -12,8 +12,21 @@ A viewer for `.braidz` files is at [braidz.strawlab.org](https://braidz.strawlab
 ## Visualizing with Rerun
 
 [Rerun](https://rerun.io/) can display a `.braidz` file as an interactive 3D
-reconstruction alongside the 2D detections from each camera. Use
-`braidz-export-rrd` to produce a Rerun `.rrd` file, then open it with `rerun`:
+reconstruction alongside the 2D detections from each camera.
+After [installing Rerun](./installation.md#installing-rerun), run
+
+```sh
+rerun-braidz-viewer recording.braidz
+```
+
+The launcher checks the viewer version and makes the accompanying
+`rerun-importer-braidz` available to Rerun. Keep the two programs together.
+If the importer is on your `PATH` when Rerun starts, you can also open a
+`.braidz` file directly from Rerun. Check `braidz/diagnostics` in the viewer
+for conversion warnings, including limitations of the camera model.
+
+To save the visualization for later, export an `.rrd` file and open it with
+`rerun`:
 
 ```sh
 braidz-export-rrd <recording.braidz>

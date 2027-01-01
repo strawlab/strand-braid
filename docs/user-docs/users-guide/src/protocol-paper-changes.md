@@ -18,7 +18,7 @@ before starting Braid in step K2.
 | Step | What to do with 1.0.0 |
 | :--- | :--- |
 | B2 | Install pylon 26.11.2 for the bundled Basler camera library. |
-| B5, I6, L3, M3 | Use Rerun 0.47 for calibration, live viewing and exported recordings. |
+| B5, I6, L3, M2, M3 | Install Rerun 0.47 for calibration, live viewing and opening recordings. |
 | C1–C3 | Use the 1.0.0 package names below. |
 | F1, F3b, Troubleshooting 3 | Keep the protocol’s clock settings. Strand Camera checks synchronization at startup. |
 | F3d | Open a `Predicted URL:` from the log. The terminal no longer shows a QR code. |
@@ -47,7 +47,7 @@ Check the Basler `.pfs` file used in F1d. With pylon 26, enabling chunk mode
 can leave GigE images without timestamps. If Strand Camera reports missing
 timestamps, set `ChunkModeActive` to `0` in that file and restart Braid.
 
-### B5, I6, L3, M3. Rerun
+### B5, I6, L3, M2, M3. Rerun
 
 The command in B5 leaves the Rerun version unspecified. Choose the row
 for the Strand-Braid release that produces the live stream (L3) or writes
@@ -56,12 +56,13 @@ the `.rrd` file (`braid-april-cal-cli --rerun-save` in I4 or
 
 | Strand-Braid | Bundled Rerun SDK | Install the matching viewer in B5 |
 | :--- | :--- | :--- |
-| 1.0.0-rc.6 | 0.33.0 | `python -m pip install rerun-sdk==0.33.0` |
-| 1.0.0 | 0.47.0 | `python -m pip install rerun-sdk==0.47.0` |
+| 1.0.0-rc.6 | 0.33.0 | [Download Rerun 0.33.0](https://github.com/rerun-io/rerun/releases/tag/0.33.0) |
+| 1.0.0 | 0.47.0 | [Download Rerun 0.47.0](https://github.com/rerun-io/rerun/releases/tag/0.47.0) |
 
 For a development build, check the Rerun version printed by
-`braidz-export-rrd --version`. For step M2, open the original `.braidz`
-file directly with the bundled `rerun-braidz-viewer`.
+`braidz-export-rrd --version`. For step M2 with Strand-Braid 1.0.0, run
+`rerun-braidz-viewer recording.braidz` with the viewer from B5 on your `PATH`.
+The launcher uses the [separately installed viewer](./installation.md#installing-rerun).
 
 ### C. Install Strand-Braid
 

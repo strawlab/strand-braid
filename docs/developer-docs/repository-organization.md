@@ -34,7 +34,7 @@
  - braidz-viewer (braidz/braidz-viewer) - web based quick .braidz viewer
  - flytrax-csv-to-braidz (braidz/flytrax-csv-to-braidz) - convert .csv file saved by flytrax in strand-cam to .braidz format
  - pybraidz-chunked-iter (braidz/braidz-parser/braidz-chunked-iter/pybraidz-chunked-iter) - Python bindings for braidz-chunked-iter
- - rerun-braidz-viewer (braidz/braidz-rerun/rerun-braidz-viewer) - a build of the rerun viewer which can directly visualize .braidz files
+ - rerun-braidz-viewer (braidz/braidz-rerun/rerun-braidz-viewer) - launch an external Rerun viewer for a .braidz file
 </details>
 
 ### `strand-cam/` - single camera application

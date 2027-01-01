@@ -3,6 +3,7 @@ Encoding=UTF-8
 Version=0.1.0
 Type=Application
 Categories=Application
+TryExec=rerun
 Exec=/usr/bin/rerun-braidz-viewer %f
 Name=Rerun Braidz Viewer
 Terminal=false

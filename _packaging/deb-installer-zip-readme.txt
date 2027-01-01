@@ -51,6 +51,11 @@ navigator. Alternatively, you can install it from the command line:
 
 ## Running
 
+For optional Rerun visualization, download the rerun-cli binary from
+https://github.com/rerun-io/rerun/releases/tag/0.47.0
+and install it as `rerun` on your PATH. See the installation instructions at
+https://strawlab.github.io/strand-braid/installation.html#installing-rerun
+
 There are various ways to run Braid and Strand Camera. To get started, run
 strand camera for your camera. A single `strand-cam` program supports both
 camera vendors; choose the driver with the `--camera-backend` argument.

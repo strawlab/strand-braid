@@ -36,6 +36,11 @@ then also looks in the folder of the file the link points to.
 
 ## Running
 
+For optional Rerun visualization, download the rerun-cli binary from
+https://github.com/rerun-io/rerun/releases/tag/0.47.0
+and install it as `rerun.exe` on your PATH. See the installation instructions at
+https://strawlab.github.io/strand-braid/installation.html#installing-rerun
+
 Everything is run from the Windows command line -- open PowerShell or the
 Command Prompt (`cmd.exe`) in the unzipped folder and run, for example:
 

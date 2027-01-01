@@ -23,6 +23,7 @@ ffmpeg-rewriter-doctor usr/bin
 mp4-bframe-doctor usr/bin
 mp4-misp-inserter usr/bin
 rerun-braidz-viewer usr/bin
+rerun-importer-braidz usr/bin
 show-timestamps usr/bin
 strand-cam usr/bin
 strand-cam-flydratrax usr/bin

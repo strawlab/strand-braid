@@ -22,7 +22,9 @@
   Set `ffmpeg_codec = "h264_nvenc"` to request NVIDIA encoding or
   `codec = "openh264"` to retain the previous built-in default. See
   [Choosing an encoder](docs/user-docs/users-guide/src/processing-saved-videos.md#choosing-an-encoder).
-* Use Rerun 0.47 for live visualization and new `.rrd` files.
+* [Install Rerun 0.47 separately](docs/user-docs/users-guide/src/installation.md#installing-rerun)
+  for live visualization, `rerun-braidz-viewer` and opening new `.rrd` files.
+  The included `rerun-importer-braidz` lets Rerun open `.braidz` files directly.
 * The bundled Basler camera library requires pylon 26.11.2. For the other
   changes to the published procedure, see
   [Following the Braid protocol with 1.0.0](docs/user-docs/users-guide/src/protocol-paper-changes.md).

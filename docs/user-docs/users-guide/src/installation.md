@@ -65,6 +65,26 @@ Differences from the Linux installation:
   the [LED box](./led_box.md) or the trigger box, use the port your system
   gives the device (on Windows `COM3`, `COM4`, …).
 
+### Installing Rerun
+
+Strand-Braid 1.0.0 includes a launcher and an importer. For live visualization
+and opening `.braidz` files in Rerun, download the viewer from the **Assets**
+section of the [Rerun 0.47.0 GitHub release](https://github.com/rerun-io/rerun/releases/tag/0.47.0).
+
+| Platform | Download | Rename to |
+| :--- | :--- | :--- |
+| Linux (x86_64) | `rerun-cli-0.47.0-x86_64-unknown-linux-gnu` | `rerun` |
+| macOS (Apple Silicon) | `rerun-cli-0.47.0-aarch64-apple-darwin` | `rerun` |
+| Windows (x86_64) | `rerun-cli-0.47.0-x86_64-pc-windows-msvc.exe` | `rerun.exe` |
+
+On Linux and macOS, run `chmod +x rerun` in the folder containing the renamed
+file. On all platforms, put the executable in a folder on your `PATH` and
+run `rerun --version` to check that it reports 0.47.0. For the Linux desktop
+entry, `rerun` must also be on the desktop session's `PATH`.
+
+You can [export an RRD or use the web viewer](./braidz-files.md#viewer)
+without installing Rerun.
+
 ### Checking a download
 
 Beside each `.zip` on the releases page is a checksum file of the same name

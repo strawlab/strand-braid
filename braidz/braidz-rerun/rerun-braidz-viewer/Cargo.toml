@@ -1,18 +1,22 @@
 [package]
 name = "rerun-braidz-viewer"
-version = "0.1.0"
+default-run = "rerun-braidz-viewer"
+version.workspace = true
 edition = "2024"
 license = "MIT OR Apache-2.0"
-description = "a build of the rerun viewer which can directly visualize .braidz files"
+description = "launch an external Rerun viewer for a .braidz file"
 
 [dependencies]
+clap.workspace = true
+eyre.workspace = true
 re_build_info.workspace = true
-rerun = { workspace = true, features = ["run", "native_viewer", "default"] }
+re_sdk.workspace = true
 
+braidz-parser.workspace = true
 braidz-rerun.workspace = true
 
-[build-dependencies]
-re_build_tools.workspace = true
+[dev-dependencies]
+download-verify.workspace = true
 
 [lints]
 workspace = true
