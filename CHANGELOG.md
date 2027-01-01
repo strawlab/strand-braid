@@ -168,6 +168,10 @@
   executable, as the Windows and macOS `.zip` packages ship it. Previously the
   `PYLON_CABI` environment variable had to be set for those packages. An
   explicit `PYLON_CABI` still takes precedence.
+* Braid checks the trigger configuration before launching cameras. It rejects
+  the unimplemented `DeviceTimestamp` mode and requires a finite
+  `periodic_signal_period_usec` of at least 2 µs for `PtpSync`. A zero
+  period previously caused a division by zero.
 * `PtpSync` triggering takes a `utc_offset_secs` setting: how many seconds the
   cameras' PTP time, which is the time of the PTP grandmaster, is ahead of UTC.
   The default, 0, is right for a grandmaster that sends UTC, such as `ptpd`

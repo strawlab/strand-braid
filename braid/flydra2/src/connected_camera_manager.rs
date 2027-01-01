@@ -166,7 +166,8 @@ impl ConnectedCamerasManager {
             // slightly faster clock will result in an impossible negative frame
             // number.
             let periodic_signal_period_nsec = (periodic_signal_period_usec * 1000.0) as u64;
-            let n_ticks = launch_time_ptp.get() / periodic_signal_period_nsec - 1;
+            // A period longer than the time since the PTP epoch has no prior tick.
+            let n_ticks = (launch_time_ptp.get() / periodic_signal_period_nsec).saturating_sub(1);
             launch_time_ptp = PtpStamp::new(n_ticks * periodic_signal_period_nsec);
         }
 
@@ -891,9 +892,9 @@ mod tests {
     /// same amount, so that synced frame numbers still count from launch.
     #[test]
     fn launch_time_is_in_ptp_time() {
-        let launch_time_ptp = |utc_offset_secs| {
+        let launch_time_ptp = |utc_offset_secs, period_usec| {
             let ptp_sync = PtpSyncConfig {
-                periodic_signal_period_usec: Some(10_000.0),
+                periodic_signal_period_usec: Some(period_usec),
                 utc_offset_secs,
             };
             ConnectedCamerasManager::new(
@@ -907,8 +908,10 @@ mod tests {
             .launch_time_ptp
             .get()
         };
-        let utc = launch_time_ptp(0);
-        let tai = launch_time_ptp(37);
+        // With no complete period since the epoch, rounding back stops at zero.
+        assert_eq!(launch_time_ptp(0, 1e16), 0);
+        let utc = launch_time_ptp(0, 10_000.0);
+        let tai = launch_time_ptp(37, 10_000.0);
         let ahead_nanos = tai - utc;
         // Both launch times are rounded to the 10 ms period and were taken a
         // moment apart.

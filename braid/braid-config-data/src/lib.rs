@@ -13,6 +13,14 @@ pub enum Error {
         "Braid does not support trigger_type = \"DeviceTimestamp\". Use PtpSync for compatible PTP cameras or TriggerboxV1 for hardware triggers."
     )]
     UnsupportedDeviceTimestamp,
+    #[error(
+        "PtpSync requires periodic_signal_period_usec in [trigger], for example 25000.0 for 40 fps"
+    )]
+    MissingPtpPeriod,
+    #[error(
+        "Invalid periodic_signal_period_usec = {0} in [trigger]. Use a finite value of at least 2 microseconds within the camera's supported range, for example 25000.0 for 40 fps."
+    )]
+    InvalidPtpPeriod(f64),
     #[error("lookup error on variable: {source}")]
     ShellExpandLookupVarError {
         #[from]
@@ -324,8 +332,19 @@ fn parse_config(contents: &str) -> Result<BraidConfig> {
         }
     };
     // Check live Braid support here so archived configurations still deserialize.
-    if matches!(cfg.trigger, TriggerType::DeviceTimestamp) {
-        return Err(Error::UnsupportedDeviceTimestamp);
+    match &cfg.trigger {
+        TriggerType::DeviceTimestamp => return Err(Error::UnsupportedDeviceTimestamp),
+        TriggerType::PtpSync(ptp) => {
+            let period = ptp
+                .periodic_signal_period_usec
+                .ok_or(Error::MissingPtpPeriod)?;
+            // Strand Camera compares against half the period in whole microseconds.
+            // Braid converts the period to u64 nanoseconds for frame numbering.
+            if !(period >= 2.0 && period * 1000.0 < u64::MAX as f64) {
+                return Err(Error::InvalidPtpPeriod(period));
+            }
+        }
+        TriggerType::TriggerboxV1(_) | TriggerType::FakeSync(_) => {}
     }
     Ok(cfg)
 }
@@ -333,6 +352,28 @@ fn parse_config(contents: &str) -> Result<BraidConfig> {
 #[cfg(test)]
 mod trigger_tests {
     use super::*;
+
+    #[test]
+    fn live_ptp_requires_a_usable_period() {
+        let config = r#"
+            cameras = []
+            [trigger]
+            trigger_type = "PtpSync"
+        "#;
+        assert!(matches!(parse_config(config), Err(Error::MissingPtpPeriod)));
+        let parse = |value| parse_config(&format!("{config}periodic_signal_period_usec = {value}"));
+        for value in [
+            "-1.0", "0.0", "0.0001", "1.999", "nan", "inf", "-inf", "1e30",
+        ] {
+            assert!(
+                matches!(parse(value), Err(Error::InvalidPtpPeriod(_))),
+                "{value}"
+            );
+        }
+        for value in ["2.0", "25000.0", "16666.667"] {
+            parse(value).unwrap();
+        }
+    }
 
     #[test]
     fn device_timestamp_is_readable_but_unsupported_for_live_braid() {

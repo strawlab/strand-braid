@@ -94,8 +94,9 @@ periodic_signal_period_usec = 25000.0
 # utc_offset_secs = 0
 ```
 
-The **camera frame rate is set by `periodic_signal_period_usec`** — it is the
-interval between triggers, in microseconds. For example `25000.0` gives 40 fps,
+**`periodic_signal_period_usec` is required.** It sets the interval between
+triggers in microseconds. Use a finite value of at least 2 µs within your
+camera's supported range. For example `25000.0` gives 40 fps,
 `20000.0` gives 50 fps, and `10000.0` gives 100 fps.
 
 > **Warning:** Do not set the period shorter than the camera exposure time

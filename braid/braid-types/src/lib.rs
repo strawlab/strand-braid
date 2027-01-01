@@ -1667,7 +1667,8 @@ const fn default_query_dt() -> std::time::Duration {
 pub struct PtpSyncConfig {
     /// The period of the periodic signal.
     ///
-    /// If this is set, it is transmitted to the cameras.
+    /// Live Braid requires a finite period of at least 2 microseconds and
+    /// transmits it to the cameras. Older configurations may omit it.
     pub periodic_signal_period_usec: Option<f64>,
     /// How many seconds PTP time is ahead of UTC: 0 (the default) when the
     /// grandmaster sends UTC, 37 when it sends TAI.
