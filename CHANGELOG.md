@@ -231,6 +231,9 @@
 
 ### Changed
 
+* The welcome message of Strand Camera names the version without the git
+  revision, as in `strand-cam 1.0.0`. `strand-cam --version` still shows the
+  revision, and the log has it at the `debug` level.
 * `braidz-cli --frame-by-frame` shows times of day in the time zone of the
   recording, where the file names it (see `original_recording_time_zone`
   above). Times after a change to or from daylight saving time during a

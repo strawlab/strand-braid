@@ -2685,8 +2685,10 @@ where
             contact Andrew Straw <straw@bio.uni-freiburg.de>. This program will check for new \
             versions automatically. To disable printing this message and checking for new \
             versions, set the environment variable DISABLE_VERSION_CHECK=1.",
-            app_name, app_version,
+            app_name,
+            release_version(&app_version),
         );
+        debug!("Built from git revision {}.", env!("GIT_HASH"));
 
         let store_for_version_check = shared_store_arc.clone();
         // Build the version-check client once and reuse it for every check.
@@ -3071,11 +3073,32 @@ fn to_eyre<T>(e: SendError<T>) -> eyre::Report {
     eyre!("SendError: {e} {e:?}")
 }
 
+/// The version under which a release is known: `version` without its build
+/// metadata, which is the git revision. `strand-cam --version` shows both.
+fn release_version(version: &semver::Version) -> semver::Version {
+    semver::Version {
+        build: semver::BuildMetadata::EMPTY,
+        ..version.clone()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     use std::net::Ipv4Addr;
+
+    #[test]
+    fn release_version_has_no_git_revision() {
+        for (full, release) in [
+            ("1.0.0+65d2c84009eb", "1.0.0"),
+            ("1.0.1-rc.1+65d2c84009eb", "1.0.1-rc.1"),
+            ("1.0.0", "1.0.0"),
+        ] {
+            let full = semver::Version::parse(full).unwrap();
+            assert_eq!(release_version(&full).to_string(), release);
+        }
+    }
 
     #[test]
     fn default_mp4_codec_prefers_tested_ffmpeg_nvenc() {
