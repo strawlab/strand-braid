@@ -69,21 +69,19 @@ switch settings.
 clock".** Braid converts the cameras' PTP time to UTC using `utc_offset_secs`
 in the `[trigger]` section of the Braid configuration (see
 [PtpSync](./braid_configuration_and_launching.md#ptpsync--gige-cameras-synchronized-over-the-network-with-ptp)),
-and each camera checks this at startup. Because a camera which has just been
-powered on can take some seconds to follow the grandmaster, Strand Camera first
-waits up to 60 seconds for the mismatch to go away, logging "waiting 1 second
-in case the camera has not yet synchronized to the grandmaster", and stops only
-if it persists.
+and each camera checks this at startup. Strand Camera waits for the camera
+clock to converge to the master without a timeout. It retries an offset
+mismatch during the first 60 seconds of synchronization.
 
-- About 37 seconds ahead: the grandmaster sends TAI. Set `utc_offset_secs` to
-  the whole number of seconds the error names: 37, which TAI has been ahead of
-  UTC since 2017, unless a leap second has changed it since.
-- About 0 seconds ahead: the grandmaster sends UTC. Set `utc_offset_secs = 0`,
-  or remove it.
-- Anything else: the grandmaster sends neither. Usually the PTP daemon is not
-  running and one of the cameras has become grandmaster, counting from when it
-  was powered on; check the daemon as described above. Otherwise, check that
-  this computer's clock is synchronized (`timedatectl`).
+Before changing `utc_offset_secs`, check the computer's UTC synchronization
+(`timedatectl` on Linux) and verify which clock the grandmaster sends. A
+computer one second slow makes a 37-second offset look like 38 seconds.
+
+- For UTC, use `utc_offset_secs = 0` or omit it.
+- For TAI, use the current TAI minus UTC from IERS Bulletin C. This has been
+  37 seconds since 2017.
+- If the difference is far from either value, check the PTP daemon. A camera
+  may have become grandmaster and be counting from power-on.
 
 The reference for PTP time in Braid is
 [PTP time, UTC and TAI](https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.PtpSyncConfig.html#ptp-time-utc-and-tai).

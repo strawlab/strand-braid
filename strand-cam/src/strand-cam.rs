@@ -2876,14 +2876,6 @@ where
     Ok((remote_in_local, remote))
 }
 
-/// The whole-second offsets of PTP time ahead of UTC that are taken to mean
-/// that the grandmaster sends TAI.
-///
-/// TAI−UTC has been 37 s since 2017-01-01. A leap second would change it by
-/// one, so it is not hardcoded. See
-/// [PTP time, UTC and TAI](braid_types::PtpSyncConfig#ptp-time-utc-and-tai).
-const PLAUSIBLE_TAI_MINUS_UTC_SECS: std::ops::RangeInclusive<i32> = 30..=45;
-
 /// How far the camera's PTP time, converted to UTC, may be from the host's
 /// clock at startup.
 ///
@@ -2891,8 +2883,8 @@ const PLAUSIBLE_TAI_MINUS_UTC_SECS: std::ops::RangeInclusive<i32> = 30..=45;
 /// `utc_offset_secs` is off by whole seconds.
 const PTP_UTC_OFFSET_TOLERANCE_SECS: f64 = 0.5;
 
-/// How long the camera's PTP time may disagree with the configured
-/// `utc_offset_secs` at startup before Strand Camera stops with an error.
+/// Retry a host-clock mismatch during this window from the start of PTP
+/// synchronization. Waiting for convergence to the master has no deadline.
 ///
 /// After power-on, a camera follows its own clock until it has heard the
 /// grandmaster's announce messages and synchronized to it, which takes
@@ -2927,37 +2919,17 @@ where
 /// Compare the measured offset of PTP time ahead of the host's UTC clock with
 /// the configured `utc_offset_secs`.
 fn ptp_utc_offset_verdict(measured_offset_secs: f64, utc_offset_secs: i32) -> Result<()> {
-    let near =
-        |secs: i32| (measured_offset_secs - f64::from(secs)).abs() <= PTP_UTC_OFFSET_TOLERANCE_SECS;
-    if near(utc_offset_secs) {
+    if (measured_offset_secs - f64::from(utc_offset_secs)).abs() <= PTP_UTC_OFFSET_TOLERANCE_SECS {
         return Ok(());
     }
-    let prefix = format!(
-        "PTP time is {measured_offset_secs:.3} seconds ahead of this computer's clock, \
-        but the PtpSync trigger configuration says that PTP time is \
-        {utc_offset_secs} seconds ahead of UTC (utc_offset_secs = {utc_offset_secs})."
-    );
-    // UTC and TAI differ by whole seconds. (`as` saturates far out of range.)
-    let nearest_secs = measured_offset_secs.round() as i32;
-    let advice = if nearest_secs == 0 {
-        "The PTP grandmaster sends UTC. \
-        Set `utc_offset_secs = 0` (or remove it) in the [trigger] section of the Braid \
-        configuration."
-            .to_string()
-    } else if PLAUSIBLE_TAI_MINUS_UTC_SECS.contains(&nearest_secs) {
-        format!(
-            "The PTP grandmaster sends TAI, which is now \
-            {nearest_secs} seconds ahead of UTC. Set `utc_offset_secs = {nearest_secs}` in \
-            the [trigger] section of the Braid configuration."
-        )
-    } else {
-        "The PTP grandmaster sends neither UTC nor TAI (for example, a camera \
-        became grandmaster and counts from when it was powered on), or this \
-        computer's clock is not synchronized. Braid requires a grandmaster \
-        that sends UTC or TAI, such as ptpd running on the Braid computer."
-            .to_string()
-    };
-    Err(eyre!("{prefix} {advice}"))
+    eyre::bail!(
+        "PTP time is {measured_offset_secs:.3} seconds ahead of this computer's clock, \\
+        but the Braid configuration specifies utc_offset_secs = {utc_offset_secs}. \\
+        Before changing utc_offset_secs, verify that this computer is synchronized to UTC \\
+        and check which clock the PTP grandmaster sends. A host clock error also changes \\
+        this measurement. For UTC use 0. For TAI use the current TAI minus UTC from \\
+        IERS Bulletin C. A camera acting as grandmaster may be counting from power-on."
+    )
 }
 
 async fn send_cam_settings_to_braid(
@@ -3127,37 +3099,21 @@ mod tests {
     }
 
     #[test]
-    fn ptp_utc_offset_verdict_names_the_right_fix() {
-        let tai_taken_as_utc = ptp_utc_offset_verdict(37.002, 0).unwrap_err().to_string();
-        assert!(
-            tai_taken_as_utc.contains("`utc_offset_secs = 37`"),
-            "{tai_taken_as_utc}"
-        );
-
-        let utc_taken_as_tai = ptp_utc_offset_verdict(0.002, 37).unwrap_err().to_string();
-        assert!(
-            utc_taken_as_tai.contains("`utc_offset_secs = 0`"),
-            "{utc_taken_as_tai}"
-        );
-
-        // After a leap second, TAI would be 38 s ahead of UTC.
-        let stale_tai = ptp_utc_offset_verdict(37.998, 37).unwrap_err().to_string();
-        assert!(stale_tai.contains("`utc_offset_secs = 38`"), "{stale_tai}");
-        let leap_second = ptp_utc_offset_verdict(37.998, 0).unwrap_err().to_string();
-        assert!(
-            leap_second.contains("`utc_offset_secs = 38`"),
-            "{leap_second}"
-        );
-
-        // A whole number of seconds far from TAI−UTC is neither UTC nor TAI.
-        let not_tai = ptp_utc_offset_verdict(20.0, 0).unwrap_err().to_string();
-        assert!(not_tai.contains("neither UTC nor TAI"), "{not_tai}");
-
-        // A camera grandmaster counting from power-on, 20 minutes ago.
-        let since_boot = ptp_utc_offset_verdict(1200.0 - 1.79e9, 0)
-            .unwrap_err()
-            .to_string();
-        assert!(since_boot.contains("neither UTC nor TAI"), "{since_boot}");
+    fn ptp_mismatch_reports_measurement_without_prescribing_it_as_an_offset() {
+        // A host one second slow can make a 37-second offset look like 38.
+        for (measured, configured) in [(37.998, 37), (0.002, 37), (37.002, 0), (-1.79e9, 0)] {
+            let error = ptp_utc_offset_verdict(measured, configured)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(&format!("{measured:.3} seconds")), "{error}");
+            assert!(
+                error.contains(&format!("utc_offset_secs = {configured}")),
+                "{error}"
+            );
+            assert!(error.contains("synchronized to UTC"), "{error}");
+            assert!(error.contains("grandmaster"), "{error}");
+            assert!(!error.contains("utc_offset_secs = 38"), "{error}");
+        }
     }
 
     // ---- Layer 1: `find_local_ip_for_remote` ----

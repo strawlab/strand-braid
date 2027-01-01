@@ -98,9 +98,10 @@ protocol's file, which lists them all, is still valid.
 ### F3b and Troubleshooting problem 3. Camera synchronization
 
 In the protocol setup, PTP synchronizes the camera clocks with the
-computer’s clock. Strand Camera 1.0.0 waits up to 60 seconds at startup
-for the clocks to synchronize. If it stops with a synchronization error,
-check step B4 and Troubleshooting problem 3 in the paper.
+computer’s clock. Strand Camera 1.0.0 retries a mismatch with the configured
+UTC offset during the first 60 seconds of synchronization. Waiting for the
+camera to converge to the master has no timeout. If synchronization stalls
+or fails, check step B4 and Troubleshooting problem 3 in the paper.
 
 See [PtpSync](./braid_configuration_and_launching.md#ptpsync--gige-cameras-synchronized-over-the-network-with-ptp)
 and [Troubleshooting](./troubleshooting.md).

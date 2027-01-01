@@ -1618,18 +1618,19 @@ const fn default_query_dt() -> std::time::Duration {
 ///
 /// ## The setting is checked at startup
 ///
-/// When Strand Camera starts with `PtpSync` triggering, it compares the PTP
-/// time of its camera with the clock of its computer, which must itself be
-/// right. PTP time has to be `utc_offset_secs` ahead, to within half a
-/// second. If it is not, Strand Camera waits up to 60 seconds for it to
-/// become so, because a camera which was just powered on needs some seconds
-/// to follow the grandmaster. After that it stops with an error, which gives
-/// the difference it measured and the setting that fits: 0 for UTC, or the
-/// difference itself if that is from 30 to 45 seconds, which is taken for
-/// TAI. For any other difference it says that the grandmaster sends neither.
+/// Strand Camera waits for the camera clock to converge to the PTP master.
+/// This wait has no timeout. Once the clocks converge, Strand Camera compares
+/// the camera time with the computer's clock. The measured difference must
+/// agree with `utc_offset_secs` to within half a second. A newly powered camera
+/// may briefly act as its own master, so Strand Camera retries mismatches
+/// during the first 60 seconds of synchronization. A mismatch measured after
+/// that window stops startup.
 ///
-/// The check only compares. It passes with any `utc_offset_secs` that fits
-/// the difference, also one which is neither 0 nor TAI − UTC.
+/// This comparison cannot identify the grandmaster's timescale. For example,
+/// a host clock one second slow makes a 37-second offset look like 38 seconds.
+/// Verify the host's UTC synchronization and the grandmaster's settings
+/// before changing `utc_offset_secs`. Any configured offset that agrees with
+/// the measurement passes this check.
 ///
 /// ## What is saved
 ///
@@ -1650,12 +1651,13 @@ const fn default_query_dt() -> std::time::Duration {
 /// `utc_offset_secs` is one constant for a run. A leap second during a run is
 /// therefore not handled, and no such run has been tried. After a leap
 /// second, TAI − UTC is another number. For a grandmaster which sends TAI,
-/// set `utc_offset_secs` to it: the error of the startup check names it.
+/// set `utc_offset_secs` to the new value published in IERS Bulletin C.
 ///
 /// ## Finding out what a grandmaster sends
 ///
-/// The startup check measures it, and this is the test that counts. What a
-/// grandmaster announces need not be what it sends: `ptp4l` with hardware
+/// With a host clock synchronized to UTC, the startup check measures the
+/// offset. What a grandmaster announces can differ from what it sends.
+/// For instance, `ptp4l` with hardware
 /// time stamping announces TAI whether or not `phc2sys` keeps the clock of
 /// the network card there, and `ptpd` with its preset `masterslave` announces
 /// TAI also when it sends UTC. To ask a grandmaster what it announces, see

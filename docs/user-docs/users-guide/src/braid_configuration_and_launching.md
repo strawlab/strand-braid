@@ -124,8 +124,9 @@ in the API documentation. It also covers the names that IEEE 1588 uses, what
 is saved in the files, recordings from older versions and leap seconds.
 
 When it starts, each Strand Camera compares its camera's PTP time with the
-computer's clock, and stops with an error naming the correct setting if
-`utc_offset_secs` does not match (see
+computer's clock. If the measured offset differs from the setting, verify the
+computer's UTC synchronization and the grandmaster's settings before changing
+`utc_offset_secs` (see
 [Troubleshooting](./troubleshooting.md#ptp-synchronization-problems)). To see
 what a grandmaster announces, run the following (`pmc` is part of
 linuxptp) on a computer on the camera network, replacing `eth0` with its
@@ -138,8 +139,8 @@ sudo pmc -4 -i eth0 -b 1 'GET TIME_PROPERTIES_DATA_SET'
 In the reply, `ptpTimescale 1` means that the grandmaster announces TAI.
 `ptpTimescale 0` means that it starts counting where it chooses; with `ptpd` and
 `ptp4l` this normally means UTC. What a grandmaster announces is not always
-what it sends, and the check at startup measures what it sends. The offset
-used is saved as
+what it sends. The startup check measures the difference between the camera
+and host clocks. Braid saves the configured offset as
 `ptp_utc_offset_secs` in the `braid_metadata.yml` of each recording.
 
 Setting up `ptpd` and the network (jumbo frames, the correct interface, the host

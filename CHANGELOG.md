@@ -179,10 +179,8 @@
   [PTP time, UTC and TAI](https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.PtpSyncConfig.html#ptp-time-utc-and-tai).
 * With `PtpSync` triggering, Strand Camera checks at startup that its camera's
   PTP time is `utc_offset_secs` ahead of the computer's clock, and otherwise
-  stops with an error naming the setting to use. A grandmaster that sends
-  neither UTC nor TAI (such as a camera that has become grandmaster) is
-  reported there, instead of Braid dropping every frame with "Is time running
-  backwards?".
+  stops with an error reporting the measured difference. Verify the host
+  clock and the grandmaster before changing the configured offset.
 * The name of the recording computer's time zone, e.g. `Europe/Berlin`, is
   saved in `.braidz` files as `original_recording_time_zone` in
   `braid_metadata.yml`, and in the header of the CSV files of Strand Camera's
