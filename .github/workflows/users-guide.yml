@@ -16,15 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Install static-sitemap-cli
-        run: npm install static-sitemap-cli
-
       - name: Setup mdBook
         uses: peaceiris/actions-mdbook@v2
         with:
           mdbook-version: '0.4.5'
-
-      # Sitemap stuff from https://github.com/sunshowers-code/rust-cli-recommendations/blob/main/.github/workflows/docs.yml
 
       - name: Build book
         run: |
@@ -38,9 +33,9 @@ jobs:
           sed -i -e 's/<!-- Custom HTML head -->/<link rel="canonical" href="index.html">/' book/index.html
 
       - name: Generate sitemap
-        run: |
-          cd book
-          npx sscli --no-clean --base https://strawlab.github.io/strand-braid
+        run: >-
+          npx --yes static-sitemap-cli@3.0.0 --dist book --urls raw
+          --base https://strawlab.github.io/strand-braid
 
       - name: Deploy
         uses: peaceiris/actions-gh-pages@v4
