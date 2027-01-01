@@ -7,18 +7,17 @@ license = "MIT OR Apache-2.0"
 description = "ci2 camera backend using the Allied Vision Vimba SDK"
 
 [dependencies]
-vimba.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
 machine-vision-formats.workspace = true
 jiff.workspace = true
 tempfile.workspace = true
-
-vmbc-sys = "0.1"
+vmbc-sys.workspace = true
 
 ci2.workspace = true
 ci2-vimba-types.workspace = true
 strand-dynamic-frame.workspace = true
+vimba.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true

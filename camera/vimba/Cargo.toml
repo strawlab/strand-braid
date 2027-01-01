@@ -6,9 +6,9 @@ license = "MIT OR Apache-2.0"
 description = "low-level Rust bindings for the Allied Vision Vimba SDK"
 
 [dependencies]
-vmbc-sys = "0.1"
+vmbc-sys.workspace = true
 # Match the loader error returned by vmbc-sys.
-libloading = "0.8.3"
+libloading.workspace = true
 thiserror.workspace = true
 machine-vision-formats.workspace = true
 tracing.workspace = true
