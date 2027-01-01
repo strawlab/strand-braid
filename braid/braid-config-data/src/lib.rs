@@ -9,6 +9,10 @@ use braid_types::{BraidCameraConfig, FakeSyncConfig, TriggerType, TriggerboxConf
 /// The Braid configuration error type.
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
+    #[error(
+        "Braid does not support trigger_type = \"DeviceTimestamp\". Use PtpSync for compatible PTP cameras or TriggerboxV1 for hardware triggers."
+    )]
+    UnsupportedDeviceTimestamp,
     #[error("lookup error on variable: {source}")]
     ShellExpandLookupVarError {
         #[from]
@@ -294,10 +298,16 @@ pub fn parse_config_file<P: AsRef<std::path::Path>>(fname: P) -> Result<BraidCon
     let mut file = std::fs::File::open(fname.as_ref())?;
     let mut contents = String::new();
     file.read_to_string(&mut contents)?;
-    let mut cfg: BraidConfig = match toml::from_str(&contents) {
+    let mut cfg = parse_config(&contents)?;
+    cfg.fixup_relative_paths(fname.as_ref())?;
+    Ok(cfg)
+}
+
+fn parse_config(contents: &str) -> Result<BraidConfig> {
+    let cfg: BraidConfig = match toml::from_str(contents) {
         Ok(cfg) => cfg,
         Err(err_cfg2) => {
-            let cfg1: BraidConfig1 = match toml::from_str(&contents) {
+            let cfg1: BraidConfig1 = match toml::from_str(contents) {
                 Ok(cfg1) => cfg1,
                 Err(err_cfg1) => {
                     tracing::error!(
@@ -313,9 +323,30 @@ pub fn parse_config_file<P: AsRef<std::path::Path>>(fname: P) -> Result<BraidCon
             BraidConfig::from(cfg1)
         }
     };
-    // let mut cfg: BraidConfig = toml::from_str(&contents)?;
-    cfg.fixup_relative_paths(fname.as_ref())?;
+    // Check live Braid support here so archived configurations still deserialize.
+    if matches!(cfg.trigger, TriggerType::DeviceTimestamp) {
+        return Err(Error::UnsupportedDeviceTimestamp);
+    }
     Ok(cfg)
+}
+
+#[cfg(test)]
+mod trigger_tests {
+    use super::*;
+
+    #[test]
+    fn device_timestamp_is_readable_but_unsupported_for_live_braid() {
+        let config = r#"
+            cameras = []
+            [trigger]
+            trigger_type = "DeviceTimestamp"
+        "#;
+        assert!(toml::from_str::<BraidConfig>(config).is_ok());
+        assert!(matches!(
+            parse_config(config),
+            Err(Error::UnsupportedDeviceTimestamp)
+        ));
+    }
 }
 
 #[cfg(test)]

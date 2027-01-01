@@ -1715,7 +1715,7 @@ pub enum TriggerType {
     TriggerboxV1(TriggerboxConfig),
     /// Cameras are synchronized using PTP (Precision Time Protocol, IEEE 1588).
     PtpSync(PtpSyncConfig),
-    /// Cameras are synchronized using device timestamps.
+    /// Device timestamps. Live Braid does not support this mode.
     DeviceTimestamp,
     /// Cameras are not synchronized, but we pretend they are.
     FakeSync(FakeSyncConfig),

@@ -161,16 +161,6 @@ device_fname = "/dev/trig1"   # serial device of the triggerbox
 framerate = 100.0             # frames per second
 ```
 
-### `DeviceTimestamp` — rely on camera-provided timestamps
-
-Cameras are synchronized using timestamps reported by the cameras themselves
-(for example, cameras already disciplined to a common clock by external means).
-
-```toml
-[trigger]
-trigger_type = "DeviceTimestamp"
-```
-
 ### `FakeSync` — no real synchronization (testing only)
 
 Braid pretends the cameras are synchronized at a fixed nominal frame rate. This
