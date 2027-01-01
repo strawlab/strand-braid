@@ -43,6 +43,8 @@
 
         <!-- Custom theme stylesheets -->
         
+        <link rel="stylesheet" href="gallery.css">
+        
 
         
     </head>
@@ -95,7 +97,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">1.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html" class="active"><strong aria-hidden="true">2.</strong> Installation</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">3.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">4.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">5.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">6.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">7.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">8.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">9.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">10.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">11.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">12.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">13.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">14.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">15.</strong> Troubleshooting</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html" class="active"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
         </nav>
@@ -170,23 +172,168 @@
                         <h1><a class="header" href="#installation" id="installation">Installation</a></h1>
 <h2><a class="header" href="#software-installation" id="software-installation">Software installation</a></h2>
 <p>Download releases from <a href="https://github.com/strawlab/strand-braid/releases">our releases
-page</a>.</p>
-<p>Choose the correct installer for your operating system. We build releases of
-Strand Camera and Braid for recent Ubuntu Linux Long Term Support (LTS)
-releases. Each Ubuntu release has a version number (e.g. &quot;24.04&quot;) and a code
-name (e.g. &quot;Noble Numbat&quot;). The installers at the releases page hosted on Github
-are available in the &quot;Assets&quot; section with names like:
-<code>strand-braid-ubuntu-&lt;UBUNTU_VERSION&gt;-&lt;STRAND_BRAID_VERSION&gt;.zip</code>. Here
-<code>UBUNTU_VERSION</code> could be something like <code>2404</code> which would correspond to Ubuntu
-24.04. Download and expand this <code>.zip</code> file. It contains a <code>README.txt</code> file
-with further instructions and a <code>.deb</code> file which can be installed by the Ubuntu
-operating system by double-clicking in the file manager.</p>
+page</a>. The notes of each
+release start with a <strong>Downloads</strong> table of the packages for each platform;
+the same files are in the &quot;Assets&quot; section below the notes.</p>
+<table><thead><tr><th align="left">Platform</th><th align="left">Package</th><th align="left">Status</th></tr></thead><tbody>
+<tr><td align="left">Ubuntu Linux Long Term Support (LTS) releases and Debian 13 (Trixie)</td><td align="left"><code>.deb</code> installer</td><td align="left">Supported</td></tr>
+<tr><td align="left">Windows (x86_64)</td><td align="left">portable <code>.zip</code></td><td align="left"><strong>Experimental</strong></td></tr>
+<tr><td align="left">macOS (Apple Silicon)</td><td align="left">portable <code>.zip</code></td><td align="left"><strong>Experimental</strong></td></tr>
+</tbody></table>
+<p>Linux is the platform on which Strand Camera and Braid are mainly developed
+and used. The rest of this guide describes the Linux installation unless it
+says otherwise.</p>
+<h3><a class="header" href="#linux-debian-and-ubuntu" id="linux-debian-and-ubuntu">Linux (Debian and Ubuntu)</a></h3>
+<p>Choose the installer for your distribution. The installers have names such as
+<code>strand-braid-ubuntu-2404-&lt;STRAND_BRAID_VERSION&gt;.zip</code> and
+<code>strand-braid-debian-trixie-&lt;STRAND_BRAID_VERSION&gt;.zip</code>. Download and expand the
+appropriate <code>.zip</code> file. It contains a <code>README.txt</code> file with further
+instructions and a <code>.deb</code> file which can be installed by double-clicking in the
+file manager.</p>
+<p>To use Basler cameras, also <a href="#installing-pylon-basler-cameras">install Pylon</a>.</p>
+<h3><a class="header" href="#windows-and-macos-experimental" id="windows-and-macos-experimental">Windows and macOS (experimental)</a></h3>
+<blockquote>
+<p><strong>The Windows and macOS packages are experimental.</strong> They are new and much
+less tested than the Linux packages. Expect rough edges, and please report
+what you find at <a href="https://github.com/strawlab/strand-braid/issues">https://github.com/strawlab/strand-braid/issues</a>.</p>
+</blockquote>
+<p>The packages are named
+<code>strand-braid-windows-x86_64-&lt;STRAND_BRAID_VERSION&gt;.zip</code> and
+<code>strand-braid-macos-aarch64-&lt;STRAND_BRAID_VERSION&gt;.zip</code>. The macOS package is
+for Apple Silicon (M1 and newer) and does not run on Intel Macs.</p>
+<p>There is no installer. Each <code>.zip</code> is a folder of the programs, which run where
+they are:</p>
+<ol>
+<li>Download and expand the <code>.zip</code> to a location of your choice.</li>
+<li>Keep the files of the folder together. <code>braid-run</code> starts the <code>strand-cam</code>
+which is in the same folder, and <code>strand-cam</code> loads the Basler Pylon shim
+from there.</li>
+<li>Read the <code>README.txt</code> in the folder. It lists the camera backends available
+on that platform and what each needs to have installed.</li>
+<li>Run the programs from a terminal (PowerShell or the Command Prompt on
+Windows, Terminal on macOS), by their full path or after adding the folder
+to your <code>PATH</code>.</li>
+</ol>
+<p>Differences from the Linux installation:</p>
+<ul>
+<li>The programs are not code-signed. On macOS, downloaded programs are blocked
+until the quarantine mark is removed from the folder, once, with the command
+given in the <code>README.txt</code>. Windows may warn before it runs a program it does
+not recognize.</li>
+<li>Nothing is added to the application menu, and <code>.braidz</code> files are not
+associated with the viewer. Start <code>strand-cam-flydratrax</code> and
+<code>rerun-braidz-viewer</code> from a terminal.</li>
+<li>Serial devices have other names. Where this guide gives <code>/dev/ttyACM0</code> for
+the <a href="./led_box.html">LED box</a> or the trigger box, use the port your system
+gives the device (on Windows <code>COM3</code>, <code>COM4</code>, …).</li>
+</ul>
+<h3><a class="header" href="#installing-rerun" id="installing-rerun">Installing Rerun</a></h3>
+<p>Strand-Braid 1.0.0 includes a launcher and an importer. For live visualization
+and opening <code>.braidz</code> files in Rerun, download the viewer from the <strong>Assets</strong>
+section of the <a href="https://github.com/rerun-io/rerun/releases/tag/0.47.0">Rerun 0.47.0 GitHub release</a>.</p>
+<table><thead><tr><th align="left">Platform</th><th align="left">Download</th><th align="left">Rename to</th></tr></thead><tbody>
+<tr><td align="left">Linux (x86_64)</td><td align="left"><code>rerun-cli-0.47.0-x86_64-unknown-linux-gnu</code></td><td align="left"><code>rerun</code></td></tr>
+<tr><td align="left">macOS (Apple Silicon)</td><td align="left"><code>rerun-cli-0.47.0-aarch64-apple-darwin</code></td><td align="left"><code>rerun</code></td></tr>
+<tr><td align="left">Windows (x86_64)</td><td align="left"><code>rerun-cli-0.47.0-x86_64-pc-windows-msvc.exe</code></td><td align="left"><code>rerun.exe</code></td></tr>
+</tbody></table>
+<p>On Linux and macOS, run <code>chmod +x rerun</code> in the folder containing the renamed
+file. On all platforms, put the executable in a folder on your <code>PATH</code> and
+run <code>rerun --version</code> to check that it reports 0.47.0. For the Linux desktop
+entry, <code>rerun</code> must also be on the desktop session's <code>PATH</code>.</p>
+<p>You can <a href="./braidz-files.html#viewer">export an RRD or use the web viewer</a>
+without installing Rerun.</p>
+<h3><a class="header" href="#checking-a-download" id="checking-a-download">Checking a download</a></h3>
+<p>Beside each <code>.zip</code> on the releases page is a checksum file of the same name
+with <code>.sha256</code> added. To check that a download is complete and unaltered,
+download both into one folder and run there:</p>
+<pre><code class="language-ignore">sha256sum -c strand-braid-ubuntu-2404-&lt;STRAND_BRAID_VERSION&gt;.zip.sha256
+</code></pre>
+<p>This prints the name of the <code>.zip</code> followed by <code>OK</code>. On macOS the command is
+<code>shasum -a 256 -c</code> followed by the name of the checksum file. On Windows, in
+PowerShell, print the checksum of the <code>.zip</code> and compare it by eye with the one
+in the checksum file:</p>
+<pre><code class="language-ignore">Get-FileHash strand-braid-windows-x86_64-&lt;STRAND_BRAID_VERSION&gt;.zip -Algorithm SHA256
+Get-Content strand-braid-windows-x86_64-&lt;STRAND_BRAID_VERSION&gt;.zip.sha256
+</code></pre>
+<p>Releases up to and including <code>1.0.0-rc.6</code> have no checksum files.</p>
 <!--
 
-Note: the source for the README.txt files included in the installler .zip are
-in _packaging/ubuntu-2404-installer-zip-readme.txt
+Note: the sources for the README.txt files included in the .zip files are
+_packaging/deb-installer-zip-readme.txt,
+_packaging/windows-installer-zip-readme.txt and
+_packaging/macos-installer-zip-readme.txt. The checksum files are written by
+_packaging/write-sha256.sh. The platform table above should agree with the
+"Platform status" table in docs/developer-docs/making-releases.md and with the
+labels in _packaging/update-release-downloads.sh.
 
 -->
+<h2><a class="header" href="#starting-strand-camera" id="starting-strand-camera">Starting Strand Camera</a></h2>
+<!--
+
+Keep this section in sync with the packaging: the binaries and .desktop files
+listed in _packaging/strand-braid/debian/strand-braid.install, the features
+they are built with in .github/actions/package-strand-braid-deb/action.yml, and
+the LED box startup behavior in strand-cam/src/led_box_task.rs.
+
+-->
+<p>The <code>.deb</code> installs two builds of Strand Camera, and the Windows and macOS
+<code>.zip</code> packages hold the same two. Both are the same program compiled with
+different options; they share the same command-line arguments (run either with
+<code>--help</code> to list them) and the same browser interface.</p>
+<table><thead><tr><th align="left">Program</th><th align="left">Start it from</th><th align="left">Extra features</th></tr></thead><tbody>
+<tr><td align="left"><code>strand-cam</code></td><td align="left">a terminal</td><td align="left">—</td></tr>
+<tr><td align="left"><code>strand-cam-flydratrax</code></td><td align="left">a terminal, or the <strong>Strand Camera (flydratrax)</strong> entry in the desktop application menu</td><td align="left">single-camera 2D Kalman tracking, <em>Online LED triggering</em>, a small native window</td></tr>
+</tbody></table>
+<p>Both builds include point (object) detection, checkerboard calibration and
+AprilTag detection, and both can drive the <a href="./led_box.html">LED box</a> manually
+when given <code>--led-box &lt;PORT&gt;</code>. Both support the Basler (<code>--camera-backend pylon</code>, the default), Allied Vision (<code>--camera-backend vimba</code>) and webcam
+(<code>--camera-backend webcam</code>) backends.</p>
+<h3><a class="header" href="#strand-cam" id="strand-cam"><code>strand-cam</code></a></h3>
+<p><code>strand-cam</code> has no entry in the application menu. Start it from a terminal:</p>
+<pre><code class="language-ignore">strand-cam
+</code></pre>
+<p>It opens the first camera it finds (choose another with <code>--camera-name</code>; list
+them with <code>--list-cameras</code>) and opens the browser interface automatically. This
+is also the program Braid starts for each of its cameras.</p>
+<h3><a class="header" href="#strand-cam-flydratrax" id="strand-cam-flydratrax"><code>strand-cam-flydratrax</code></a></h3>
+<p><code>strand-cam-flydratrax</code> adds live single-camera 2D tracking (the <em>Kalman
+tracking</em> section of the browser interface) and <em>Online LED triggering</em>, which
+switches the LED box automatically from the tracked position of the animal. In
+addition to the browser interface, it opens a small native window showing the
+browser interface URL, a preview image and a <strong>Quit</strong> button.</p>
+<p>The <strong>Strand Camera (flydratrax)</strong> application menu entry runs exactly this
+command:</p>
+<pre><code class="language-ignore">strand-cam-flydratrax --led-box /dev/ttyACM0
+</code></pre>
+<blockquote>
+<p><strong>The menu entry only works if an LED box is connected as <code>/dev/ttyACM0</code>.</strong>
+If <code>/dev/ttyACM0</code> does not exist, cannot be opened (your user needs to be in
+the <code>dialout</code> group; see <a href="#trigger-box">Trigger box</a>), or is a different
+device that does not answer with the LED box protocol version (for example a
+Raspberry Pi Pico Triggerbox, which also appears as <code>/dev/ttyACM*</code>), Strand
+Camera stops. Its window then shows &quot;Strand Camera stopped with an error&quot;
+and the reason, such as <code>Failed opening LED box &quot;/dev/ttyACM0&quot;</code> or <code>Timeout connecting to LED Box</code>, in place of the URL. Click <strong>Quit</strong>. The error is
+also recorded in the log file <code>~/.strand-cam-&lt;DATE&gt;_&lt;TIME&gt;...log</code> in your
+home directory.</p>
+</blockquote>
+<p>To use <code>strand-cam-flydratrax</code> without an LED box, or with an LED box on a
+different port, start it from a terminal instead:</p>
+<pre><code class="language-ignore">strand-cam-flydratrax
+strand-cam-flydratrax --led-box /dev/ttyACM1
+</code></pre>
+<h2><a class="header" href="#installing-pylon-basler-cameras" id="installing-pylon-basler-cameras">Installing Pylon (Basler cameras)</a></h2>
+<p>To use Basler cameras (the <code>--camera-backend pylon</code> backend, which is the
+default), install Basler's <strong>Pylon 26.11.2</strong>. Download it for your system from
+the <a href="https://www.baslerweb.com/en/sales-support/downloads/software-downloads/">Basler website</a>.
+On Debian and Ubuntu, take the Debian package for x86_64, which installs Pylon
+in <code>/opt/pylon</code>.</p>
+<p>Pylon is not part of the Strand Camera packages. They contain only a small
+library, the <em>shim</em>, which works with this one Pylon version (see the next
+section). Cameras of other vendors do not need Pylon.</p>
+<p>If Pylon is not installed, <code>strand-cam</code> stops when it lists the cameras, with
+an error which starts:</p>
+<pre><code class="language-text">Error: Could not load the shim library for Basler cameras. It needs Basler Pylon 26.11.2, which is probably not installed.
+</code></pre>
 <h2><a class="header" href="#selecting-or-upgrading-the-pylon-version-basler-cameras" id="selecting-or-upgrading-the-pylon-version-basler-cameras">Selecting or upgrading the Pylon version (Basler cameras)</a></h2>
 <p>Strand Camera and Braid talk to Basler cameras through a small <em>shim</em> library
 (<code>libpylon-cabi</code>) that is loaded at runtime. The shim is what links against
@@ -195,21 +342,31 @@ do not. This means you can change the Pylon version <strong>without reinstalling
 rebuilding</strong> Strand Camera or Braid — you only swap the shim and the matching
 Pylon runtime.</p>
 <p>The <code>.deb</code> package bundles a default shim built against Pylon
-<code>7.3.0.27189</code>. The versioned shim is installed under <code>/usr/lib/strand-braid/</code>,
-with a <code>libpylon-cabi.so</code> symlink in <code>/usr/lib</code> so the dynamic loader finds it
+<code>26.11.2</code>. The versioned shim is installed under <code>/usr/lib/strand-braid/</code>,
+with a <code>libpylon-cabi.so.2</code> symlink in <code>/usr/lib</code> so the dynamic loader finds it
 automatically — no environment variable or other configuration is needed. For
 most users this is all you need, and you can skip the rest of this section.</p>
+<p>The portable Windows and macOS <code>.zip</code> packages bundle their shim in the same
+folder as <code>strand-cam</code>, which finds it there automatically:</p>
+<table><thead><tr><th>Package</th><th>Bundled shim</th><th>Built against Pylon</th></tr></thead><tbody>
+<tr><td>Linux <code>.deb</code></td><td><code>libpylon-cabi-v2-linux-x86_64-pylon_26.11.2.so</code></td><td><code>26.11.2</code></td></tr>
+<tr><td>Windows <code>.zip</code></td><td><code>pylon-cabi-v2-windows-x86_64-pylon_26.11.2.dll</code></td><td><code>26.11.2</code></td></tr>
+<tr><td>macOS <code>.zip</code></td><td><code>libpylon-cabi-v2-macos-universal-pylon_26.11.2.dylib</code></td><td><code>26.11.2</code></td></tr>
+</tbody></table>
 <h3><a class="header" href="#using-a-different-pylon-version" id="using-a-different-pylon-version">Using a different Pylon version</a></h3>
 <p>To run against a different Pylon version, you need two matching pieces:</p>
 <ol>
 <li><strong>The Pylon runtime</strong>, installed from Basler (for example into <code>/opt/pylon</code>).
-Install the Basler <code>.deb</code> for the version you want exactly as described under
-the Pylon prerequisite above, just with the version of your choice.</li>
+On Linux, install the Basler <code>.deb</code> for the version you want as described
+under <a href="#installing-pylon-basler-cameras">Installing Pylon</a>, just with the
+version of your choice. On Windows and macOS, use Basler's installer for that version.</li>
 <li><strong>A shim built against that same Pylon version.</strong> Pre-compiled shims are
 published at
 <a href="https://strawlab.org/assets/libpylon-cabi/precompiled/">https://strawlab.org/assets/libpylon-cabi/precompiled/</a>, with names like
-<code>libpylon-cabi-v1-linux-x86_64-pylon_&lt;VERSION&gt;.so</code>. Download the one whose
-<code>&lt;VERSION&gt;</code> matches the Pylon runtime you installed. (The shim can also be
+<code>libpylon-cabi-v2-linux-x86_64-pylon_&lt;VERSION&gt;.so</code> (on Windows,
+<code>pylon-cabi-v2-windows-x86_64-pylon_&lt;VERSION&gt;.dll</code>, without the <code>lib</code>
+prefix). Download the one for your platform whose <code>&lt;VERSION&gt;</code> matches the
+Pylon runtime you installed. (The shim can also be
 built from source from the
 <a href="https://crates.io/crates/pylon-shimload"><code>pylon-shimload</code></a> project if a
 pre-built one is not available.)</li>
@@ -220,21 +377,29 @@ Pylon <code>X</code> requires the Pylon <code>X</code> runtime to be installed a
 runtime; otherwise loading fails. Always install the two together.</p>
 </blockquote>
 <blockquote>
-<p><strong>The <code>v1</code> in the shim filename is the shim ABI generation</strong>, not the Pylon
+<p><strong>The <code>v2</code> in the shim filename is the shim ABI generation</strong>, not the Pylon
 version. The Strand Camera / Braid release you have installed expects a
-specific shim ABI generation (currently <code>v1</code>). Use a shim with the matching
+specific shim ABI generation (currently <code>v2</code>). Use a shim with the matching
 ABI generation; a mismatch is reported with a clear error at startup.</p>
 </blockquote>
-<p>Once you have downloaded the shim, point <code>PYLON_CABI</code> at it. <code>pylon-shimload</code>
-checks <code>PYLON_CABI</code> before falling back to the bundled shim, so your value
-always takes precedence. The most direct way is to set it on the command line
+<p>Once you have downloaded the shim, point <code>PYLON_CABI</code> at it. <code>PYLON_CABI</code> is
+checked before falling back to the bundled shim, so your value always takes
+precedence. The most direct way is to set it on the command line
 for a single run:</p>
-<pre><code class="language-ignore">PYLON_CABI=/path/to/libpylon-cabi-v1-linux-x86_64-pylon_&lt;VERSION&gt;.so strand-cam --camera-backend pylon
+<pre><code class="language-ignore">PYLON_CABI=/path/to/libpylon-cabi-v2-linux-x86_64-pylon_&lt;VERSION&gt;.so strand-cam --camera-backend pylon
 </code></pre>
 <p>To make the change persistent for your shell, export it from your shell startup
 file (for example <code>~/.bashrc</code>):</p>
-<pre><code class="language-ignore">export PYLON_CABI=/path/to/libpylon-cabi-v1-linux-x86_64-pylon_&lt;VERSION&gt;.so
+<pre><code class="language-ignore">export PYLON_CABI=/path/to/libpylon-cabi-v2-linux-x86_64-pylon_&lt;VERSION&gt;.so
 </code></pre>
+<p>On Windows, set it in PowerShell for the current session:</p>
+<pre><code class="language-ignore">$env:PYLON_CABI = &quot;C:\path\to\pylon-cabi-v2-windows-x86_64-pylon_&lt;VERSION&gt;.dll&quot;
+</code></pre>
+<p>or persistently under &quot;Edit environment variables for your account&quot;.</p>
+<p>On Windows, Pylon must be in the folder that its installer suggests, for example
+<code>C:\Program Files\Basler\pylon</code>, because the <code>PATH</code> is not searched for it. If it
+is in another folder, copy the shim into the <code>Runtime\x64</code> folder of Pylon and set
+<code>PYLON_CABI</code> to the full path of this copy.</p>
 <p><code>PYLON_CABI</code> is read from the process environment, so make sure it is set
 wherever the software is launched — including non-interactive contexts such as a
 <code>systemd</code> service, a <code>cron</code> job, or <code>sudo</code> without <code>-E</code>.</p>
@@ -326,7 +491,7 @@ and connector pinouts before building cables.</p>
                         
 
                         
-                            <a rel="next" href="braid_configuration_and_launching.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next" href="compatibility.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <i class="fa fa-angle-right"></i>
                             </a>
                         
@@ -344,7 +509,7 @@ and connector pinouts before building cables.</p>
                 
 
                 
-                    <a rel="next" href="braid_configuration_and_launching.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next" href="compatibility.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <i class="fa fa-angle-right"></i>
                     </a>
                 

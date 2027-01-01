@@ -43,6 +43,8 @@
 
         <!-- Custom theme stylesheets -->
         
+        <link rel="stylesheet" href="gallery.css">
+        
 
         
     </head>
@@ -95,7 +97,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">1.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">2.</strong> Installation</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">3.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">4.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">5.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">6.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">7.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">8.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">9.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">10.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">11.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">12.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html" class="active"><strong aria-hidden="true">13.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">14.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">15.</strong> Troubleshooting</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html" class="active"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
         </nav>
@@ -169,48 +171,213 @@
                     <main>
                         <h1><a class="header" href="#processing-recorded-videos-using-braid" id="processing-recorded-videos-using-braid">Processing recorded videos using Braid</a></h1>
 <h2><a class="header" href="#overview" id="overview">Overview</a></h2>
-<p>The <code>braid-process-video</code> program will takes video files and process them to
-produce various outputs.</p>
-<!--- todo: convert image to show .mp4 not .mkv -->
-<p><img src="images/braid-process-video.png" alt="images/braid-process-video.png" /></p>
-<p>As shown in the figure, this program takes <code>.mp4</code> (or <code>.fmf</code>) video input files
-saved by Braid and a configuration file and then creates an output <code>.mp4</code> video
-which stitches the input videos together. Optionally, it can also plot 2D
-detections from a <code>.braidz</code> file on top of the raw video.</p>
-<h2><a class="header" href="#note" id="note">Note</a></h2>
-<ul>
-<li>The input videos must be saved by Braid to ensure that the timestamps for each
-frame in the file are correctly stored.</li>
-</ul>
-<h2><a class="header" href="#example-usage-1-automatic-determination-of-inputs" id="example-usage-1-automatic-determination-of-inputs">Example usage 1: Automatic determination of inputs</a></h2>
-<p>If a directory contains a single <code>.braidz</code> file and one or more video files,
-<code>braid-process-video</code> can automatically generate a video with default options.
-In this case run it like so:</p>
-<pre><code class="language-ignore">braid-process-video auto-config --input-dir /path/to/video-and-braidz-files
+<p><code>braid-process-video</code> combines recordings from one or more cameras into a
+single MP4. It uses the timestamps embedded in the recordings to align
+the camera views, even when the cameras saved different numbers of images.
+The original recordings remain unchanged.</p>
+<p>A BRAIDZ archive from the same experiment adds tracking information.
+The renderer can mark 2D detections in each image, project the estimated
+3D positions back into the camera views, or show the trajectories
+alongside a model of the arena. These overlays use the saved tracking
+results. <a href="braid_offline_retracking.html">Offline retracking</a> describes how
+to recompute the trajectories.</p>
+<p>The input videos must be saved by Braid or Strand Camera, which store a
+timestamp with every frame.</p>
+<p><img src="images/braid-process-video.png" alt="Camera recordings, an optional TOML configuration and an optional BRAIDZ archive produce a composite MP4." /></p>
+<p>By default, rendering an MP4 requires <code>ffmpeg</code> on your <code>PATH</code> with an H.264
+encoder. You can also <a href="#choosing-an-encoder">choose a built-in encoder</a>.</p>
+<h2><a class="header" href="#automatic-configuration" id="automatic-configuration">Automatic configuration</a></h2>
+<p>For a directory containing camera movies recorded by Braid and at most
+one BRAIDZ archive, the following command generates a default configuration
+and renders the video.</p>
+<pre><code class="language-sh">braid-process-video auto-config --input-dir /path/to/experiment
 </code></pre>
-<h2><a class="header" href="#example-usage-2-use-of-a-toml-configuration-file" id="example-usage-2-use-of-a-toml-configuration-file">Example usage 2: Use of a <code>.toml</code> configuration file</a></h2>
-<p>Here is an example configuration file <code>braid-bundle-videos.toml</code>:</p>
-<pre><code class="language-ignore"># The .braidz file with 2D detection data (optional).
-input_braidz = &quot;20211011_163203.braidz&quot;
+<p>The output is <code>/path/to/experiment-rendered.mp4</code>. Before rendering,
+<code>auto-config</code> prints the TOML configuration it will use in the terminal
+log. The text between the lines of three backticks can be saved as
+<code>experiment.toml</code> and edited for subsequent runs. Absolute input paths
+remain valid if the configuration file moves.</p>
+<h2><a class="header" href="#custom-configuration" id="custom-configuration">Custom configuration</a></h2>
+<p>This configuration combines two camera views and overlays the 2D detections
+from the corresponding BRAIDZ archive. Relative paths refer to the
+directory containing the TOML file.</p>
+<pre><code class="language-toml">input_braidz = &quot;20211011_163203.braidz&quot;
 
-# This stanza specified that an output video will be made.
+[[input_video]]
+filename = &quot;movie20211011_163224.mp4&quot;
+
+[[input_video]]
+filename = &quot;movie20211011_163228.mp4&quot;
+
 [[output]]
-type = 'video'
-filename = 'composite.mp4'
-
-# The following sections specify video sources to use as input.
-[[input_video]]
-filename = 'movie20211011_163224.mp4'
-
-[[input_video]]
-filename = 'movie20211011_163228.mp4'
+type = &quot;video&quot;
+filename = &quot;composite.mp4&quot;
 </code></pre>
-<p>With such a configuration file, run the program like so:</p>
-<pre><code class="language-ignore">braid-process-video config-toml --config-toml braid-bundle-videos.toml
+<p>With this configuration saved as <code>experiment.toml</code>, the following command
+writes <code>composite.mp4</code>.</p>
+<pre><code class="language-sh">braid-process-video config-toml --config-toml experiment.toml
 </code></pre>
-<h2><a class="header" href="#todo" id="todo">TODO</a></h2>
-<p>There are many more options which can be configured in the <code>.toml</code> configuration
-file and they should be documented.</p>
+<h2><a class="header" href="#examples" id="examples">Examples</a></h2>
+<p>The <a href="examples/gallery.html">Braid examples</a> show three honey bee flights from
+<a href="https://doi.org/10.21769/BioProtoc.5901">Harrap and Straw (2026)</a>. Each
+example page has the complete TOML file used to render its video and a ZIP
+with the tracking archive, the camera recordings and the tunnel model.</p>
+<table><thead><tr><th>Recording</th><th>Rendering settings</th></tr></thead><tbody>
+<tr><td><a href="examples/bee-flying-to-flower.html">A bee flying to a flower</a></td><td>Two camera views and the positions of all five cameras</td></tr>
+<tr><td><a href="examples/bee-second-approach-to-flower.html">A bee approaching a flower twice</a></td><td>A 19-second interval with a three-second trail</td></tr>
+<tr><td><a href="examples/three-bees-in-tunnel.html">Three bees</a></td><td>Separate colors for tracks 1, 3 and 8</td></tr>
+</tbody></table>
+<p>The same input files are in the
+<a href="https://doi.org/10.5281/zenodo.18480289">source dataset on Zenodo</a>.</p>
+<ul>
+<li><code>braid_tracking_data.zip</code> contains the BRAIDZ and camera files under
+<code>braid_tracking_data/bee_tracking/</code> in <code>bee_tracking_data/1740/</code>,
+<code>bee_tracking_data/1427/</code> and <code>multibee_tracking_data/1720/</code>.</li>
+<li><code>protocol_downloads.zip</code> contains
+<code>custom_equipment_cad_files/Insect_flight_arena_with_frame/tunnelonlywithflower.stl</code>
+under its top-level folder.</li>
+</ul>
+<p>The frame timestamps in these camera recordings are Braid time. The camera
+receive times in the BRAIDZ archives are about 24 ms later, almost one 25 ms
+tracking interval, so matching these recordings to receive times would assign
+each image to the preceding tracking frame. The next section describes how
+this is avoided.</p>
+<h2><a class="header" href="#matching-video-frames-to-tracking-data" id="matching-video-frames-to-tracking-data">Matching video frames to tracking data</a></h2>
+<p>When a BRAIDZ archive accompanies the videos, each video frame is assigned to
+a tracking frame by comparing the timestamp saved with the video frame to the
+timestamps in <code>data2d_distorted.csv.gz</code> in the archive. For every camera and
+frame, the archive holds timestamps from two clocks. <code>timestamp</code> is Braid
+time, computed by Braid's synchronization. <code>cam_received_timestamp</code> is the
+time at which the camera host received the image, which is later by the
+acquisition latency. Strand Camera saves Braid time with the video frames when
+it is available and the receive time otherwise. Comparing video timestamps
+from one clock with BRAIDZ timestamps from the other can assign an image to
+the wrong tracking frame. Through 1.0.0-rc.6, <code>braid-process-video</code> always used
+receive times. Version 1.0.0 can select the clock automatically.</p>
+<p>All videos must use the same clock. With the default global setting
+<code>timestamp_clock = &quot;automatic&quot;</code>, the clock of each video is determined as
+follows.</p>
+<ul>
+<li>Recordings made by newer versions of Strand Camera name the clock in their
+H.264 metadata, and this is used.</li>
+<li>For any other input, every frame timestamp is compared with the nearest
+value in each of the two BRAIDZ columns for that camera. The video
+is on the clock that is within 10 µs for every frame, and it must have at
+least two frames. If this is true for both clocks, the one which is
+consistently closer is used. If they are equally close and select the same
+tracking frames, the choice makes no difference and receive time is used.
+Otherwise, <code>braid-process-video</code> stops with an error rather than
+guess. This applies to older MP4 recordings and to FMF and Strand Camera
+MKV files. Which clock such a file carries depends on the version of Strand
+Camera that saved it. For example, version 0.11 saved receive times in MKV
+files. Only the timestamps embedded in an H.264 stream are indexed when the
+file is opened. For other inputs, the comparison reads through the file
+once more.</li>
+</ul>
+<p><code>braid-process-video</code> logs the clock of each video and what it is based on.</p>
+<p>For a recording whose clock is known, the clock can be set before the first
+TOML table.</p>
+<table><thead><tr><th>Setting</th><th>Column in <code>data2d_distorted.csv.gz</code></th></tr></thead><tbody>
+<tr><td><code>timestamp_clock = &quot;braid_time&quot;</code></td><td><code>timestamp</code></td></tr>
+<tr><td><code>timestamp_clock = &quot;camera_host_receive_time&quot;</code></td><td><code>cam_received_timestamp</code></td></tr>
+</tbody></table>
+<p>An explicit setting bypasses the comparison. It is an error if it contradicts
+the clock named in the H.264 metadata. The separate
+<code>sync_threshold_microseconds</code> setting is the tolerance for matching individual
+frames once the clock is known. It defaults to half of the frame interval.</p>
+<h2><a class="header" href="#cameras-mounted-upside-down" id="cameras-mounted-upside-down">Cameras mounted upside down</a></h2>
+<p><code>rotate_180 = true</code> in an <code>[[input_video]]</code> section shows this camera turned by
+180 degrees, together with the 2D detections and reprojected estimates drawn
+over it. The setting affects only the appearance of video outputs. All
+coordinates, including those of <code>crop</code>, remain in the pixels of the saved
+images.</p>
+<pre><code class="language-toml">[[input_video]]
+filename = &quot;movie20211011_163224.mp4&quot;
+rotate_180 = true
+</code></pre>
+<h2><a class="header" href="#selecting-frames" id="selecting-frames">Selecting frames</a></h2>
+<p><code>skip_n_first_output_frames</code> and <code>max_num_frames</code>, set before the first TOML
+table, count from the start of the synchronized input. For example, 2080 and
+2841 render the frames with indices 2080 through 2840.</p>
+<h2><a class="header" href="#video-output-options" id="video-output-options">Video output options</a></h2>
+<h3><a class="header" href="#choosing-an-encoder" id="choosing-an-encoder">Choosing an encoder</a></h3>
+<p>When you omit <code>codec</code>, including in <code>auto-config</code>, <code>braid-process-video</code>
+runs FFmpeg. By default it passes no <code>-c:v</code> option, so FFmpeg chooses its
+default encoder for MP4. The timestamp rewrite requires H.264. If your
+FFmpeg build chooses another format, select an H.264 encoder explicitly.</p>
+<p>FFmpeg output uses 4:2:0 chroma subsampling. If the composite has an odd
+width or height, the renderer adds one white column on the right or one
+white row at the bottom to make both dimensions even.</p>
+<p>For example, to use NVIDIA hardware encoding, add the following table to
+the video output in your TOML file.</p>
+<pre><code class="language-toml">[output.video_options]
+codec = &quot;ffmpeg&quot;
+ffmpeg_codec = &quot;h264_nvenc&quot;
+</code></pre>
+<p>For CPU encoding with x264, use <code>ffmpeg_codec = &quot;libx264&quot;</code>. Check
+<code>ffmpeg -encoders</code> for the encoders included in your build. If the selected
+encoder fails, rendering stops with an error.</p>
+<p>To render without FFmpeg, set <code>codec = &quot;openh264&quot;</code> or <code>codec = &quot;lessavc&quot;</code>
+and omit <code>ffmpeg_codec</code>.</p>
+<h3><a class="header" href="#layout-and-timing" id="layout-and-timing">Layout and timing</a></h3>
+<p>The following fields can be set under <code>[output.video_options]</code>.</p>
+<ul>
+<li><code>time_dilation_factor</code> slows the output. A value of 2.0 doubles the playback
+duration.</li>
+<li><code>hold_last_frame = true</code> keeps each camera's last available image together
+with its annotations and timestamp until another image arrives. This is
+useful when the cameras saved images at a lower rate than the tracking rate.
+It is off by default. A camera remains blank until its first image in the
+rendered interval. Holding never inserts observations into BRAIDZ output.</li>
+<li><code>crop = [left, top, width, height]</code> uses source pixels and applies to every
+camera before scaling. The rectangle must fit each input.</li>
+<li><code>columns</code> sets the maximum number of camera views per row. By default all
+cameras share one row.</li>
+<li><code>output_width</code> sets the width of the output movie in pixels and must be an
+even number. The aspect ratio is preserved.</li>
+<li><code>caption</code> adds a single line of text over the bottom of the movie.</li>
+<li><code>object_ids</code> restricts the 3D estimates, and their reprojections into the
+camera views, to the listed IDs. Colors in <code>object_colors</code> use <code>#RRGGBB</code> and
+are assigned in the order of the ID list, or by ID modulo the number of
+colors when the list is omitted.</li>
+<li><code>feature_style</code> and <code>feature_radius</code> style the 2D detections, and
+<code>reprojected_style</code> and <code>reprojected_radius</code> the reprojected 3D estimates.
+A style of <code>&quot;display:none&quot;</code> hides either.</li>
+</ul>
+<h3><a class="header" href="#arena-view" id="arena-view">Arena view</a></h3>
+<p>The table <code>[output.video_options.arena]</code> adds a panel to the right of the
+camera views. It shows the tracked 3D positions in a wireframe of an STL model
+of the arena in an orthographic view.</p>
+<ul>
+<li><code>stl</code> is the path of an ASCII or binary STL file, relative to the
+configuration file. The model must use the coordinate system of the camera
+calibration.</li>
+<li><code>scale</code> gives metres per model unit (default 1.0) and <code>offset</code> a translation
+in metres applied after scaling (default zero).</li>
+<li><code>trail_frames</code> is the number of preceding tracking frames shown as a trail
+behind each object (default zero). Trails break at gaps in tracking.</li>
+<li><code>view_azimuth_degrees</code> and <code>view_elevation_degrees</code> set the view direction.
+With an azimuth of 0 the view looks along +Y with +X pointing right in the
+image, and positive values turn it counterclockwise as seen from +Z. The
+elevation is the angle by which the view looks down on the XY plane: 0 is a
+side view with +Z pointing up and 90 looks along -Z. The defaults, about
+198.3 and 24.1, were chosen for the flight tunnel of the
+<a href="examples/gallery.html">examples</a>.</li>
+<li><code>scale_bar_length</code> is the length of the scale bar in metres (default 0.1).</li>
+<li><code>legend</code> adds a single line of text near the bottom of the panel.</li>
+<li><code>show_cameras = true</code> draws each calibrated camera with a frustum. Its
+corners are back-projected through the lens model onto a plane in front of
+the camera at the distance <code>camera_frustum_depth</code> in metres (default 0.15).
+Gold numbers identify the cameras whose videos are shown, in
+the order of the camera views. The remaining cameras are gray.</li>
+<li><code>show_rays_to_3d_object = true</code> connects each 3D estimate to the centers of
+the cameras that contributed to it, as recorded for each object and tracking
+frame in the data association table of the BRAIDZ archive. These lines show
+which cameras contributed. They do not trace the measured pixel rays. A
+calibration with a refractive interface is refused.</li>
+</ul>
+<p>The wireframe gives spatial context. Measurements of distances to surfaces
+depend on how well the model is aligned with the camera calibration.</p>
 
                     </main>
 

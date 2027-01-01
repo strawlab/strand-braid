@@ -1,0 +1,348 @@
+<!DOCTYPE HTML>
+<html lang="en" class="sidebar-visible no-js light">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>The LED box - User's Guide for Braid and Strand Camera</title>
+        
+        
+
+
+        <!-- Custom HTML head -->
+        
+
+
+        <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
+        <meta name="description" content="Low latency image processing and tracking">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff" />
+
+        
+        <link rel="icon" href="favicon.svg">
+        
+        
+        <link rel="shortcut icon" href="favicon.png">
+        
+        <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+        
+        <link rel="stylesheet" href="css/print.css" media="print">
+        
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+        
+        <link rel="stylesheet" href="fonts/fonts.css">
+        
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="highlight.css">
+        <link rel="stylesheet" href="tomorrow-night.css">
+        <link rel="stylesheet" href="ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        
+        <link rel="stylesheet" href="gallery.css">
+        
+
+        
+    </head>
+    <body>
+        <!-- Provide site root to javascript -->
+        <script type="text/javascript">
+            var path_to_root = "";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script type="text/javascript">
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script type="text/javascript">
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('no-js')
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add('js');
+        </script>
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script type="text/javascript">
+            var html = document.querySelector('html');
+            var sidebar = 'hidden';
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            }
+            html.classList.remove('sidebar-visible');
+            html.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html" class="active"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky bordered">
+                    <div class="left-buttons">
+                        <button id="sidebar-toggle" class="icon-button" type="button" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </button>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light (default)</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                        
+                    </div>
+
+                    <h1 class="menu-title">User's Guide for Braid and Strand Camera</h1>
+
+                    <div class="right-buttons">
+                        
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+                        
+                        
+                        <a href="https://github.com/strawlab/strand-braid/tree/main/docs/user-docs/users-guide" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        
+                    </div>
+                </div>
+
+                
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" name="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+                
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script type="text/javascript">
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1><a class="header" href="#the-led-box" id="the-led-box">The LED box</a></h1>
+<p>The LED box is a small microcontroller device from the Straw Lab that switches
+up to four LED channels on and off under software control. It is typically used
+for optogenetic stimulation or for triggering a visual cue during an experiment.</p>
+<p>There are three ways to drive it:</p>
+<ul>
+<li><strong><code>led-box-standalone</code></strong> — a small GUI application with one button per
+channel. This is the easiest way to check that the hardware works.</li>
+<li><strong>Strand Camera</strong> — start Strand Camera with <code>--led-box &lt;PORT&gt;</code> and the
+channel controls appear in the browser interface alongside the camera
+controls. (Braid's <code>.toml</code> configuration has no LED box setting; the box is
+configured per Strand Camera process.) The <code>strand-cam-flydratrax</code> build
+additionally offers <em>Online LED triggering</em>, which switches the LEDs
+automatically based on the tracked position of the animal. If no LED box
+answers at <code>&lt;PORT&gt;</code>, Strand Camera fails to start; this matters for the
+<strong>Strand Camera (flydratrax)</strong> application menu entry, which always passes
+<code>--led-box /dev/ttyACM0</code>. See <a href="./installation.html#starting-strand-camera">Starting Strand
+Camera</a>.</li>
+<li><strong>Your own script</strong> — the box is an ordinary serial device speaking a simple
+line-based JSON protocol, so it can be driven directly from Python. This is
+described below.</li>
+</ul>
+<h2><a class="header" href="#the-serial-protocol" id="the-serial-protocol">The serial protocol</a></h2>
+<p>The LED box appears as a serial port: <code>COM3</code>, <code>COM4</code>, … on Windows,
+<code>/dev/ttyACM0</code> or <code>/dev/ttyUSB0</code> on Linux. Communication is <strong>newline-delimited
+JSON</strong> (one complete JSON value per line, terminated by <code>\n</code>) at <strong>230400 baud,
+8N1</strong>. Every message you send is answered by exactly one message from the box.</p>
+<table><thead><tr><th align="left">Constant</th><th align="left">Value</th></tr></thead><tbody>
+<tr><td align="left">Baud rate</td><td align="left"><code>230400</code></td></tr>
+<tr><td align="left">Protocol version (<code>COMM_VERSION</code>)</td><td align="left"><code>3</code></td></tr>
+<tr><td align="left">Maximum intensity (<code>MAX_INTENSITY</code>)</td><td align="left"><code>16000</code></td></tr>
+</tbody></table>
+<p>Messages to the device:</p>
+<table><thead><tr><th align="left">Message</th><th align="left">On the wire</th></tr></thead><tbody>
+<tr><td align="left">Ask for the firmware protocol version</td><td align="left"><code>&quot;VersionRequest&quot;</code></td></tr>
+<tr><td align="left">Set the state of all four channels</td><td align="left"><code>{&quot;DeviceState&quot;: {...}}</code></td></tr>
+<tr><td align="left">Round-trip latency check</td><td align="left"><code>{&quot;EchoRequest8&quot;: [b0, …, b7]}</code></td></tr>
+</tbody></table>
+<p>Messages from the device:</p>
+<table><thead><tr><th align="left">Message</th><th align="left">On the wire</th></tr></thead><tbody>
+<tr><td align="left">Reply to a version request</td><td align="left"><code>{&quot;VersionResponse&quot;: 3}</code></td></tr>
+<tr><td align="left">Acknowledgement of a state change</td><td align="left"><code>&quot;StateWasSet&quot;</code></td></tr>
+<tr><td align="left">Reply to an echo request</td><td align="left"><code>{&quot;EchoResponse8&quot;: [b0, …, b7]}</code></td></tr>
+</tbody></table>
+<p>A <code>DeviceState</code> message always carries <strong>all four channels</strong> — there is no
+partial update, so to change one channel you resend the full state with the
+other three left as they were. Each channel has a number (1–4), an <code>on_state</code>
+of either <code>&quot;Off&quot;</code> or <code>&quot;ConstantOn&quot;</code>, and an <code>intensity</code> between <code>0</code> and
+<code>16000</code>, which sets the PWM duty cycle. Turning channel 1 fully on and leaving
+the rest off looks like this (shown wrapped here, but sent as a single line):</p>
+<pre><code class="language-json">{&quot;DeviceState&quot;:{
+  &quot;ch1&quot;:{&quot;num&quot;:1,&quot;on_state&quot;:&quot;ConstantOn&quot;,&quot;intensity&quot;:16000},
+  &quot;ch2&quot;:{&quot;num&quot;:2,&quot;on_state&quot;:&quot;Off&quot;,&quot;intensity&quot;:16000},
+  &quot;ch3&quot;:{&quot;num&quot;:3,&quot;on_state&quot;:&quot;Off&quot;,&quot;intensity&quot;:16000},
+  &quot;ch4&quot;:{&quot;num&quot;:4,&quot;on_state&quot;:&quot;Off&quot;,&quot;intensity&quot;:16000}}}
+</code></pre>
+<h2><a class="header" href="#finding-the-serial-port" id="finding-the-serial-port">Finding the serial port</a></h2>
+<p>The example script below can list the serial ports it can see:</p>
+<pre><code class="language-sh">pip install pyserial
+python led-box-blink.py --list
+</code></pre>
+<p>On Windows the LED box will be one of the <code>COM</code> ports; the Raspberry Pi Pico
+build identifies itself as <code>USB VID:PID=16C0:27DD</code>, while the Nucleo build is
+bridged by the board's on-board ST-Link and shows up as <code>USB VID:PID=0483:374B</code>. The script guesses the port when the choice is
+unambiguous, and otherwise asks you to name it with <code>--device</code>. The same port
+name is what you pass to Strand Camera as <code>--led-box</code>.</p>
+<blockquote>
+<p>On Linux your user must have permission to open the serial port. If you get a
+permission error, add yourself to the <code>dialout</code> group and log back in. See
+<a href="./troubleshooting.html">Troubleshooting</a>.</p>
+</blockquote>
+<h2><a class="header" href="#demo-blinking-an-led-at-1-hz" id="demo-blinking-an-led-at-1-hz">Demo: blinking an LED at 1 Hz</a></h2>
+<p><a href="https://github.com/strawlab/strand-braid/blob/main/docs/user-docs/scripts/led-box-blink.py"><code>led-box-blink.py</code></a>
+opens the LED box, checks the firmware protocol version, and then switches
+channel 1 on and off once per second until you press Ctrl-C. It is the scripted
+equivalent of clicking the channel 1 button in <code>led-box-standalone</code> twice a
+second. Run it like so:</p>
+<pre><code class="language-sh">pip install pyserial
+python led-box-blink.py --device COM3
+</code></pre>
+<p>Omit <code>--device</code> to let the script guess the port, and pass <code>--period</code> to change
+the blink period (<code>--period 0.5</code> gives 2 Hz).</p>
+<p>Stripped of its argument parsing and error checking, the whole interaction is
+just this:</p>
+<pre><code class="language-python">import json, time, serial
+
+def state(ch1_on):
+    def ch(num, on):
+        return {&quot;num&quot;: num, &quot;on_state&quot;: &quot;ConstantOn&quot; if on else &quot;Off&quot;, &quot;intensity&quot;: 16000}
+    return {&quot;DeviceState&quot;: {&quot;ch1&quot;: ch(1, ch1_on), &quot;ch2&quot;: ch(2, False),
+                            &quot;ch3&quot;: ch(3, False), &quot;ch4&quot;: ch(4, False)}}
+
+with serial.Serial(&quot;COM3&quot;, 230400, timeout=1.0) as ser:
+    while True:
+        for on in (True, False):
+            ser.write(json.dumps(state(on)).encode() + b&quot;\n&quot;)
+            ser.readline()  # the box replies &quot;StateWasSet&quot;
+            time.sleep(0.5)
+</code></pre>
+<p>Reading the <code>&quot;StateWasSet&quot;</code> reply after each write is not strictly required,
+but if you never read from the port the incoming replies accumulate in the
+operating system's buffer. Reading them also confirms the box is alive: a
+<code>readline()</code> that returns empty means the write did not get through.</p>
+<p>To dim an LED rather than switching it, lower <code>intensity</code> (for example <code>1600</code>
+for roughly 10% duty cycle) and leave <code>on_state</code> at <code>&quot;ConstantOn&quot;</code>. The LED
+drive is PWM at a fixed frequency of about 500 Hz, so intensity is not
+appropriate for stimuli that must be modulated faster than that; use
+<code>on_state</code> for precise on/off timing instead.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                        
+                            <a rel="prev" href="protocol-paper-changes.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+                        
+
+                        
+                            <a rel="next" href="braid_configuration_and_launching.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+                        
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                
+                    <a rel="prev" href="protocol-paper-changes.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+                
+
+                
+                    <a rel="next" href="braid_configuration_and_launching.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+                
+            </nav>
+
+        </div>
+
+        
+
+        
+
+        
+
+        
+        <script type="text/javascript">
+            window.playground_copyable = true;
+        </script>
+        
+
+        
+
+        
+        <script src="elasticlunr.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="mark.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="searcher.js" type="text/javascript" charset="utf-8"></script>
+        
+
+        <script src="clipboard.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="highlight.js" type="text/javascript" charset="utf-8"></script>
+        <script src="book.js" type="text/javascript" charset="utf-8"></script>
+
+        <!-- Custom JS scripts -->
+        
+
+        
+
+    </body>
+</html>

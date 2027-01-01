@@ -43,6 +43,8 @@
 
         <!-- Custom theme stylesheets -->
         
+        <link rel="stylesheet" href="gallery.css">
+        
 
         
     </head>
@@ -95,7 +97,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">1.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">2.</strong> Installation</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">3.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">4.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">5.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">6.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">7.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">8.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">9.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">10.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">11.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">12.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">13.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">14.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html" class="active"><strong aria-hidden="true">15.</strong> Troubleshooting</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html" class="active"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
         </nav>
@@ -211,6 +213,25 @@ identify the correct interface name and confirm it matches the
 9000) on both the PC network interface and the switch. Verify the MTU is set to
 9000 on the PC's network connection and that jumbo frames are enabled in the
 switch settings.</p>
+<p><strong>Strand Camera stops with &quot;PTP time is N seconds ahead of this computer's
+clock&quot;.</strong> Braid converts the cameras' PTP time to UTC using <code>utc_offset_secs</code>
+in the <code>[trigger]</code> section of the Braid configuration (see
+<a href="./braid_configuration_and_launching.html#ptpsync--gige-cameras-synchronized-over-the-network-with-ptp">PtpSync</a>),
+and each camera checks this at startup. Strand Camera waits for the camera
+clock to converge to the master without a timeout. It retries an offset
+mismatch during the first 60 seconds of synchronization.</p>
+<p>Before changing <code>utc_offset_secs</code>, check the computer's UTC synchronization
+(<code>timedatectl</code> on Linux) and verify which clock the grandmaster sends. A
+computer one second slow makes a 37-second offset look like 38 seconds.</p>
+<ul>
+<li>For UTC, use <code>utc_offset_secs = 0</code> or omit it.</li>
+<li>For TAI, use the current TAI minus UTC from IERS Bulletin C. This has been
+37 seconds since 2017.</li>
+<li>If the difference is far from either value, check the PTP daemon. A camera
+may have become grandmaster and be counting from power-on.</li>
+</ul>
+<p>The reference for PTP time in Braid is
+<a href="https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.PtpSyncConfig.html#ptp-time-utc-and-tai">PTP time, UTC and TAI</a>.</p>
 <p><strong>Camera clocks drifting on first launch.</strong> On the first launch after cameras
 have been powered on it can take several seconds for PTP to bring all camera
 clocks into agreement. The &quot;Is time running backwards?&quot; warning will stop

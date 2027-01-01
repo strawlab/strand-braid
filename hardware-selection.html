@@ -43,6 +43,8 @@
 
         <!-- Custom theme stylesheets -->
         
+        <link rel="stylesheet" href="gallery.css">
+        
 
         
     </head>
@@ -95,7 +97,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="hardware-selection.html" class="active"><strong aria-hidden="true">1.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">2.</strong> Installation</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">3.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">4.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">5.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">6.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">7.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">8.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">9.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">10.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">11.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">12.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">13.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">14.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">15.</strong> Troubleshooting</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html" class="active"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
         </nav>
@@ -170,8 +172,9 @@
                         <h1><a class="header" href="#hardware-selection" id="hardware-selection">Hardware selection</a></h1>
 <h2><a class="header" href="#pc-requirements" id="pc-requirements">PC requirements</a></h2>
 <ul>
-<li>Supports recent Ubuntu Linux Long Term Support (LTS) releases (amd64). This is
-currently our only supported platform.</li>
+<li>Ubuntu Linux Long Term Support (LTS) releases and Debian 13 (Trixie) on
+amd64 are supported. The Windows (x86_64) and macOS (Apple Silicon) packages
+are experimental. See <a href="./installation.html">Installation</a>.</li>
 <li>Fast CPU. Currently an Intel CPU is recommended due to the use of the Intel
 Integrated Performance Primitives Library.</li>
 <li>Memory usage is not expected to be particularly high, because processing
@@ -186,18 +189,46 @@ uncompressed, raw video to disk (with MP4 or the FMF format), very fast disks
 and lots of disk space are required.</li>
 </ul>
 <h3><a class="header" href="#hardware-accelerated-video-encoding" id="hardware-accelerated-video-encoding">Hardware-accelerated video encoding</a></h3>
-<p>H.264 video encoding can be offloaded to hardware, freeing the CPU to continue
-tracking at full framerate while recording video. Two paths are supported:</p>
-<p><strong>NVIDIA NVENC.</strong> If an NVIDIA GPU with NVENC support is present, Strand Camera
-can use it directly via NVIDIA's NVENC library. This requires no additional
-software beyond the NVIDIA driver. Please see NVIDIA's site for <a href="https://developer.nvidia.com/video-encode-and-decode-gpu-support-matrix-new">supported
-hardware</a>.</p>
-<p><strong>ffmpeg.</strong> Strand Camera can also pipe frames through
-<a href="https://ffmpeg.org/">ffmpeg</a> for encoding. Any hardware encoder that ffmpeg
-supports (including NVIDIA NVENC, Intel Quick Sync, and AMD AMF) can be used
-this way, provided the appropriate ffmpeg build and drivers are installed.
-Software encoding via ffmpeg (e.g. <code>libx264</code>) is also possible but will use
-substantially more CPU.</p>
+<p>Strand Camera can send frames to <a href="https://ffmpeg.org/">FFmpeg</a> for H.264
+encoding. FFmpeg also supports Intel Quick Sync and AMD AMF with suitable
+drivers and builds. With a <a href="https://developer.nvidia.com/video-encode-and-decode-gpu-support-matrix-new">supported NVIDIA GPU</a>,
+choose <strong>ffmpeg -c:v h264_nvenc</strong> under
+<strong>MP4 Codec</strong> to leave more CPU time for tracking. Install the NVIDIA driver
+and an FFmpeg build with <code>h264_nvenc</code> on the camera computer. Make sure
+<code>ffmpeg</code> is on its <code>PATH</code>.</p>
+<p>At startup Strand Camera tries to encode one camera frame with FFmpeg's
+<code>h264_nvenc</code> and discards the output. If this succeeds, the browser offers
+that encoder and selects it by default. If FFmpeg is present but the test
+fails, Strand Camera selects the software encoder <code>libx264</code>. Check CPU load
+and recording speed before an experiment. A single frame does not establish
+that the encoder can keep up with the camera.</p>
+<p>For live recording from Python, see
+<a href="scripting-with-python.html#demo-recording-a-color-video-with-the-ffmpeg-codec">recording with FFmpeg</a>.</p>
+<h4><a class="header" href="#converting-existing-recordings" id="converting-existing-recordings">Converting existing recordings</a></h4>
+<p><code>strand-convert</code> is a command-line tool that converts saved recordings or
+TIFF image stacks to MP4. It chooses how to encode the video independently
+of Strand Camera's live recording settings.</p>
+<p>If you omit <code>--encoder</code>, the choice depends on the input.</p>
+<ul>
+<li>For MP4 or MKV containing H.264, it copies the video stream without
+re-encoding.</li>
+<li>For uncompressed MKV, FMF or a TIFF stack, it uses <code>less-avc</code>. This
+preserves Mono8 pixel values exactly. For RGB8, the default subsamples
+color. Use <code>--encoder less-avc-lossless-rgb</code> for lossless RGB8.</li>
+</ul>
+<p>This command uses FFmpeg to compress an FMF recording on an NVIDIA GPU.</p>
+<pre><code class="language-sh">strand-convert -i movie.fmf -o movie.mp4 --encoder ffmpeg --ffmpeg-codec h264_nvenc
+</code></pre>
+<p>With <code>--encoder ffmpeg</code> alone, the tool uses the CPU encoder <code>libx264</code>.
+Both FFmpeg choices above use lossy compression by default.</p>
+<h4><a class="header" href="#migrating-from-direct-nvenc" id="migrating-from-direct-nvenc">Migrating from direct NVENC</a></h4>
+<p>Direct NVENC is deprecated. If an existing <code>strand-convert</code> command or
+script specifies <code>--encoder nv-enc</code>, replace that option with
+<code>--encoder ffmpeg --ffmpeg-codec h264_nvenc</code>.</p>
+<p>For live recording, <strong>H264 NVENC (direct, deprecated)</strong> uses NVIDIA's
+library in the camera process. It remains available when its own test
+succeeds and is still the default on those systems if FFmpeg is missing.
+The direct encoder's CUDA device and bitrate controls do not configure FFmpeg.</p>
 <h2><a class="header" href="#camera-requirements" id="camera-requirements">Camera requirements</a></h2>
 <p>Basler cameras using the Pylon API and Allied Vision cameras using the Vimba X
 API are supported. In addition, consumer webcams (UVC and similar) are
@@ -246,7 +277,7 @@ strand-cam --camera-backend webcam --camera-name 0
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
                         
-                            <a rel="prev" href="braid-and-strand-camera.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="examples/three-bees-in-tunnel.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <i class="fa fa-angle-left"></i>
                             </a>
                         
@@ -264,7 +295,7 @@ strand-cam --camera-backend webcam --camera-name 0
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
                 
-                    <a rel="prev" href="braid-and-strand-camera.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="examples/three-bees-in-tunnel.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <i class="fa fa-angle-left"></i>
                     </a>
                 

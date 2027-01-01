@@ -43,6 +43,8 @@
 
         <!-- Custom theme stylesheets -->
         
+        <link rel="stylesheet" href="gallery.css">
+        
 
         
     </head>
@@ -95,7 +97,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">1.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">2.</strong> Installation</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">3.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">4.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">5.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">6.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">7.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">8.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">9.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html" class="active"><strong aria-hidden="true">10.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">11.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">12.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">13.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">14.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">15.</strong> Troubleshooting</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html" class="active"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
         </nav>
@@ -198,7 +200,8 @@ solves both at once.</p>
 <p><strong>Note:</strong> Tailscale is for reaching Braid from a device you control and can
 install software on. It is <strong>not</strong> a way to hand anonymous, zero-install access
 to a random phone — that device must join your tailnet first. For one-off local
-access, the printed token URL / QR code remains the right tool.</p>
+access, the token URL logged by Braid, or a QR code from its <strong>Connect a
+device</strong> dialog, remains the right tool.</p>
 </blockquote>
 <h2><a class="header" href="#how-it-works-briefly" id="how-it-works-briefly">How it works (briefly)</a></h2>
 <p>Tailscale builds an encrypted <a href="https://www.wireguard.com/">WireGuard</a> mesh
@@ -253,6 +256,9 @@ over Tailscale. Do <strong>not</strong> add <code>100.64.0.0/10</code> here if B
 reverse proxy, because then every request appears to come from the proxy and
 the check no longer identifies the real client. Strand Camera supports the same
 setting via the <code>--trusted-network</code> command-line flag.</p>
+<p>Loopback (<code>127.0.0.0/8</code>, <code>::1</code>) is always trusted in addition to whatever you
+list, so a proxy running on the Braid machine itself needs no token and no
+configuration.</p>
 </blockquote>
 <p>If you would rather keep token authentication even over Tailscale, simply omit
 <code>trusted_networks</code>: the usual <code>?token=&lt;TOKEN&gt;</code> flow (Braid prints the full URL on
@@ -285,8 +291,9 @@ Tailscale versions; see <a href="https://tailscale.com/kb/1242/tailscale-serve">
 documentation</a> and
 <code>tailscale serve --help</code>.)</p>
 <p>In this mode you do <strong>not</strong> set <code>trusted_networks</code>: the Tailscale proxy reaches
-Braid over the loopback interface, and Braid already treats loopback connections
-as trusted (no token required). The security boundary is your tailnet — only
+Braid over the loopback interface, and Braid always treats loopback connections
+as trusted (no token required) — including when Braid also listens on a
+LAN-reachable address for remote cameras, as in the note above. The security boundary is your tailnet — only
 devices you have added, subject to your <a href="#restricting-who-can-reach-braid">ACLs</a>,
 can reach the served endpoint.</p>
 <blockquote>
@@ -313,7 +320,8 @@ anywhere.</p>
 <ul>
 <li><strong>Every device must run Tailscale and be signed into your tailnet.</strong> This is
 ideal for lab members and named collaborators, but not for handing a stranger
-ad-hoc access — for that, the local token URL / QR code is still the tool.</li>
+ad-hoc access — for that, the local token URL or a QR code from the
+<strong>Connect a device</strong> dialog is still the tool.</li>
 <li><strong>Tailscale's relays may be used</strong> when a direct path is impossible (e.g. both
 ends behind strict NAT). Throughput over a relay is lower than a direct
 connection; this matters only for live video previews, not for control or for

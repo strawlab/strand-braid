@@ -43,6 +43,8 @@
 
         <!-- Custom theme stylesheets -->
         
+        <link rel="stylesheet" href="gallery.css">
+        
 
         
     </head>
@@ -95,7 +97,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">1.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">2.</strong> Installation</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">3.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html" class="active"><strong aria-hidden="true">4.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">5.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">6.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">7.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">8.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">9.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">10.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">11.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">12.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">13.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">14.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">15.</strong> Troubleshooting</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html" class="active"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
         </nav>
@@ -176,8 +178,17 @@ parameters, and so on. By default, Braid saves <code>.braidz</code> files to
 <p>A viewer for <code>.braidz</code> files is at <a href="https://braidz.strawlab.org/">braidz.strawlab.org</a>.</p>
 <h2><a class="header" href="#visualizing-with-rerun" id="visualizing-with-rerun">Visualizing with Rerun</a></h2>
 <p><a href="https://rerun.io/">Rerun</a> can display a <code>.braidz</code> file as an interactive 3D
-reconstruction alongside the 2D detections from each camera. Use
-<code>braidz-export-rrd</code> to produce a Rerun <code>.rrd</code> file, then open it with <code>rerun</code>:</p>
+reconstruction alongside the 2D detections from each camera.
+After <a href="./installation.html#installing-rerun">installing Rerun</a>, run</p>
+<pre><code class="language-sh">rerun-braidz-viewer recording.braidz
+</code></pre>
+<p>The launcher checks the viewer version and makes the accompanying
+<code>rerun-importer-braidz</code> available to Rerun. Keep the two programs together.
+If the importer is on your <code>PATH</code> when Rerun starts, you can also open a
+<code>.braidz</code> file directly from Rerun. Check <code>braidz/diagnostics</code> in the viewer
+for conversion warnings, including limitations of the camera model.</p>
+<p>To save the visualization for later, export an <code>.rrd</code> file and open it with
+<code>rerun</code>:</p>
 <pre><code class="language-sh">braidz-export-rrd &lt;recording.braidz&gt;
 rerun &lt;recording.braidz&gt;.rrd
 </code></pre>
@@ -321,6 +332,34 @@ Archive:  20191119_114103.NOT-A-VALID-BRAIDZ
 <h3><a class="header" href="#contents-of-a-braidz-file" id="contents-of-a-braidz-file">Contents of a <code>.braidz</code> file</a></h3>
 <p>The most important tables in the <code>.braidz</code> file are <code>kalman_estimates</code>, with the
 3D tracking results, and <code>data2d_distorted</code>, with the 2D camera detections.</p>
+<h4><a class="header" href="#braid_metadatayml" id="braid_metadatayml"><code>braid_metadata.yml</code></a></h4>
+<p><code>original_recording_time</code> is when the recording started, as an RFC 3339 time
+with the UTC offset of the recording computer, e.g.
+<code>2026-06-25T17:16:03.339709124+02:00</code>. <code>original_recording_time_zone</code> is the
+name of that computer's time zone in the IANA time zone database, e.g.
+<code>Europe/Berlin</code>. The offset gives the local time of day at the start of the
+recording. The name additionally gives it for the rest of the recording when
+that runs through a change to or from daylight saving time, and says where the
+offset is from.</p>
+<p><code>original_recording_time_zone</code> is absent if the recording computer could not
+name its time zone, and in files saved by Braid 1.0.0-rc.6 and earlier. The
+first line of <code>textlog.csv</code> in those older files has the name as
+<code>time_tzname0</code>. The readers in this repository (e.g. <code>braidz-cli</code>) report that
+name as <code>original_recording_time_zone</code> if the textlog was written at the
+recording time and the time zone has the stored UTC offset at that time.</p>
+<p>A file made from a recording, e.g. by retracking, has the recording time and
+time zone of the original, in <code>braid_metadata.yml</code> and in the first line of
+<code>textlog.csv</code>. Braid 1.0.0-rc.6 and earlier instead wrote the time of
+retracking and the time zone of the retracking computer to the textlog. That
+name is not used.</p>
+<p><code>saving_program_name</code>, <code>git_revision</code> and <code>saving_time</code> describe the writing of
+the file, not the recording: which program wrote it, built from which revision
+of the source code, and when (in UTC). In a recording, <code>saving_program_name</code> is
+<code>braid</code> and <code>saving_time</code> is within moments of <code>original_recording_time</code>. A
+file made later from a recording has the <code>original_recording_time</code> of that
+recording, the name of the program which made it (e.g. <code>braid-offline-retrack</code>)
+and the time at which it did. <code>saving_time</code> is absent in files saved by Braid
+1.0.0-rc.6 and earlier.</p>
 <h4><a class="header" href="#data2d_distorted-table" id="data2d_distorted-table"><code>data2d_distorted</code> table</a></h4>
 <p>The <code>data2d_distorted</code> table contains the raw (2D) camera detections and is
 typically quite large. See the documentation for the row type
@@ -331,6 +370,16 @@ example, when saving videos, the timing data carried by the
 and
 <a href="https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.Data2dDistortedRow.html#structfield.block_id">block_id</a>
 fields is important.</p>
+<p>The <code>timestamp</code> field is the trigger time in UTC, as seconds since 1970, while
+<code>cam_received_timestamp</code> is when the computer received the frame, by its own
+clock. With <code>PtpSync</code> triggering, <code>timestamp</code> is computed from the camera's
+PTP time, <code>device_timestamp</code> (nanoseconds), by subtracting
+<code>ptp_utc_offset_secs</code> from <code>braid_metadata.yml</code>. PTP time is not always UTC:
+see <a href="https://strawlab.org/strand-braid-api-docs/latest/braid_types/struct.PtpSyncConfig.html#ptp-time-utc-and-tai">PTP time, UTC and TAI</a>.
+Files from before this field existed took the offset as 0; if such a file was
+recorded with a grandmaster that sends TAI, its <code>timestamp</code> values are about 37
+seconds later than its <code>cam_received_timestamp</code> values, instead of a few
+milliseconds earlier.</p>
 <h4><a class="header" href="#kalman_estimates-table" id="kalman_estimates-table"><code>kalman_estimates</code> table</a></h4>
 <p>The <code>kalman_estimates</code> tables contains the estimated state (positions and
 velocities) of each tracked object in addition to the estimated covariance. See

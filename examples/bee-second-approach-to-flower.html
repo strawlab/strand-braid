@@ -1,0 +1,324 @@
+<!DOCTYPE HTML>
+<html lang="en" class="sidebar-visible no-js light">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>A bee approaching a flower twice in an indoor tunnel - User's Guide for Braid and Strand Camera</title>
+        
+        
+
+
+        <!-- Custom HTML head -->
+        
+
+
+        <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
+        <meta name="description" content="Low latency image processing and tracking">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff" />
+
+        
+        <link rel="icon" href="../favicon.svg">
+        
+        
+        <link rel="shortcut icon" href="../favicon.png">
+        
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        
+        <link rel="stylesheet" href="../css/print.css" media="print">
+        
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        
+        <link rel="stylesheet" href="../fonts/fonts.css">
+        
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        
+        <link rel="stylesheet" href="../gallery.css">
+        
+
+        
+    </head>
+    <body>
+        <!-- Provide site root to javascript -->
+        <script type="text/javascript">
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script type="text/javascript">
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script type="text/javascript">
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('no-js')
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add('js');
+        </script>
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script type="text/javascript">
+            var html = document.querySelector('html');
+            var sidebar = 'hidden';
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            }
+            html.classList.remove('sidebar-visible');
+            html.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="../examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="../examples/bee-second-approach-to-flower.html" class="active"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="../examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="../hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="../installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="../compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="../protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="../led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="../braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="../braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="../braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="../parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="../braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="../braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="../braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="../braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="../scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="../braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="../processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="../fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="../troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky bordered">
+                    <div class="left-buttons">
+                        <button id="sidebar-toggle" class="icon-button" type="button" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </button>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light (default)</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                        
+                    </div>
+
+                    <h1 class="menu-title">User's Guide for Braid and Strand Camera</h1>
+
+                    <div class="right-buttons">
+                        
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+                        
+                        
+                        <a href="https://github.com/strawlab/strand-braid/tree/main/docs/user-docs/users-guide" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        
+                    </div>
+                </div>
+
+                
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" name="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+                
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script type="text/javascript">
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1><a class="header" href="#a-bee-approaching-a-flower-twice-in-an-indoor-tunnel" id="a-bee-approaching-a-flower-twice-in-an-indoor-tunnel">A bee approaching a flower twice in an indoor tunnel</a></h1>
+<p><a href="gallery.html">All examples</a> / <code>20250630_142704_original.braidz</code></p>
+<p>This 19-second segment includes two approaches to the flower. About eight
+seconds into the replay, the bee turns and flies back down the tunnel.</p>
+<p><video class="example-player" width="1600" height="502" controls muted loop playsinline preload="metadata" poster="https://strawlab-cdn.com/assets/braid-examples/bee-second-approach-to-flower/v1/poster.jpg" src="https://strawlab-cdn.com/assets/braid-examples/bee-second-approach-to-flower/v1/bee-second-approach-to-flower.mp4" aria-label="A bee approaching a flower twice in an indoor tunnel"></video></p>
+<p>Camera images at 20 fps · 1× replay · Tracking at 40 Hz.
+Rings show the 3D estimates projected into the camera images. On the right,
+lines connect each estimate to the cameras that contributed to it.</p>
+<p><strong><a href="https://strawlab-cdn.com/assets/braid-examples/bee-second-approach-to-flower/v1/20250630_142704_bee-second-approach-to-flower-example-v1.zip">Example ZIP (39.1 MB)</a></strong>
+· <a href="https://strawlab-cdn.com/assets/braid-examples/bee-second-approach-to-flower/v1/bee-second-approach-to-flower.mp4">MP4</a></p>
+<p>Frames 19030–19790 · 761 tracking time steps at 40 Hz, with one 3D estimate per step.</p>
+<p>Shows part of the flight plotted in Fig. 7 and shown in Video 5 of
+<a href="https://doi.org/10.21769/BioProtoc.5901">Harrap and Straw (2026)</a>.</p>
+<h2><a class="header" href="#video-rendering" id="video-rendering">Video rendering</a></h2>
+<p>The example ZIP contains the configuration and all input files. The
+following command runs in the extracted directory with
+<a href="../installation.html">Strand-Braid</a> 1.0.0 or later installed.</p>
+<pre><code class="language-sh">braid-process-video config-toml --config-toml bee-second-approach-to-flower.toml
+</code></pre>
+<p>The renderer writes <code>bee-second-approach-to-flower.mp4</code> using the archived 3D estimates.</p>
+<h2><a class="header" href="#flight-interval-and-trail-length" id="flight-interval-and-trail-length">Flight interval and trail length</a></h2>
+<p>The replay covers seconds 52 through 71 of the recording.</p>
+<pre><code class="language-toml">skip_n_first_output_frames = 2080
+max_num_frames = 2841
+</code></pre>
+<p>Both frame indices count from the start of the synchronized input.
+At 40 Hz, frame index 2080 corresponds to 52 seconds. The upper limit
+is exclusive, so the last frame has index 2840. The interval contains
+761 position estimates.</p>
+<pre><code class="language-toml">[output.video_options.arena]
+trail_frames = 120
+</code></pre>
+<p>At 40 Hz, a trail of 120 frames shows the previous three seconds of flight.
+A value of 40 shortens the trail to one second.</p>
+<details>
+<summary>Complete TOML configuration</summary>
+<pre><code class="language-toml"># Put this file beside the BRAIDZ, camera movies and tunnelonlywithflower.stl.
+input_braidz = &quot;20250630_142704_original.braidz&quot;
+sync_threshold_microseconds = 10000
+skip_n_first_output_frames = 2080
+max_num_frames = 2841
+
+[[input_video]]
+filename = &quot;movie20250630_142707.696101988_Basler-40311076.mp4&quot;
+
+[[output]]
+type = &quot;video&quot;
+filename = &quot;bee-second-approach-to-flower.mp4&quot;
+
+[output.video_options]
+codec = &quot;openh264&quot;
+columns = 1
+output_width = 1600
+caption = &quot;Recorded video  20 fps     |     2d data and 3d reconstruction  40 Hz     |     Replay: 1x speed&quot;
+hold_last_frame = true
+time_dilation_factor = 1.0
+feature_style = &quot;display:none&quot;
+cam_text_style = &quot;display:none&quot;
+reprojected_style = &quot;fill:none;stroke-width:6&quot;
+reprojected_radius = &quot;26&quot;
+object_ids = [0]
+object_colors = [&quot;#4be5ed&quot;, &quot;#ff90c6&quot;, &quot;#c0ed65&quot;]
+
+[output.video_options.arena]
+stl = &quot;tunnelonlywithflower.stl&quot;
+trail_frames = 120
+show_cameras = true
+show_rays_to_3d_object = true
+legend = &quot;Lines show cameras contributing to the 3D estimate&quot;
+</code></pre>
+</details>
+<p><a href="../processing-saved-videos.html">Processing saved videos</a> describes the rendering options.</p>
+<p><a href="bee-second-approach-to-flower/v1/manifest.json">Manifest</a> ·
+<a href="bee-second-approach-to-flower/v1/downloads.sha256">SHA-256 checksums</a></p>
+<h2><a class="header" href="#data-and-citation" id="data-and-citation">Data and citation</a></h2>
+<p><a href="https://doi.org/10.21769/BioProtoc.5901">Harrap and Straw (2026)</a>.
+Low-Latency Multicamera 3D Tracking of Insects With Braid.
+<em>Bio-protocol</em> 16(24), e5901.</p>
+<p>The recordings, BRAIDZ archives and tunnel model come from
+<a href="https://doi.org/10.5281/zenodo.18480289">the archived dataset on Zenodo</a>
+(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). The published
+protocol cites <a href="https://doi.org/10.5281/zenodo.24309102">Zenodo record 24309102</a>.</p>
+<p>The videos show the position estimates from the <code>_original.braidz</code> file.
+Braid adds the overlays to the camera images when rendering the replay.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                        
+                            <a rel="prev" href="../examples/bee-flying-to-flower.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+                        
+
+                        
+                            <a rel="next" href="../examples/three-bees-in-tunnel.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+                        
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                
+                    <a rel="prev" href="../examples/bee-flying-to-flower.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+                
+
+                
+                    <a rel="next" href="../examples/three-bees-in-tunnel.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+                
+            </nav>
+
+        </div>
+
+        
+
+        
+
+        
+
+        
+        <script type="text/javascript">
+            window.playground_copyable = true;
+        </script>
+        
+
+        
+
+        
+        <script src="../elasticlunr.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../mark.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../searcher.js" type="text/javascript" charset="utf-8"></script>
+        
+
+        <script src="../clipboard.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../highlight.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../book.js" type="text/javascript" charset="utf-8"></script>
+
+        <!-- Custom JS scripts -->
+        
+
+        
+
+    </body>
+</html>

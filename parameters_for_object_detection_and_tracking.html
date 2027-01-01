@@ -43,6 +43,8 @@
 
         <!-- Custom theme stylesheets -->
         
+        <link rel="stylesheet" href="gallery.css">
+        
 
         
     </head>
@@ -95,7 +97,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">1.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">2.</strong> Installation</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">3.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">4.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">5.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html" class="active"><strong aria-hidden="true">6.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">7.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">8.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">9.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">10.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">11.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">12.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">13.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">14.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">15.</strong> Troubleshooting</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html" class="active"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
         </nav>
@@ -183,7 +185,116 @@ use at the start of the recording.</p>
 <p>The details on implementation and parameters can be found in the
 <a href="https://strawlab.org/strand-braid-api-docs/latest/flydra_feature_detector_types/struct.ImPtDetectCfg.html">ImPtDetectCfg</a>
 section of the API.</p>
+<p>Every parameter has a default value, so a configuration only needs to list the
+parameters it changes. A misspelled parameter name is an error rather than being
+silently ignored.</p>
 <p>A more technical account of this procedure can be found in <a href="http://dx.doi.org/10.1098/rsif.2010.0230">Straw et al. (2011)</a>.</p>
+<h3><a class="header" href="#restricting-detection-to-a-region-of-the-image" id="restricting-detection-to-a-region-of-the-image">Restricting detection to a region of the image</a></h3>
+<p>By default, points detected anywhere in the image are used. The <code>valid_region</code>
+parameter confines detection to part of the image; anything outside is ignored,
+as though the image were blank there. This is how you keep a reflection, a
+window, or a bit of moving apparatus from being tracked as an object.</p>
+<p>The setting is per camera, so each camera has its own region. There are four
+forms:</p>
+<table><thead><tr><th>form</th><th>region</th></tr></thead><tbody>
+<tr><td><code>Everything</code></td><td>the whole image (the default)</td></tr>
+<tr><td><code>Circle</code></td><td>inside one circle</td></tr>
+<tr><td><code>MultipleCircles</code></td><td>inside <em>any</em> of several circles</td></tr>
+<tr><td><code>Polygon</code></td><td>inside a closed outline of vertices</td></tr>
+</tbody></table>
+<p>All coordinates are in pixels of the full camera image, with x measured to the
+right and y downward from the top-left corner.</p>
+<p>There is no way to specify the <em>opposite</em> of a region — you describe where
+detection is allowed, not where it is forbidden — and a polygon cannot have
+holes. To allow detection in several disconnected places, use
+<code>MultipleCircles</code>.</p>
+<h4><a class="header" href="#circles" id="circles">Circles</a></h4>
+<p>A circle is a center and a radius, in whole pixels:</p>
+<pre><code class="language-toml">[[cameras]]
+name = &quot;Basler-40116750&quot;
+
+[cameras.point_detection_config.valid_region.Circle]
+center_x = 320
+center_y = 256
+radius = 200
+</code></pre>
+<p>Several circles are written as a list, and detection is allowed inside any of
+them:</p>
+<pre><code class="language-toml">[[cameras]]
+name = &quot;Basler-40116750&quot;
+
+[[cameras.point_detection_config.valid_region.MultipleCircles]]
+center_x = 160
+center_y = 256
+radius = 120
+
+[[cameras.point_detection_config.valid_region.MultipleCircles]]
+center_x = 480
+center_y = 256
+radius = 120
+</code></pre>
+<h4><a class="header" href="#polygons" id="polygons">Polygons</a></h4>
+<p>A polygon is a list of <code>[x, y]</code> vertices:</p>
+<pre><code class="language-toml">[[cameras]]
+name = &quot;Basler-40116750&quot;
+
+[cameras.point_detection_config.valid_region.Polygon]
+points = [
+    [100.0, 50.0],
+    [600.0, 50.0],
+    [600.0, 400.0],
+    [350.0, 480.0],
+    [100.0, 400.0],
+]
+</code></pre>
+<p>Since every other object detection parameter has a default, nothing else needs
+to be given.</p>
+<p>The vertices are read as a ring <strong>in the order you list them</strong>: each connects
+to the next, and the last connects back to the first. There is no need to
+repeat the first vertex at the end, and either winding direction works.
+Vertices are not restricted to whole pixels.</p>
+<p>Concave outlines are honored, so a region can exclude part of its own bounding
+area — an arena with a bite taken out of it, or a U-shaped walkway:</p>
+<pre><code class="language-toml">[cameras.point_detection_config.valid_region.Polygon]
+points = [
+    [0.0, 0.0],
+    [640.0, 0.0],
+    [640.0, 512.0],
+    [400.0, 512.0],
+    [400.0, 150.0],
+    [240.0, 150.0],
+    [240.0, 512.0],
+    [0.0, 512.0],
+]
+</code></pre>
+<p>Because vertex order defines the outline, listing the vertices of an otherwise
+ordinary convex shape in a scrambled order describes an outline that crosses
+itself, which encloses no well-defined region. Rather than tracking nothing,
+such a polygon falls back to the convex hull of its vertices. If a region does
+not look the way you expect, check that consecutive vertices are neighbors as
+you go around the outline. A polygon with fewer than three distinct vertices,
+or with all vertices in a line, encloses nothing at all and is reported as an
+error.</p>
+<h4><a class="header" href="#checking-and-changing-the-region" id="checking-and-changing-the-region">Checking and changing the region</a></h4>
+<p>The region in use is drawn on the live image in the Strand Camera browser
+interface, so you can confirm it covers what you intended. It can also be
+changed there, by editing the YAML in the &quot;Detailed configuration&quot; box of the
+object detection panel:</p>
+<pre><code class="language-yaml">valid_region:
+  Polygon:
+    points:
+    - [100.0, 50.0]
+    - [600.0, 50.0]
+    - [600.0, 400.0]
+    - [350.0, 480.0]
+    - [100.0, 400.0]
+</code></pre>
+<p>A change made there takes effect on the next frame; the background model is
+left as it is, so no restart is needed. Changes made in the browser are not
+written back to the Braid config file, so put the region in the config file to
+make it permanent.</p>
+<p>Every recording stores the parameters each camera was using, including its
+region, in <code>feature_detect_settings/&lt;camera&gt;.toml</code> inside the <code>.braidz</code> file.</p>
 <h3><a class="header" href="#how-background-subtraction-works" id="how-background-subtraction-works">How background subtraction works</a></h3>
 <p>Object detection operates on luminance (monochrome, 8-bit) images. Images from
 color cameras are converted first: RGB pixels are converted to luma using the

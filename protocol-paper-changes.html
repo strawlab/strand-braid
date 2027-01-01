@@ -1,0 +1,392 @@
+<!DOCTYPE HTML>
+<html lang="en" class="sidebar-visible no-js light">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Following the Braid protocol with 1.0.0 - User's Guide for Braid and Strand Camera</title>
+        
+        
+
+
+        <!-- Custom HTML head -->
+        
+
+
+        <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
+        <meta name="description" content="Low latency image processing and tracking">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff" />
+
+        
+        <link rel="icon" href="favicon.svg">
+        
+        
+        <link rel="shortcut icon" href="favicon.png">
+        
+        <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+        
+        <link rel="stylesheet" href="css/print.css" media="print">
+        
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+        
+        <link rel="stylesheet" href="fonts/fonts.css">
+        
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="highlight.css">
+        <link rel="stylesheet" href="tomorrow-night.css">
+        <link rel="stylesheet" href="ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        
+        <link rel="stylesheet" href="gallery.css">
+        
+
+        
+    </head>
+    <body>
+        <!-- Provide site root to javascript -->
+        <script type="text/javascript">
+            var path_to_root = "";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script type="text/javascript">
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script type="text/javascript">
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('no-js')
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add('js');
+        </script>
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script type="text/javascript">
+            var html = document.querySelector('html');
+            var sidebar = 'hidden';
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            }
+            html.classList.remove('sidebar-visible');
+            html.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="braid-and-strand-camera.html">Braid and Strand Camera</a></li><li class="chapter-item expanded "><a href="examples/gallery.html"><strong aria-hidden="true">1.</strong> Braid examples</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="examples/bee-flying-to-flower.html"><strong aria-hidden="true">1.1.</strong> Quick start with a bee flight</a></li><li class="chapter-item expanded "><a href="examples/bee-second-approach-to-flower.html"><strong aria-hidden="true">1.2.</strong> A bee approaching a flower twice in an indoor tunnel</a></li><li class="chapter-item expanded "><a href="examples/three-bees-in-tunnel.html"><strong aria-hidden="true">1.3.</strong> Tracking three bees together in an indoor tunnel</a></li></ol></li><li class="chapter-item expanded "><a href="hardware-selection.html"><strong aria-hidden="true">2.</strong> Hardware selection</a></li><li class="chapter-item expanded "><a href="installation.html"><strong aria-hidden="true">3.</strong> Installation</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">4.</strong> Compatibility in Strand-Braid 1.x</a></li><li class="chapter-item expanded "><a href="protocol-paper-changes.html" class="active"><strong aria-hidden="true">5.</strong> Following the Braid protocol with 1.0.0</a></li><li class="chapter-item expanded "><a href="led_box.html"><strong aria-hidden="true">6.</strong> The LED box</a></li><li class="chapter-item expanded "><a href="braid_configuration_and_launching.html"><strong aria-hidden="true">7.</strong> Configuring and Launching Braid</a></li><li class="chapter-item expanded "><a href="braidz-files.html"><strong aria-hidden="true">8.</strong> BRAIDZ files and Analysis Scripts</a></li><li class="chapter-item expanded "><a href="braid_3d_tracking.html"><strong aria-hidden="true">9.</strong> Braid: 3D Tracking</a></li><li class="chapter-item expanded "><a href="parameters_for_object_detection_and_tracking.html"><strong aria-hidden="true">10.</strong> Parameters for Object Detection and Tracking</a></li><li class="chapter-item expanded "><a href="braid_calibration.html"><strong aria-hidden="true">11.</strong> Braid: 3D Calibration</a></li><li class="chapter-item expanded "><a href="braid_remote_cameras.html"><strong aria-hidden="true">12.</strong> Braid: Remote cameras</a></li><li class="chapter-item expanded "><a href="braid_scaling_reverse_proxy.html"><strong aria-hidden="true">13.</strong> Running Braid with many cameras (reverse proxy)</a></li><li class="chapter-item expanded "><a href="braid_tailscale_remote_access.html"><strong aria-hidden="true">14.</strong> Remote access with Tailscale</a></li><li class="chapter-item expanded "><a href="scripting-with-python.html"><strong aria-hidden="true">15.</strong> Scripting with Python</a></li><li class="chapter-item expanded "><a href="braid_offline_retracking.html"><strong aria-hidden="true">16.</strong> Offline retracking</a></li><li class="chapter-item expanded "><a href="processing-saved-videos.html"><strong aria-hidden="true">17.</strong> Processing saved videos</a></li><li class="chapter-item expanded "><a href="fmf_format.html"><strong aria-hidden="true">18.</strong> Fly Movie Format</a></li><li class="chapter-item expanded "><a href="troubleshooting.html"><strong aria-hidden="true">19.</strong> Troubleshooting</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky bordered">
+                    <div class="left-buttons">
+                        <button id="sidebar-toggle" class="icon-button" type="button" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </button>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light (default)</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                        
+                    </div>
+
+                    <h1 class="menu-title">User's Guide for Braid and Strand Camera</h1>
+
+                    <div class="right-buttons">
+                        
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+                        
+                        
+                        <a href="https://github.com/strawlab/strand-braid/tree/main/docs/user-docs/users-guide" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        
+                    </div>
+                </div>
+
+                
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" name="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+                
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script type="text/javascript">
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1><a class="header" href="#following-the-braid-protocol-with-100" id="following-the-braid-protocol-with-100">Following the Braid protocol with 1.0.0</a></h1>
+<p>Harrap MJM, Straw AD. Low-Latency Multicamera 3D Tracking of Insects With Braid.
+Bio-protocol 16(24), e5901 <a href="https://doi.org/10.21769/BioProtoc.5901">doi:10.21769/BioProtoc.5901</a></p>
+<p>The paper and its <a href="https://doi.org/10.5281/zenodo.24309102">downloads</a> use
+<a href="https://github.com/strawlab/strand-braid/releases/tag/1.0.0-rc.6">Strand-Braid 1.0.0-rc.6</a>.
+Use the paper’s step numbers below to adapt the procedure for <strong>1.0.0</strong>.</p>
+<p><strong>Two corrections also apply to rc.6.</strong> The paper lists Rerun 0.22.1,
+but the <a href="https://github.com/strawlab/strand-braid/blob/1.0.0-rc.6/Cargo.lock">published rc.6 build</a>
+used Rerun 0.33.0. The move to Rerun 0.47.0 is a change in Strand-Braid
+1.0.0. For live visualization with either release, set <code>RERUN_VIEWER_URL</code>
+before starting Braid in step K2.</p>
+<h2><a class="header" href="#changes-by-protocol-step" id="changes-by-protocol-step">Changes by protocol step</a></h2>
+<table><thead><tr><th align="left">Step</th><th align="left">What to do with 1.0.0</th></tr></thead><tbody>
+<tr><td align="left">B2</td><td align="left">Install pylon 26.11.2 for the bundled Basler camera library.</td></tr>
+<tr><td align="left">B5, I6, L3, M2, M3</td><td align="left">Install Rerun 0.47 for calibration, live viewing and opening recordings.</td></tr>
+<tr><td align="left">C1–C3</td><td align="left">Use the 1.0.0 package names below.</td></tr>
+<tr><td align="left">F1, F3b, Troubleshooting 3</td><td align="left">Keep the protocol’s clock settings. Strand Camera checks synchronization at startup.</td></tr>
+<tr><td align="left">F3d</td><td align="left">Open a <code>Predicted URL:</code> from the log. The terminal no longer shows a QR code.</td></tr>
+<tr><td align="left">K2, L3a</td><td align="left">For live viewing, set <code>RERUN_VIEWER_URL</code> in the terminal before launching Braid in K2.</td></tr>
+<tr><td align="left">K9, K10</td><td align="left">Wait for the final filename before opening a recording. Check the log if a file retains its <code>.partial</code> suffix.</td></tr>
+<tr><td align="left">O2, O4</td><td align="left">Check for an existing output directory before retracking. See the failure handling below.</td></tr>
+</tbody></table>
+<p>The protocol’s <code>config.TOML</code>, <code>retrack_paras.toml</code> and AprilTag coordinates
+use the same formats in 1.0.0. The line numbers in the paper refer to the
+downloaded <code>config.TOML</code>.</p>
+<h2><a class="header" href="#step-by-step" id="step-by-step">Step by step</a></h2>
+<h3><a class="header" href="#b2-basler-camera-software" id="b2-basler-camera-software">B2. Basler camera software</a></h3>
+<p>In B2a–d, replace the paper’s pylon 7.3.0 installer with the <strong>26.11.2</strong>
+Linux x86-64 Debian installer from Basler. Follow its installation
+instructions. The command in B2c names packages from the old installer.
+Then check each camera in pylon Viewer as in B2e–h and close the viewer.</p>
+<p>If you set <code>PYLON_CABI</code> for rc.6, run <code>unset PYLON_CABI</code> in the terminal
+where you will launch Braid to use the bundled library. For other runtime
+versions, see <a href="./installation.html#selecting-or-upgrading-the-pylon-version-basler-cameras">matching the library to pylon</a>.</p>
+<p>Check the Basler <code>.pfs</code> file used in F1d. With pylon 26, enabling chunk mode
+can leave GigE images without timestamps. If Strand Camera reports missing
+timestamps, set <code>ChunkModeActive</code> to <code>0</code> in that file and restart Braid.</p>
+<h3><a class="header" href="#b5-i6-l3-m2-m3-rerun" id="b5-i6-l3-m2-m3-rerun">B5, I6, L3, M2, M3. Rerun</a></h3>
+<p>The command in B5 leaves the Rerun version unspecified. Choose the row
+for the Strand-Braid release that produces the live stream (L3) or writes
+the <code>.rrd</code> file (<code>braid-april-cal-cli --rerun-save</code> in I4 or
+<code>braidz-export-rrd</code> in M3).</p>
+<table><thead><tr><th align="left">Strand-Braid</th><th align="left">Bundled Rerun SDK</th><th align="left">Install the matching viewer in B5</th></tr></thead><tbody>
+<tr><td align="left">1.0.0-rc.6</td><td align="left">0.33.0</td><td align="left"><a href="https://github.com/rerun-io/rerun/releases/tag/0.33.0">Download Rerun 0.33.0</a></td></tr>
+<tr><td align="left">1.0.0</td><td align="left">0.47.0</td><td align="left"><a href="https://github.com/rerun-io/rerun/releases/tag/0.47.0">Download Rerun 0.47.0</a></td></tr>
+</tbody></table>
+<p>For a development build, check the Rerun version printed by
+<code>braidz-export-rrd --version</code>. For step M2 with Strand-Braid 1.0.0, run
+<code>rerun-braidz-viewer recording.braidz</code> with the viewer from B5 on your <code>PATH</code>.
+The launcher uses the <a href="./installation.html#installing-rerun">separately installed viewer</a>.</p>
+<h3><a class="header" href="#c-install-strand-braid" id="c-install-strand-braid">C. Install Strand-Braid</a></h3>
+<p>For Strand-Braid 1.0.0 on Ubuntu 24.04, look for
+<code>strand-braid-ubuntu-2404-1.0.0.zip</code> on the
+<a href="https://github.com/strawlab/strand-braid/releases">releases page</a>.
+For step C3, run this command from the extracted directory.</p>
+<pre><code class="language-sh">sudo apt install ./strand-braid_1.0.0-1_amd64.deb
+</code></pre>
+<p>The <strong>Downloads</strong> table at the top of the release notes lists the packages.
+Beside each <code>.zip</code> is a checksum file, with which the download can be checked
+(see <a href="./installation.html#checking-a-download">Installation</a>). There is now also
+a package for Debian 13 (Trixie), and experimental portable packages for
+Windows and macOS. The protocol was written and tested on Ubuntu 24.04 only.</p>
+<h3><a class="header" href="#d3-and-e1-identifying-cameras" id="d3-and-e1-identifying-cameras">D3 and E1. Identifying cameras</a></h3>
+<p>As in rc.6, <code>strand-cam --list-cameras</code> lists the system camera names.
+In 1.0.0, add <code>--json</code> to read the list from a script.</p>
+<h3><a class="header" href="#f1-the-braid-configuration-file" id="f1-the-braid-configuration-file">F1. The Braid configuration file</a></h3>
+<p>The protocol's <code>config.TOML</code> works unchanged. <code>braid-show-config</code> now
+prints settings in definition order and preserves the precision of values
+such as <code>alpha = 0.01</code>.</p>
+<p>Every object detection parameter (<code>[cameras.point_detection_config]</code>) now has
+a default. A configuration need only list the parameters it changes. The
+protocol's file, which lists them all, is still valid.</p>
+<h3><a class="header" href="#f3b-and-troubleshooting-problem-3-camera-synchronization" id="f3b-and-troubleshooting-problem-3-camera-synchronization">F3b and Troubleshooting problem 3. Camera synchronization</a></h3>
+<p>In the protocol setup, PTP synchronizes the camera clocks with the
+computer’s clock. Strand Camera 1.0.0 retries a mismatch with the configured
+UTC offset during the first 60 seconds of synchronization. Waiting for the
+camera to converge to the master has no timeout. If synchronization stalls
+or fails, check step B4 and Troubleshooting problem 3 in the paper.</p>
+<p>See <a href="./braid_configuration_and_launching.html#ptpsync--gige-cameras-synchronized-over-the-network-with-ptp">PtpSync</a>
+and <a href="./troubleshooting.html">Troubleshooting</a>.</p>
+<h3><a class="header" href="#f3d-opening-the-braid-browser-interface" id="f3d-opening-the-braid-browser-interface">F3d. Opening the Braid browser interface</a></h3>
+<p>Braid no longer prints a QR code in the terminal (Video 3 shows the old
+output). Instead:</p>
+<ul>
+<li>Look in the Braid log for the lines beginning <code>Predicted URL:</code>, and copy an
+address into the browser. An address with an access token is followed by the
+time until which the token is valid (30 minutes). A browser which has opened
+the interface once stays logged in.</li>
+<li>On the computer running Braid, <code>http://127.0.0.1:1234/</code> also works, with the
+port <code>1234</code> from <code>http_api_server_addr</code> in the protocol's <code>config.TOML</code>. It
+needs no token, so it can be bookmarked.</li>
+<li>To open the interface on a phone or another computer, click <strong>Connect a
+device 📱</strong> in the interface. It shows a QR code for each address.</li>
+</ul>
+<p>See <a href="./braid_configuration_and_launching.html#opening-the-braid-browser-interface">Opening the Braid browser interface</a>.</p>
+<h3><a class="header" href="#h-intrinsic-calibration" id="h-intrinsic-calibration">H. Intrinsic calibration</a></h3>
+<p>Unchanged. The calibration file is saved to <code>~/.config/strand-cam/camera_info</code>
+as before, with the mean reprojection distance on line 2 (step H5b). Text
+values in the file are now quoted with double instead of single quotes, which
+makes no difference to reading it.</p>
+<h3><a class="header" href="#i-extrinsic-calibration" id="i-extrinsic-calibration">I. Extrinsic calibration</a></h3>
+<p>Unchanged when intrinsic calibrations are given, as in step I4. The summary
+has the same sections as described in step I5.</p>
+<p>Without intrinsic calibrations (no <code>--intrinsics-yaml-dir</code>), which the
+protocol does not use, <code>braid-april-cal-cli</code> now fits each camera with zero
+skew and square pixels, giving lower reprojection errors. It refuses AprilTags
+which all lie in one plane, which cannot calibrate a camera without known
+intrinsics, with an error that says so.</p>
+<h3><a class="header" href="#k9-k10-recording" id="k9-k10-recording">K9, K10. Recording</a></h3>
+<p>While a file is being written, it has <code>.partial</code> added to its name. An MP4
+recording is <code>&lt;name&gt;.mp4.partial</code> until the recording is stopped, and then
+gets its final name, as described in step K9. A <code>.braidz</code> file is likewise
+assembled under a <code>.partial</code> name and renamed when complete. If recording is
+interrupted (e.g. Braid is killed), what was recorded stays under the
+<code>.partial</code> name. The rename marks the end of writing.
+It does not establish that every expected frame was captured.</p>
+<p>When recording from Braid, wait for synchronization before starting.
+New MP4 files identify the timestamp clock in <code>timestamp_source</code>.
+If the clock changes during a recording, Strand Camera stops recording
+and logs an error. See <a href="./processing-saved-videos.html#matching-video-frames-to-tracking-data">matching video frames to tracking data</a>.</p>
+<h3><a class="header" href="#k2-and-l3a-starting-live-visualization" id="k2-and-l3a-starting-live-visualization">K2 and L3a. Starting live visualization</a></h3>
+<p>The paper says to set <code>RERUN_VIEWER_URL</code> &quot;before tracking a focal bee (before
+step K5)&quot;. Braid reads it only when it starts, so it must be set in the
+terminal in which Braid is then launched (step K2).</p>
+<pre><code class="language-sh">export RERUN_VIEWER_URL=&quot;rerun+http://127.0.0.1:9876/proxy&quot;
+braid run config.TOML
+</code></pre>
+<p>Start Rerun (step L3b) before or after, in another terminal. This applies to
+every version, including 1.0.0-rc.6.</p>
+<h3><a class="header" href="#o-re-tracking" id="o-re-tracking">O. Re-tracking</a></h3>
+<p><code>braid-offline-retrack</code> is used as in steps O2 and O4. It now writes no
+<code>.braidz</code> file at all when it fails, rather than a truncated one, and removes
+the <code>.braid</code> directory in which it was assembling its output (keep it with
+<code>--keep-braid-dir-on-fail</code>). It refuses to start if that directory already
+exists, e.g. from another run to the same output.</p>
+<h3><a class="header" href="#data-analysis" id="data-analysis">Data analysis</a></h3>
+<p>The data in <code>.braidz</code> files, including <code>kalman_estimates.csv.gz</code>, have the
+same columns as before, so the protocol's notebooks work unchanged. Additions
+and small differences:</p>
+<ul>
+<li><code>braid_metadata.yml</code> has new entries: <code>original_recording_time_zone</code> (the
+name of the time zone of the recording, e.g. <code>Europe/Berlin</code>),
+<code>saving_time</code> (when the file was written) and <code>ptp_utc_offset_secs</code>.</li>
+<li>Times written as text have no trailing zeros in their fractional seconds
+(<code>17:41:58.5+01:00</code> rather than <code>17:41:58.500+01:00</code>). Both are valid
+RFC 3339.</li>
+<li>The <code>pybraidz-chunked-iter</code> Python package requires Python 3.10 or newer.
+The protocol uses Python 3.13.</li>
+</ul>
+<h2><a class="header" href="#other-changes" id="other-changes">Other changes</a></h2>
+<p>For release highlights and the full list of changes, see the
+<a href="https://github.com/strawlab/strand-braid/blob/main/CHANGELOG.md">changelog</a>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                        
+                            <a rel="prev" href="compatibility.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+                        
+
+                        
+                            <a rel="next" href="led_box.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+                        
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                
+                    <a rel="prev" href="compatibility.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+                
+
+                
+                    <a rel="next" href="led_box.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+                
+            </nav>
+
+        </div>
+
+        
+
+        
+
+        
+
+        
+        <script type="text/javascript">
+            window.playground_copyable = true;
+        </script>
+        
+
+        
+
+        
+        <script src="elasticlunr.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="mark.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="searcher.js" type="text/javascript" charset="utf-8"></script>
+        
+
+        <script src="clipboard.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="highlight.js" type="text/javascript" charset="utf-8"></script>
+        <script src="book.js" type="text/javascript" charset="utf-8"></script>
+
+        <!-- Custom JS scripts -->
+        
+
+        
+
+    </body>
+</html>
