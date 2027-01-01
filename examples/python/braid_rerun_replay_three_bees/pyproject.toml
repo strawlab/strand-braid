@@ -1,0 +1,13 @@
+[project]
+name = "braid_rerun_replay_three_bees"
+version = "0.1.0"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["av>=14", "numpy", "pillow", "rerun-sdk>=0.47,<0.48", "trimesh>=4", "scipy"]
+
+[project.scripts]
+braid_rerun_replay_three_bees = "braid_rerun_replay_three_bees.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

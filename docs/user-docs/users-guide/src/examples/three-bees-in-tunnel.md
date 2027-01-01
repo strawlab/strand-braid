@@ -20,6 +20,20 @@ per step.
 Shows the recording used for the retracked trajectories in Fig. 9 of
 [Harrap and Straw (2026)](https://doi.org/10.21769/BioProtoc.5901).
 
+## Replay the Braid recording in Rerun
+
+[Open the interactive example’s source and instructions](https://github.com/strawlab/strand-braid/tree/main/examples/python/braid_rerun_replay_three_bees).
+Generate an RRD from the archived video and tracking results, then open it in [Rerun](../installation.md#installing-rerun).
+Pause and drag to rotate the tunnel, or scrub the speed plot to see which
+cameras contributed to each bee’s position.
+
+The Rerun example circles measured detections associated with the three
+tracks. The video above shows where the 3D estimates project into the
+image. Compare the two when a bee passes out of a camera’s view.
+
+Braid also has built-in Rerun support for [live tracking](../braid_3d_tracking.md#visualizing-live-tracking-with-rerun)
+and [opening your own recordings](../braidz-files.md#visualizing-with-rerun).
+
 ## Video rendering
 
 The example ZIP contains the configuration and all input files. The

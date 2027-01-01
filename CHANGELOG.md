@@ -5,6 +5,9 @@
 * **Try Braid without cameras.** [Watch a bee approach a flower](docs/user-docs/users-guide/src/examples/bee-flying-to-flower.md),
   explore the 3D trajectory in your browser and recreate the video from
   five synchronized recordings.
+* **Replay a Braid recording in Rerun.** [Follow three honey bees](examples/python/braid_rerun_replay_three_bees/README.md)
+  through a flight tunnel in 3D and compare their speeds with detections
+  in the synchronized camera footage.
 * **See which cameras contributed to a 3D estimate.** `braid-process-video`
   can show the camera views alongside trajectories in a model of the arena.
   It checks which clock to use when matching video frames to tracking data.

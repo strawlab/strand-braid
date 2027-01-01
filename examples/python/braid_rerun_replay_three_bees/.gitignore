@@ -1,0 +1,3 @@
+*.rrd
+__pycache__/
+.venv/
