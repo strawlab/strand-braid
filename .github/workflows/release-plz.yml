@@ -1,6 +1,8 @@
 name: Release braid-mvg
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches:
       - main
@@ -9,9 +11,22 @@ permissions:
   contents: read
 
 jobs:
+  check-docs-rs:
+    name: Check braid-mvg docs.rs build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install nightly --profile minimal
+      # Match package.metadata.docs.rs in geometry/braid-mvg/Cargo.toml.
+      - name: Build documentation with nightly rustdoc
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+        run: cargo +nightly doc --locked --no-deps -p braid-mvg --all-features
+
   release:
+    needs: check-docs-rs
     name: Publish release
-    if: github.repository_owner == 'strawlab'
+    if: github.event_name == 'push' && github.repository_owner == 'strawlab'
     runs-on: ubuntu-latest
     environment: release
     timeout-minutes: 30
@@ -33,8 +48,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}
 
   release-pr:
+    needs: check-docs-rs
     name: Prepare release PR
-    if: github.repository_owner == 'strawlab'
+    if: github.event_name == 'push' && github.repository_owner == 'strawlab'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

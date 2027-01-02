@@ -24,7 +24,7 @@ computer vision tasks.
 
 To build and open the docs locally as https://docs.rs/ would do it:
 
-    RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo +nightly doc --all-features --open
+    RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo +nightly doc --locked --no-deps -p braid-mvg --all-features --open
 
 ## License
 
