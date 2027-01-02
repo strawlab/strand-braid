@@ -528,7 +528,7 @@ pub fn copy_to_zip<P1: AsRef<Path>, P2: AsRef<Path>>(src: P1, dest: P2) -> Resul
 ///
 /// Note that it is not necessary to use this function to create a zip archive
 /// which can be to opened later as a
-/// [ZipDirArchive](struct.ZipDirArchive.html). This is because any zip file
+/// [`ZipDirArchive`]. This is because any zip file
 /// should also be readable by
 /// [ZipDirArchive::from_zip()](struct.ZipDirArchive.html#method.from_zip).
 pub fn copy_archive_to_zipfile<R: Read + Seek>(

@@ -804,9 +804,8 @@ where
     ///
     /// Only for sources whose own container timing carries no capture
     /// information -- an intermediate encode at a fixed nominal framerate. A
-    /// recording that is already correctly timed must be left alone; that is why
-    /// this is an explicit call rather than something [`Self::new`] does to every
-    /// source opened with a sidecar.
+    /// recording that is already correctly timed must be left alone. Opening a
+    /// source with a sidecar does not automatically retime the container.
     ///
     /// # What the container is given
     ///

@@ -6,7 +6,7 @@
 //!
 //! This is the largest of the OpenCV routines being replaced. It is built
 //! bottom-up:
-//!   1. binarization primitives ([`binarize`]) — histogram equalization
+//!   1. binarization primitives (`binarize`) — histogram equalization
 //!      (`CALIB_CB_NORMALIZE_IMAGE`) and adaptive-mean thresholding
 //!      (`CALIB_CB_ADAPTIVE_THRESH`) — **done**, bit-exact vs OpenCV,
 //!   2. quad generation from contours — **done**, all cross-checked vs OpenCV:

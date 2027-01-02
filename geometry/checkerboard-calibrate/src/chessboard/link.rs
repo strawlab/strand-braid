@@ -55,7 +55,7 @@ fn min_edge_len2(corners: &[(f32, f32); 4]) -> f32 {
 /// Build [`LinkedQuad`]s from detected quads and link neighboring corners.
 ///
 /// Two corners are eligible to link when their squared distance is within
-/// [`LINK_THRESH_SCALE`] of the smaller of the two quads' edge-length scales.
+/// `LINK_THRESH_SCALE` of the smaller of the two quads' edge-length scales.
 /// Among all eligible corner pairs, the closest are matched first; each corner
 /// links at most once.
 pub fn link_quads(quads: &[Quad]) -> Vec<LinkedQuad> {

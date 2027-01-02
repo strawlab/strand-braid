@@ -496,7 +496,7 @@ pub struct FfmpegCodecArgs {
     /// Arguments after codec specification
     pub post_codec_args: FfmpegCodecArgList,
     /// Output pixel format passed to ffmpeg as `-pix_fmt`. Defaults to
-    /// [`DEFAULT_OUTPUT_PIXFMT`] (`yuv420p`) so encoded video is decodable by
+    /// `yuv420p` so encoded video is decodable by
     /// OpenH264. Set to `None` to let ffmpeg (or a `-vf`/`-pix_fmt` in the other
     /// arg lists) decide, e.g. for hardware encoders whose filter chain already
     /// fixes the format.

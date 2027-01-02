@@ -326,7 +326,7 @@ impl DynamicFrameOwned {
     ///   enough
     /// * `None` if the ROI is out of bounds or the buffer is too small
     ///
-    /// To create a view with a ROI, use [`Self::borrow().roi()`].
+    /// To view a region of interest, call [`Self::borrow`] and then [`DynamicFrame::roi`].
     #[must_use]
     pub fn roi(self, left: u32, top: u32, width: u32, height: u32) -> Option<DynamicFrameOwned> {
         if left != 0 || top != 0 {
@@ -357,7 +357,7 @@ impl DynamicFrameOwned {
     /// a static format.
     ///
     /// To convert to a static format when the target format may not match the
-    /// current format, use [`Self::into_pixel_format<FMT>()`] (requires the
+    /// current format, use `self.into_pixel_format::<FMT>()` (requires the
     /// `convert-image` feature).
     ///
     /// # Type Parameters

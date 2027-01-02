@@ -216,7 +216,7 @@ fn get_tracker_cfg() -> Result<crate::ImPtDetectCfgSource> {
 /// The Strand Camera command line.
 ///
 /// This is a flat, one-field-per-argument view of the command line, parsed by
-/// `clap`. [`CliArgs::into_strand_cam_args`] turns it into the richer
+/// `clap`. `CliArgs::into_strand_cam_args` turns it into the richer
 /// [`StrandCamArgs`] consumed by the rest of the application, applying the
 /// standalone-vs-Braid rules and filling in feature-gated fields.
 ///

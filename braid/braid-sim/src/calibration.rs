@@ -29,7 +29,7 @@ pub fn build_calibration(scenario: &Scenario) -> eyre::Result<FlydraMultiCameraS
 
 /// Build the calibration Braid *tracks* with: the perfect generation calibration
 /// of [`build_calibration`] with the scenario's
-/// [`CalibrationPerturbation`](crate::scenario::CalibrationPerturbation) applied
+/// [`CalibrationPerturbation`] applied
 /// (pose / intrinsic error). With the default (identity) perturbation this is
 /// byte-identical to [`build_calibration`]; with a nonzero perturbation the
 /// tracker reconstructs with a slightly wrong calibration while the detections

@@ -20,7 +20,7 @@ pub enum Error {
     FfmpegError { output: std::process::Output },
     /// A streaming ffmpeg child died. Unlike [`Error::FfmpegError`], whose
     /// one-shot command was waited on for its complete output, this child's
-    /// stderr was being drained line by line as it ran (see [`StderrTail`]), so
+    /// stderr was being drained line by line as it ran, so
     /// what we can report is the tail of it.
     #[error("ffmpeg exited ({status}); last stderr:\n{stderr}")]
     FfmpegExited {
@@ -466,7 +466,7 @@ const STDERR_TAIL_LINES: usize = 20;
 ///   neutral chroma plane NV12 framing has to supply;
 /// - pinning the geometry the child was spawned for, so a mid-stream change is
 ///   reported rather than silently producing garbled video;
-/// - draining stderr, which is not optional (see [`StderrTail`]);
+/// - draining stderr so a full pipe cannot block ffmpeg from reading frames,
 /// - turning a dead child into an error carrying ffmpeg's own complaint instead
 ///   of a bare `BrokenPipe`.
 ///
@@ -710,7 +710,7 @@ pub struct FfmpegCodecArgs {
     pub codec: Option<String>,
     pub post_codec_args: FfmpegCodecArgList,
     /// Output pixel format passed to ffmpeg as `-pix_fmt`. Defaults to
-    /// [`DEFAULT_OUTPUT_PIXFMT`] (`yuv420p`). Set to `None` to let ffmpeg (or a
+    /// `yuv420p`. Set to `None` to let ffmpeg (or a
     /// `-vf`/`-pix_fmt` in the other arg lists) decide, e.g. for hardware
     /// encoders whose filter chain already fixes the format.
     pub pixfmt: Option<String>,
