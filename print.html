@@ -1168,9 +1168,11 @@ exists, e.g. from another run to the same output.</p>
 same columns as before, so the protocol's notebooks work unchanged. Additions
 and small differences:</p>
 <ul>
-<li><code>braid_metadata.yml</code> has new entries: <code>original_recording_time_zone</code> (the
-name of the time zone of the recording, e.g. <code>Europe/Berlin</code>),
-<code>saving_time</code> (when the file was written) and <code>ptp_utc_offset_secs</code>.</li>
+<li>In <code>braid_metadata.yml</code>, <code>original_recording_time_zone</code> names the recording's
+time zone (e.g. <code>Europe/Berlin</code>) and <code>saving_time</code> records when the file was written.</li>
+<li>Recordings made with <code>PtpSync</code> include <code>ptp_utc_offset_secs</code> in <code>braid_metadata.yml</code>.
+It gives the number of seconds Braid subtracted from camera timestamps to obtain UTC,
+including <code>0</code> when the grandmaster sent UTC.</li>
 <li>Times written as text have no trailing zeros in their fractional seconds
 (<code>17:41:58.5+01:00</code> rather than <code>17:41:58.500+01:00</code>). Both are valid
 RFC 3339.</li>
