@@ -320,7 +320,7 @@ braid-apriltag-types = { path = "geometry/braid-apriltag-types" }
 braid-config-data = { path = "braid/braid-config-data" }
 braid-http-session = { path = "web/braid-http-session" }
 braid-offline = { path = "braid/braid-offline" }
-braid-mvg = { path = "geometry/braid-mvg", version = "0.2.0" }
+braid-mvg = { path = "geometry/braid-mvg", version = "0.2.1" }
 braid-sim = { path = "braid/braid-sim" }
 braid-types = { path = "braid/braid-types", default-features = false }
 braidz-parser = { path = "braidz/braidz-parser" }
