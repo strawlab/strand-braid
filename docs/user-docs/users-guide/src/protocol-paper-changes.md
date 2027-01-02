@@ -185,9 +185,11 @@ The data in `.braidz` files, including `kalman_estimates.csv.gz`, have the
 same columns as before, so the protocol's notebooks work unchanged. Additions
 and small differences:
 
-- `braid_metadata.yml` has new entries: `original_recording_time_zone` (the
-  name of the time zone of the recording, e.g. `Europe/Berlin`),
-  `saving_time` (when the file was written) and `ptp_utc_offset_secs`.
+- In `braid_metadata.yml`, `original_recording_time_zone` names the recording's
+  time zone (e.g. `Europe/Berlin`) and `saving_time` records when the file was written.
+- Recordings made with `PtpSync` include `ptp_utc_offset_secs` in `braid_metadata.yml`.
+  It gives the number of seconds Braid subtracted from camera timestamps to obtain UTC,
+  including `0` when the grandmaster sent UTC.
 - Times written as text have no trailing zeros in their fractional seconds
   (`17:41:58.5+01:00` rather than `17:41:58.500+01:00`). Both are valid
   RFC 3339.
