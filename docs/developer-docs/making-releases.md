@@ -18,13 +18,26 @@ Beside each `.zip` is a checksum file, `<name>.zip.sha256`, holding the
 SHA-256 of the `.zip` in the format of `sha256sum` (see
 [Checksum files](#checksum-files)).
 
-We do **not** publish individual crates to [crates.io](https://crates.io). The
-unit of release is the whole `strand-braid` bundle, which holds every shipped
+The `strand-braid` bundle holds every shipped
 binary (`strand-cam`, `braid`, `braid-run`, the `braidz` tools, the calibration
 tools, the media utilities, etc.). The Windows and macOS zips hold the same set
 of binaries as the `.deb`, with two exceptions that are only in the `.deb`:
 `flydra-feature-detector-bench`, and the desktop integration (the application
 menu entries and the `.braidz` file type).
+
+## Independent crate releases
+
+The [`braid-mvg` crate](https://crates.io/crates/braid-mvg) has its own version
+and [changelog](../../geometry/braid-mvg/CHANGELOG.md). The
+[release-plz workflow](../../.github/workflows/release-plz.yml) publishes it
+to crates.io when its release PR merges into `main`. See
+[`release-plz.toml`](../../release-plz.toml) for the packages managed this way.
+
+The crate tag includes the package name, for example
+[`braid-mvg/0.2.0`](https://github.com/strawlab/strand-braid/releases/tag/braid-mvg/0.2.0).
+It leaves the GitHub **Latest** designation for the application release.
+To publish the application bundles, tag the workspace version separately
+using the procedure below.
 
 ## Platform status
 
@@ -165,8 +178,8 @@ at once would lose an entry.
 ## How automated is it?
 
 The expensive part — building for every supported Debian-based distribution and
-publishing the GitHub Release — is **fully automated**. Pushing a git tag is all
-it takes.
+publishing the GitHub Release — is **fully automated**. Pushing the workspace
+version tag starts the builds.
 
 The GitHub Actions workflow
 [`.github/workflows/build-strand-braid-deb.yml`](../../.github/workflows/build-strand-braid-deb.yml)
