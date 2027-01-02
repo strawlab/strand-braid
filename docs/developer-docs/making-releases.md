@@ -33,11 +33,9 @@ and [changelog](../../geometry/braid-mvg/CHANGELOG.md). The
 to crates.io when its release PR merges into `main`. See
 [`release-plz.toml`](../../release-plz.toml) for the packages managed this way.
 
-The crate tag includes the package name, for example
-[`braid-mvg/0.2.0`](https://github.com/strawlab/strand-braid/releases/tag/braid-mvg/0.2.0).
-It leaves the GitHub **Latest** designation for the application release.
-To publish the application bundles, tag the workspace version separately
-using the procedure below.
+The workflow publishes the crate without creating a Git tag or GitHub
+release. To publish the Strand-Braid application bundles, tag the workspace
+version using the procedure below.
 
 ## Platform status
 

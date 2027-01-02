@@ -4,6 +4,7 @@ release = false
 # Publish only after the release PR is merged, not after every push to main.
 release_always = false
 repo_url = "https://github.com/strawlab/strand-braid"
+# Recognize existing crate tags when finding the previous release.
 git_tag_name = "{{ package }}/{{ version }}"
 pr_name = "chore(release): release {{ package }} {{ version }}"
 release_commits = '(?m)^(feat|fix|perf|refactor|docs|chore\(deps\))[(:!]|^BREAKING[ -]CHANGE:'
@@ -12,8 +13,9 @@ semver_check = true
 [[package]]
 name = "braid-mvg"
 release = true
-# Reserve GitHub's Latest badge for Strand-Braid application releases.
-git_release_latest = false
+publish = true
+git_tag_enable = false
+git_release_enable = false
 
 [changelog]
 header = """# Changelog
@@ -25,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 """
 body = """
-## [{{ version }}]{%- if release_link %}({{ release_link }}){% endif %} - {{ timestamp | date(format="%Y-%m-%d") }}
+## [{{ version }}](https://crates.io/crates/braid-mvg/{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group }}
 {% for commit in commits %}
